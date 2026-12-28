@@ -1,3 +1,4 @@
+import { dealName } from "./task-deals";
 import { verticalActive } from "@/server/verticals/access";
 import { connectionAllowed } from "@/server/channels/connection-access";
 import { needsConversationFilter } from "@/lib/auth/crm-access";
@@ -89,7 +90,7 @@ function catalog(org: string, kind: string, m: Member) {
         from project_milestone m join agency_project p on p.organization_id=m.organization_id and p.id=m.project_id
         where m.organization_id=${org}`;
     case "lead":
-      return sql`select l.id,p.name label,s.name hint from lead l join contact p on p.id=l.contact_id and p.organization_id=l.organization_id join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id where l.organization_id=${org} and l.removed_from_funnel_at is null`;
+      return sql`select l.id,concat_ws(' · ',p.name,${dealName(sql)}) label,s.name hint from lead l join contact p on p.id=l.contact_id and p.organization_id=l.organization_id join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id where l.organization_id=${org} and l.removed_from_funnel_at is null`;
     case "booking":
       return (
         agendaEnabled() &&

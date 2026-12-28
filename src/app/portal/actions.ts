@@ -12,7 +12,7 @@ import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { profileInput } from "@/lib/contact-profile";
 import { ContactProfileError, readContactProfile, writeContactProfile } from "@/server/contact-profile";
 import { emailInput, endPortalSession, issuePortalCode, portalOrganization, portalPermissions, portalSession, verifyPortalCode, verifyPortalPassword, resetPortalPassword, endOtherPortalSession } from "@/server/customer-portal/access";
-import { createRequest, messageBody, readAttachment, replyRequest } from "@/server/customer-portal/requests";
+import { createRequest, messageBody, readAttachment, replyRequest, UnavailablePortalService } from "@/server/customer-portal/requests";
 import { invitePortalMember, revokePortalMember } from "@/server/customer-portal/members";
 
 async function limit(action: string, key: string, max: number) {
@@ -109,12 +109,18 @@ async function customer(permission: keyof ReturnType<typeof portalPermissions>) 
 export async function openRequest(_: PortalFormState, form: FormData): Promise<PortalFormState> {
   const member = await customer("support");
   if (!await limit("write", member.id, 12)) return { error: "Muitas solicitações. Tente novamente em alguns minutos." };
-  const input = z.object({ title: z.string().trim().min(3).max(140), body: messageBody }).safeParse(Object.fromEntries(form));
+  const input = z.object({ title: z.string().trim().min(3).max(140), body: messageBody, leadId: z.string().max(160).optional() }).safeParse(Object.fromEntries(form));
   if (!input.success) return { error: "Informe um assunto e descreva o que a equipe precisa fazer." };
   let file;
   try { file = await readAttachment(form); }
   catch (error) { return { error: String((error as Error).message) }; }
-  const id = await createRequest(member, input.data.title, input.data.body, file);
+  let id: string;
+  try {
+    id = await createRequest(member, input.data.title, input.data.body, file, input.data.leadId);
+  } catch (error) {
+    if (error instanceof UnavailablePortalService) return { error: error.message };
+    throw error;
+  }
   redirect("/portal?guia=solicitacoes&solicitacao=" + id);
 }
 

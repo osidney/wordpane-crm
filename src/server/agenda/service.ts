@@ -1,5 +1,5 @@
 import { agentCalendar, withinWindow, type BookingLimits } from "./agent-booking";
-import { and, asc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -89,6 +89,8 @@ export async function createSessionBooking(input: {
   conversationId?: string | null;
   /** Camino manual del operador. */
   contactId?: string | null;
+  /** ID explícito, null para não vincular, ou ausente para inferir somente uma negociação única. */
+  leadId?: string | null;
   notes?: string | null;
   /**
    * true ⇒ exige que el instante figure entre los ofrecidos a la conversación
@@ -138,7 +140,9 @@ export async function createSessionBooking(input: {
     const conv = rows[0];
     if (!conv) throw new BookingError("not_found", "Conversa não encontrada");
     isTest = conv.isTest;
-    contactId = contactId ?? conv.contactId;
+    if (contactId && contactId !== conv.contactId)
+      throw new BookingError("invalid", "O contato não corresponde à conversa.");
+    contactId = conv.contactId;
   }
 
   if (!contactId && !input.emailRecipient) {
@@ -180,17 +184,23 @@ export async function createSessionBooking(input: {
     );
   }
 
-  const leadRows = contactId ? await db
-    .select({ id: schema.lead.id })
+  // Sem uma escolha explícita, dois cartões já tornam o vínculo ambíguo.
+  const leadRows = contactId && input.leadId !== null ? await db
+    .select({ id: schema.lead.id, stageId: schema.lead.stageId })
     .from(schema.lead)
     .where(
       scoped(
         schema.lead.organizationId,
         input.organizationId,
-        eq(schema.lead.contactId, contactId)
+        eq(schema.lead.contactId, contactId),
+        isNull(schema.lead.removedFromFunnelAt),
+        input.leadId !== undefined ? eq(schema.lead.id, input.leadId) : undefined
       )
     )
-    .limit(1) : [];
+    .limit(2) : [];
+  const deal = leadRows.length === 1 ? leadRows[0] : undefined;
+  if (input.leadId != null && deal?.id !== input.leadId)
+    throw new BookingError("not_found", "Negociação indisponível para este contato.");
 
   let booking: BookingRow;
   try {
@@ -203,7 +213,7 @@ export async function createSessionBooking(input: {
         source: input.source === "ai" ? "ai" : "manual",
         contactId,
         conversationId: input.conversationId ?? null,
-        leadId: leadRows[0]?.id ?? null,
+        leadId: deal?.id ?? null,
         scheduledAt: new Date(slot.startUtc),
         durationMinutes: settings.slotMinutes,
         // Copia histórica: si el negocio cambia de conector, esta cita conserva
@@ -246,9 +256,9 @@ export async function createSessionBooking(input: {
 
   // Efectos secundarios: ninguno puede revertir la cita.
   const delivered = await deliverMeeting(booking, settings, contactName);
-  if (contactId) await advanceLeadStage(
+  if (deal && !isTest) await advanceLeadStage(
     input.organizationId,
-    contactId,
+    deal,
     input.source === "ai" ? "bot" : "dueno",
     input.limits?.bookingStage
   ).catch((err) => {
@@ -733,25 +743,11 @@ async function getContactName(
  */
 async function advanceLeadStage(
   organizationId: string,
-  contactId: string,
+  lead: { id: string; stageId: string },
   source: "bot" | "dueno",
   destination?: string
 ): Promise<void> {
   const db = getDb();
-  const leads = await db
-    .select({ id: schema.lead.id, stageId: schema.lead.stageId })
-    .from(schema.lead)
-    .where(
-      scoped(
-        schema.lead.organizationId,
-        organizationId,
-        eq(schema.lead.contactId, contactId)
-      )
-    )
-    .limit(1);
-  const lead = leads[0];
-  if (!lead) return;
-
   const stages = await db
     .select({
       id: schema.pipelineStage.id,
@@ -764,13 +760,14 @@ async function advanceLeadStage(
     .orderBy(asc(schema.pipelineStage.position));
 
   const currentIdx = stages.findIndex((s) => s.id === lead.stageId);
-  if (currentIdx < 0) return;
+  if (currentIdx < 0 || stages[currentIdx]?.kind !== "open") return;
   const nextOpen = stages.find((s, i) => i > currentIdx && (!destination || s.id === destination) && s.funnelId===stages[currentIdx]?.funnelId && s.kind === "open");
   if (!nextOpen) return; // ya está en la última etapa abierta (o en un ancla)
 
   await moveLeadToStage({
     organizationId,
     leadId: lead.id,
+    expectedStageId: lead.stageId,
     toStageId: nextOpen.id,
     source,
     extra: { lastActivityAt: new Date() },

@@ -208,7 +208,8 @@ export async function reportStageChange(input: {
         scoped(
           schema.lead.organizationId,
           input.organizationId,
-          eq(schema.lead.id, input.leadId)
+          eq(schema.lead.id, input.leadId),
+          eq(schema.lead.isPrimary, true)
         )
       )
       .limit(1);

@@ -12,10 +12,12 @@ const headers = { "Cache-Control": "private, no-store" };
 export const GET = withApiKey("read", async (session, req: Request) => {
   if (!await proposalsEnabled(session.organizationId)) return disabled();
   const params = new URL(req.url).searchParams;
-  const query = z.object({ contactId: z.string().max(150).optional(), limit: z.coerce.number().int().min(1).max(100).default(30) })
+  const query = z.object({ leadId: z.string().min(1).max(150).optional(), contactId: z.string().max(150).optional(), limit: z.coerce.number().int().min(1).max(100).default(30) })
     .safeParse(Object.fromEntries(params));
   if (!query.success) return apiError(422, "filter", "Confira os filtros de propostas.");
-  const items = await listProposals(session.organizationId, query.data.contactId ?? null, query.data.limit);
+  const showDeals = integrationAllows(session.integrationScopes, "/api/v1/leads", "GET");
+  if (query.data.leadId && !showDeals) return apiError(403, "insufficient_scope", "Permita a leitura dos funis de vendas.");
+  const items = await listProposals(session.organizationId, query.data.contactId ?? null, query.data.limit, { showDeals, leadId: query.data.leadId });
   return Response.json({ items }, { headers });
 });
 
@@ -26,6 +28,8 @@ export const POST = withApiKey("operate", async (session, req: Request) => {
   }
   const body = await parseBody(req, proposalInput);
   if (!body.ok) return body.response;
+  if (body.data.leadId && !integrationAllows(session.integrationScopes, "/api/v1/leads", "GET"))
+    return apiError(403, "insufficient_scope", "Permita a leitura dos funis de vendas.");
   try {
     const { proposal } = await saveProposal(session.organizationId, session.userId, body.data);
     return Response.json({ id: proposal.id, status: "draft" }, { status: 201, headers });

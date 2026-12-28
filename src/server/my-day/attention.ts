@@ -1,3 +1,4 @@
+import { proposalDealName } from "@/server/tasks/task-deals";
 import {unifiedEvents} from "@/server/agenda/unified";
 import type { SessionContext } from "@/lib/auth/session";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -33,7 +34,7 @@ export async function commercialDay(input: {
     unifiedEvents(viewer,input.start,input.end,input.timezone,team,memberId),
     moduleEntries({ ...input, org, filter: "all", kinds, myDay: { team, memberId, proposalsThrough: input.proposalsThrough } }),
     billing && kinds.has("proposal") ? sql<{ id: string; title: string; name: string }[]>`
-      select p.id,p.title,c.name
+      select p.id,p.title,concat_ws(' · ',c.name,${proposalDealName(sql,viewer)}) as name
       from crm_proposal p
       join crm_proposal_fulfillment f on f.organization_id=p.organization_id and f.proposal_id=p.id
       join contact c on c.organization_id=p.organization_id and c.id=p.contact_id

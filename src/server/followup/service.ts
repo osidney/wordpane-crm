@@ -76,7 +76,7 @@ async function context(s: SessionContext, conversation: string, run?: string) {
       (f.rule_id is not null and coalesce(l.next_owner,c.assignee_id) is distinct from f.owner_id) "ownerChanged"
     from conversation c join contact ct on ct.organization_id=c.organization_id and ct.id=c.contact_id
     join member m on m.organization_id=c.organization_id and m.user_id=${s.userId}
-    left join lead l on l.organization_id=c.organization_id and l.contact_id=c.contact_id
+    left join lead l on l.is_primary and l.organization_id=c.organization_id and l.contact_id=c.contact_id
     left join pipeline_stage st on st.organization_id=l.organization_id and st.id=l.stage_id
     left join followup_run f on f.organization_id=c.organization_id and f.conversation_id=c.id and f.id=${run ?? null}::uuid
     left join followup_rule r on r.organization_id=f.organization_id and r.id=f.rule_id

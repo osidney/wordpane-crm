@@ -1,3 +1,4 @@
+import { dealName } from "@/server/tasks/task-deals";
 import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 import { getSql } from "@/lib/db";
@@ -17,7 +18,7 @@ export async function commercialReview(viewer: SessionContext, memberId: string,
   const rows = await sql<{ id: string; title: string; quote: boolean; draft: string | null }[]>`
     with scoped_leads as (
       select l.id, l.next_action, l.next_due, l.stage_id, s.funnel_id, s.position,
-        ct.name as title, coalesce(l.last_activity_at, l.created_at) as touched
+        concat_ws(' · ',ct.name,${dealName(sql)}) as title, coalesce(l.last_activity_at, l.created_at) as touched
       from lead l
       join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id and s.kind='open'
       join contact ct on ct.id=l.contact_id and ct.organization_id=l.organization_id and ct.archived_at is null
@@ -27,13 +28,13 @@ export async function commercialReview(viewer: SessionContext, memberId: string,
           exists (
             select 1 from conversation c where c.organization_id=l.organization_id and c.contact_id=l.contact_id
               and not c.is_test and not c.archived
-              ${team ? sql`` : sql`and coalesce(l.next_owner,c.assignee_id)=${memberId}`}
+              ${team ? sql`` : sql`and coalesce(l.next_owner,l.deal_owner_id,c.assignee_id)=${memberId}`}
               ${nativeVisibility(sql, viewer, "c")}
           ) or (
             not exists (
               select 1 from conversation c where c.organization_id=l.organization_id and c.contact_id=l.contact_id
             )
-            ${team ? sql`` : sql`and l.next_owner=${memberId}`}
+            ${team ? sql`` : sql`and coalesce(l.next_owner,l.deal_owner_id)=${memberId}`}
           )
         )
     ), candidates as (
@@ -55,7 +56,7 @@ export async function commercialReview(viewer: SessionContext, memberId: string,
       ${tracksProposals ? sql`(
         select p.id from funnel_quote_execution e
         join crm_proposal p on p.organization_id=e.organization_id and p.id=e.proposal_id
-          and p.status='draft'
+          and p.status='draft' and (p.lead_id is null or p.lead_id=e.lead_id)
         join conversation c on c.organization_id=e.organization_id and c.id=e.conversation_id
           and not c.is_test and not c.archived
         where e.organization_id=${org} and e.lead_id=l.id

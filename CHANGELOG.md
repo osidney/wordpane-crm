@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 6.0.0
+
+- Um contato pode ter várias negociações, com funil, etapa, título, serviço, responsável, histórico, cobrança pontual ou mensal e próxima ação independentes. A ficha Serviços e negócios reúne os dados e separa valores em negociação dos já contratados.
+- A seleção comercial na conversa orienta o cartão, a proposta e a cobrança. Propostas enviadas mantêm o vínculo escolhido. O aceite e o acompanhamento passam a usar a negociação correspondente.
+- A ficha reúne projetos ligados por proposta, tarefas, contratos, agenda, histórico, cobranças, sugestões disponíveis e solicitações, conforme os módulos e permissões de cada equipe.
+- É possível acompanhar a situação de um serviço ganho e compartilhar seu nome no portal. Pausar ou encerrar o acompanhamento não cancela assinaturas ou cobranças.
+- Antes de atualizar, faça um backup recuperável. A migração 0247 mantém o cartão existente como principal e associa as propostas cujo contato já tinha uma negociação ao criá-las. Valide os vínculos antigos. Contratos e solicitações antigos permanecem sem vínculo. O compartilhamento começa desligado. Após criar cartões adicionais, restaurar uma versão anterior exige recuperar o banco correspondente.
+
 ## 5.7.2
 
 - O Painel de negócios aparece para quem pode consultar pelo menos dois módulos ativos. Com um módulo, a visão geral leva à operação correspondente. Links diretos para o histórico de um contato continuam disponíveis para quem tem acesso.

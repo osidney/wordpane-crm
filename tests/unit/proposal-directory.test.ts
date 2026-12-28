@@ -37,6 +37,12 @@ describe("Painel de propostas", () => {
     expect(items[0]).toBe(row);
   });
 
+  it("localiza o serviço entre várias propostas do mesmo contato", () => {
+    const ads = { ...row, id: "p-2", dealTitle: "Tráfego pago", leadId: "anuncios" };
+    const site = { ...row, id: "p-3", dealTitle: "Site", leadId: "site" };
+    expect(proposalDirectory([site,ads],today,"trafego","","recent")).toEqual([ads]);
+  });
+
   it("reaproveita apenas o conteúdo comercial em nova proposta", () => {
     const content = {
       title: row.title, description: "Serviço", deliveryTerms: "Em 7 dias", terms: "À vista",
@@ -47,6 +53,7 @@ describe("Painel de propostas", () => {
       ...row, ...content, status: "accepted", issuer: "Emitente",
       customer: { name: row.customerName, email: "exemplo@empresa.test" },
     };
-    expect(proposalTemplate(doc)).toEqual(content);
+    const linked = { ...doc, leadId: "site", dealTitle: "Site" };
+    expect(proposalTemplate(linked)).toEqual(content);
   });
 });

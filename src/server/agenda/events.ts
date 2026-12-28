@@ -1,9 +1,10 @@
+import { dealDescription, taskDealNames } from "@/server/tasks/task-deals";
 import {unifiedEvents} from "./unified";
 import type {Metadata,ExtraKind} from "./unified-types";
 import type { SessionContext } from "@/lib/auth/session";
 import { canUseModule, type CrmModule } from "@/lib/auth/crm-access";
 import { bookingScope, contactScope, scheduledChatScope, taskVisibility } from "@/server/access/scope";
-import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
 import { CHANNEL_LABEL, isChannel } from "@/lib/channels";
 import { getDb, getSql, schema } from "@/lib/db";
 import { personalListJoin } from "@/server/tasks/lists";
@@ -34,13 +35,15 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
       .from(c).leftJoin(conversation,and(eq(conversation.id,c.conversationId),eq(conversation.organizationId,c.organizationId)))
       .leftJoin(contact,and(eq(contact.id,conversation.contactId),eq(contact.organizationId,c.organizationId)))
       .where(scoped(c.organizationId,org,eq(c.createState,"ready"),sql`${c.paymentStatus} is distinct from 'DELETED'`,gte(c.dueDate,from),lte(c.dueDate,to))) : [],
-    (filter==="all" || filter==="action") && allows("pipeline") ? db.select({id:schema.leadOpenAction.id,leadId:schema.leadOpenAction.leadId,title:schema.leadOpenAction.nextAction,due:schema.leadOpenAction.nextDue,name:contact.name,owner:schema.user.name})
-      .from(schema.leadOpenAction).innerJoin(contact,eq(contact.id,schema.leadOpenAction.contactId))
-      .leftJoin(schema.member,eq(schema.member.id,schema.leadOpenAction.nextOwner)).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
+    (filter==="all" || filter==="action") && allows("pipeline") ? db.select({id:schema.leadOpenAction.id,leadId:schema.leadOpenAction.leadId,title:schema.leadOpenAction.nextAction,due:schema.leadOpenAction.nextDue,name:contact.name,owner:schema.user.name,deal:schema.lead.dealTitle,service:schema.lead.serviceName})
+      .from(schema.leadOpenAction)
+      .innerJoin(schema.lead,and(eq(schema.lead.id,schema.leadOpenAction.leadId),eq(schema.lead.organizationId,schema.leadOpenAction.organizationId)))
+      .innerJoin(contact,and(eq(contact.id,schema.leadOpenAction.contactId),eq(contact.organizationId,schema.leadOpenAction.organizationId),isNull(contact.archivedAt)))
+      .leftJoin(schema.member,and(eq(schema.member.id,schema.leadOpenAction.nextOwner),eq(schema.member.organizationId,schema.leadOpenAction.organizationId))).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
       .where(scoped(schema.leadOpenAction.organizationId,org,gte(schema.leadOpenAction.nextDue,start),lt(schema.leadOpenAction.nextDue,end),contactScope(viewer))) : [],
     userId && allows("tasks") && (filter==="all" || filter==="task") ? pg<{
-      id:string;title:string;description:string;due:Date|string;status:string;listId:string|null;listName:string|null;owner:string
-    }[]>`select t.id,t.title,(select u.name from member a join "user" u on u.id=a.user_id where a.id=t.assignee_id and a.organization_id=t.organization_id) as owner,left(t.description,500) description,t.due_at due,t.status,personal_list.id as "listId",personal_list.name as "listName"
+      id:string;title:string;dealNames:string|null;description:string;due:Date|string;status:string;listId:string|null;listName:string|null;owner:string
+    }[]>`select t.id,t.title,${taskDealNames(pg,viewer)} as "dealNames",(select u.name from member a join "user" u on u.id=a.user_id where a.id=t.assignee_id and a.organization_id=t.organization_id) as owner,left(t.description,500) description,t.due_at due,t.status,personal_list.id as "listId",personal_list.name as "listName"
       from crm_task t join member m on m.organization_id=t.organization_id
         and (m.id=t.assignee_id or t.coassignee_ids @> array[m.id])
       ${personalListJoin(pg,pg`m.id`)}
@@ -55,10 +58,10 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
     ...extras,...unified,
     ...tasks.map(t=>{
       const due = new Date(t.due);
-      return {id:t.id,kind:"task" as const,...when(due),instant:due.getTime(),owner:t.owner,name:t.title,description:t.description,listId:t.listId,listName:t.listName,
+      return {id:t.id,kind:"task" as const,...when(due),instant:due.getTime(),owner:t.owner,name:[t.title,t.dealNames].filter(Boolean).join(" · "),description:t.description,listId:t.listId,listName:t.listName,
         status:t.status==="done"?"Concluída":due.getTime()<Date.now()?"Atrasada":"Pendente"};
     }),
-    ...actions.map(a=>({id:a.id,leadId:a.leadId,kind:"action" as const,...when(a.due!),owner:a.owner??undefined,customer:a.name,instant:a.due!.getTime(),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
+    ...actions.map(a=>({id:a.id,leadId:a.leadId,kind:"action" as const,...when(a.due!),owner:a.owner??undefined,customer:a.name,instant:a.due!.getTime(),name:[a.name,dealDescription({title:a.deal,service:a.service})].filter(Boolean).join(" · "),description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
     ...messages.map(m=>({id:m.id,kind:"message" as const,...when(m.due),automatic:true,instant:m.due.getTime(),channel:isChannel(m.channel)?CHANNEL_LABEL[m.channel]:m.channel,customer:m.recipient,name:m.recipient,description:[m.channel==="email"?"E-mail":isChannel(m.channel)?CHANNEL_LABEL[m.channel]:m.channel,m.interactive?.type==="buttons"?"Botões":m.interactive?.type==="carousel"?"Carrossel":null,m.body,m.detail].filter(Boolean).join(" · "),status:sentStatus[m.status]??m.status,conversation:m.conversationId,canCancel:m.status==="pending"})),
     ...meetings.filter(m=>!modulesOnly||!!m.appointment).map(({booking:m,name,appointment})=>({id:m.id,
       ...(appointment ? { recordHref:"/esteticas?guia=appointments&atendimento="+appointment,recordLabel:"Abrir atendimento" } : {}),isTest:m.isTest,kind:"meet" as const,canCancel:m.status==="agendada",...when(m.scheduledAt),instant:m.scheduledAt.getTime(),owner:m.hostName||undefined,customer:name||undefined,channel:m.connector==="google"?"Google Meet":undefined,name:m.title || name || m.notes || "Reunião",description:[m.title && (name || m.notes),m.hostName && `Com: ${m.hostName}`,m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:m.attendance==="confirmed" && m.status==="agendada"?"Presença confirmada":bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),

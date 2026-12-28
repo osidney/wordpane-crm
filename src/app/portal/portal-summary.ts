@@ -1,3 +1,4 @@
+import type { SharedService } from "@/server/customer-portal/services";
 import {
   scheduleAppointments,
   hasScheduleHistory,
@@ -46,6 +47,7 @@ type Kind =
   | "servico";
 export type SummaryRow = {
   kind: Kind;
+  reviewService?: string;
   title: string;
   detail: string;
   action: string;
@@ -177,6 +179,7 @@ export async function portalSummary(
   cursos: boolean,
   publicacoes: boolean,
   verticals?: VerticalData,
+  services: SharedService[] = [],
 ) {
   const { org, contactId } = member,
     access = portalPermissions(member.role);
@@ -220,13 +223,14 @@ order by scheduled_at limit 100`
         ...bills.map((b) => ({ ...b, status: b.providerStatus })),
       ]
     : [];
+  const serviceNames = new Map(services.map(service => [service.id, service.name]));
   let amount = 0;
   for (const b of entries)
     if (["OVERDUE", "PENDING"].includes(b.status)) {
       amount += b.amount;
       const item: SummaryRow = {
         kind: "fatura",
-        title: b.title,
+        title: ("serviceId" in b && b.serviceId && serviceNames.get(b.serviceId)) || b.title,
         detail:
           brl(b.amount) +
           " · " +
@@ -244,7 +248,7 @@ order by scheduled_at limit 100`
       const item: SummaryRow = {
         kind: "proposta",
         title: p.title,
-        detail: "Proposta · Válida até " + day(p.validity),
+        detail: brl(p.amount) + " · Válida até " + day(p.validity),
         href: p.links?.url ?? "/portal?guia=propostas",
         action: "Revisar",
         date: p.validity,
@@ -262,6 +266,28 @@ order by scheduled_at limit 100`
       action: "Ver curso",
       date: "",
     }));
+  for (const service of services) {
+    searchRows.push({
+      kind: "servico", title: service.name, detail: "Meus serviços",
+      href: "/portal?guia=servicos&servico=" + encodeURIComponent(service.id),
+      action: "Ver serviço", date: "",
+    });
+    if (!access.support) continue;
+    for (const project of service.projects) {
+      if (!project.canApprove) continue;
+      for (const delivery of project.deliveries) {
+        if (delivery.state !== "review") continue;
+        const review: SummaryRow = {
+          kind: "servico", reviewService: service.name, title: delivery.title,
+          detail: service.name + " · Aguardando aprovação",
+          href: "/portal?guia=agency#entrega-" + delivery.id,
+          action: "Ver prévia", date: delivery.due ?? "",
+        };
+        pending.push(review);
+        if (review.date && review.date >= today) upcoming.push(review);
+      }
+    }
+  }
   let active = 0;
   for (const c of access.finance ? (sales?.contracts ?? []) : []) {
     const href = "/portal?guia=contratos&contrato=" + c.id;
@@ -318,7 +344,7 @@ order by scheduled_at limit 100`
     const item: SummaryRow = {
       kind: "solicitacao",
       title: r.title,
-      detail: "Solicitação · " + labels[r.status],
+      detail: (r.serviceName || "Solicitação") + " · " + labels[r.status],
       href: "/portal?guia=solicitacoes&solicitacao=" + r.id,
       action: "Abrir",
       date: iso(r.updatedAt),
@@ -362,6 +388,14 @@ order by scheduled_at limit 100`
   upcoming.sort((a, b) => stamp(a.date) - stamp(b.date));
   return {
     pending,
+    settled: entries.filter(item => ["RECEIVED","CONFIRMED","RECEIVED_IN_CASH"].includes(item.status))
+      .sort((a,b) => b.date.localeCompare(a.date)).slice(0, 2)
+      .map((item): SummaryRow => ({
+        kind: "fatura",
+        title: ("serviceId" in item && item.serviceId && serviceNames.get(item.serviceId)) || item.title,
+        detail: brl(item.amount) + " · Pagamento confirmado",
+        action: "Ver faturas", href: "/portal?guia=financeiro", date: item.date,
+      })),
     history,
     searchRows,
     upcoming,

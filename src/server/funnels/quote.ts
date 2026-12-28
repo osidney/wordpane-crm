@@ -141,8 +141,8 @@ export async function recordQuoteExecution(tx: StageTransaction,input:{
     if (product) {
       const value = draft.values;
       const [proposal] = await tx.execute<{id:string}>(sql`
-        insert into crm_proposal(organization_id,contact_id,created_by,title,total_cents,billing_type,due_date,valid_until,content,payer_snapshot)
-        values(${org},${contact},${reviewer ?? null},${value.title},${value.total_cents},${value.billing_type},
+        insert into crm_proposal(organization_id,contact_id,lead_id,created_by,title,total_cents,billing_type,due_date,valid_until,content,payer_snapshot)
+        values(${org},${contact},${lead},${reviewer ?? null},${value.title},${value.total_cents},${value.billing_type},
           ${value.due_date}::date,${value.valid_until}::date,${value.content}::jsonb,${value.payer_snapshot}::jsonb)
         returning id`);
       proposalId = proposal?.id ?? null;

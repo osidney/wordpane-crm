@@ -20,14 +20,14 @@ export async function onLeadActivity(
   const existing = await db
     .select({ id: schema.lead.id })
     .from(schema.lead)
-    .where(eq(schema.lead.contactId, contactId))
+    .where(and(eq(schema.lead.organizationId, organizationId), eq(schema.lead.isPrimary, true), eq(schema.lead.contactId, contactId)))
     .limit(1);
 
   if (existing[0]) {
     await db
       .update(schema.lead)
       .set({ lastActivityAt: at, updatedAt: new Date() })
-      .where(eq(schema.lead.id, existing[0].id));
+      .where(and(eq(schema.lead.organizationId, organizationId), eq(schema.lead.id, existing[0].id)));
     return;
   }
 
@@ -101,7 +101,7 @@ export async function createLeadForContact(input: {
       position: (maxPos[0]?.max ?? -1) + 1,
       lastActivityAt: input.at ?? null,
     })
-    .onConflictDoNothing({ target: [schema.lead.contactId] })
+    .onConflictDoNothing({ target: [schema.lead.contactId], where: sql`is_primary` })
     .returning({ id: schema.lead.id, stageId: schema.lead.stageId });
 
   const creado = inserted[0];

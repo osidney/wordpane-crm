@@ -192,7 +192,7 @@ export async function linkContact(session: SessionContext,thread: string,contact
         .where(and(eq(schema.pipelineStage.organizationId,org),eq(schema.pipelineStage.id,stage),eq(schema.pipelineStage.kind,"open"))).for("share");
       if (!allowedStage) throw new MailboxError("Escolha uma etapa aberta do funil.");
       const [existing] = await tx.select({id:schema.lead.id,removed:schema.lead.removedFromFunnelAt}).from(schema.lead)
-        .where(and(eq(schema.lead.organizationId,org),eq(schema.lead.contactId,contact)));
+        .where(and(eq(schema.lead.organizationId,org),eq(schema.lead.isPrimary, true), eq(schema.lead.contactId,contact)));
       if (existing?.removed) throw new MailboxError("Este contato tem uma negociação removida. Restaure pelo contato antes de vincular.",409);
       const created = existing ?? await createLeadForContact({ organizationId:org,contactId:contact,stageId:stage,
         source:"dueno",actorUserId:session.userId,at:new Date() },tx);

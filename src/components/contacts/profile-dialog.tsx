@@ -48,6 +48,7 @@ import s from "./profile-dialog.module.css";
 import { ProfileIntelligence } from "@/components/intelligence/customer";
 
 type Props = {
+  services?: boolean;
   intelligence?: boolean;
   showRegistration?: boolean;
   contact?: Pick<ContactDto,"id"|"name"|"phone"> & Partial<Pick<ContactDto,"notes"|"aiPaused"|"channel">>;
@@ -113,6 +114,7 @@ function Shortcut({ value, label }: { value: string; label: string }) {
 }
 
 export function ProfileDialog({
+  services,
   intelligence,
   initialStageId,
   showRegistration,
@@ -374,6 +376,7 @@ export function ProfileDialog({
             receivedData && <RegistrationSummary data={receivedData} />
           ) : page === "identity" ? (
             <div className={s.section}>
+              {contact && services && <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold text-primary" href={"/contatos/servicos?contato=" + encodeURIComponent(contact.id)}>Serviços e negócios →</Link>}
               {contact && <MarketingOrigin key={contact.id} id={contact.id}/>}
               {contact && (
                 <FencePanel

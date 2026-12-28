@@ -6,7 +6,7 @@ export async function AgencyPortal({ org, contactId, canApprove = true }: { org:
   const projects = await agencyPortalView(org, contactId);
   return <div className="portal-stack">
     {!projects.length && <section className="portal-section"><h2>Projetos</h2><p className="portal-empty">Nenhum projeto compartilhado com você.</p></section>}
-    {projects.map(project => <section className="portal-section" key={project.id}>
+    {projects.map(project => <section className="portal-section" key={project.id} id={"projeto-" + project.id}>
       <h2>{project.title}</h2>
       <p className="portal-empty">{project.account} · {agencyProjectStates[project.state]}
         {project.due ? " · Prazo " + project.due.split("-").reverse().join("/") : ""}</p>
@@ -15,7 +15,7 @@ export async function AgencyPortal({ org, contactId, canApprove = true }: { org:
         <progress aria-label="Progresso do projeto" max={project.progress.total} value={project.progress.done}/>
       </div>}
       {!!project.summary && <p className="whitespace-pre-wrap break-words">{project.summary}</p>}
-      {project.deliveries.map(delivery => <div className="portal-data-row items-start" key={delivery.id}>
+      {project.deliveries.map(delivery => <div className="portal-data-row items-start" key={delivery.id} id={"entrega-" + delivery.id}>
         <div>
           <strong>{delivery.title}</strong>
           {!!delivery.description && <p className="whitespace-pre-wrap break-words">{delivery.description}</p>}

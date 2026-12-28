@@ -160,6 +160,8 @@ export async function POST(req: Request, ctx: Context) {
         bookingId: "shared-" + r.id,
         organizationId: r.organization_id,
         conversationId: r.conversation_id,
+        // Only a link explicitly shared by the team carries a selected card.
+        leadId: r.details?.startsWith("agent:") ? undefined : r.lead_id,
         customerReminders:r.lead_id ? undefined : false,
         source: r.details?.startsWith("agent:") ? "ai" : "manual",
         limits: shareLimits(r.details),

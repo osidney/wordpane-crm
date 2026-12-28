@@ -58,6 +58,7 @@ export async function listBills(org: string, contactId: string) {
   const rows = await getSql()<
     {
       contractId: string;
+      serviceId: string | null;
       id: string;
       title: string;
       amount: number;
@@ -65,7 +66,7 @@ export async function listBills(org: string, contactId: string) {
       status: string;
       url: string | null;
     }[]
-  >`select o.contract_id as "contractId",b.payment_id id,concat(c.snapshot->>'name',case when o.part='setup' then ' · Implantação' end) title,b.amount,b.due::text date,b.status,b.url from commerce_bill b join commerce_order o on o.organization_id=b.organization_id and o.id=b.order_id and o.environment=b.environment join commerce_contract c on c.id=o.contract_id and c.organization_id=o.organization_id where b.organization_id=${org} and c.contact_id=${contactId} and b.environment='production' order by b.due desc`;
+  >`select o.contract_id as "contractId",c.lead_id as "serviceId",b.payment_id id,concat(c.snapshot->>'name',case when o.part='setup' then ' · Implantação' end) title,b.amount,b.due::text date,b.status,b.url from commerce_bill b join commerce_order o on o.organization_id=b.organization_id and o.id=b.order_id and o.environment=b.environment join commerce_contract c on c.id=o.contract_id and c.organization_id=o.organization_id where b.organization_id=${org} and c.contact_id=${contactId} and b.environment='production' order by b.due desc`;
   return rows.map((r) => ({
     ...r,
     providerStatus: r.status,

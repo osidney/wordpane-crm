@@ -193,3 +193,24 @@ details[open] > .disclosure > svg:last-child { transform: rotate(180deg); }
   gap: .15rem .5rem;
 }
 .actionMeta b { color: var(--danger-text); font-weight: 700; }
+
+.dealTitle, .dealLinks, .dealLinks > * {display:flex;align-items:center;gap:.5rem}
+.dealTitle {justify-content:space-between;margin-bottom:.75rem;overflow-wrap:anywhere}
+.dealTitle h4, .simulation h3 {font-size:1.1rem;font-weight:690;line-height:1.25;letter-spacing:-.025em}
+.dealTitle span {font-size:.8rem;color:var(--text-2)}
+.dealLinks {flex-wrap:wrap;justify-content:space-between;margin:.75rem 0}
+.dealLinks > * {color:var(--accent-text);font-size:.78rem;font-weight:610;min-height:2rem;gap:.3rem}
+.dealLinks > *:hover, .related button:hover {color:var(--accent-text);text-decoration:underline}
+.related {border-radius:.7rem;background:var(--bg-panel);font-size:.81rem;padding:.5rem .75rem;margin:.5rem 0}
+.related summary {font-weight:590;cursor:pointer}
+.related button {display:flex;align-items:center;width:100%;text-align:left;padding:.5rem 0;border-top:1px solid var(--border);margin-top:.35rem;gap:.5rem;font-weight:540;overflow-wrap:anywhere}
+.related small {display:block;color:var(--text-2);font-weight:450}
+.related button > span:first-child {flex:1}
+.related button:last-child {color:var(--accent-text)}
+.simulation {display:grid;gap:.875rem;overflow-wrap:anywhere}
+.simulation p {color:var(--text-2);font-size:.84rem}
+.simulation table {width:100%;text-align:right;font-size:.82rem;table-layout:fixed;font-variant-numeric:tabular-nums}
+.simulation tr > * {padding:.625rem .25rem;border-bottom:1px solid var(--border)}
+.simulation tr > :first-child {text-align:left;width:38%;font-weight:550}
+.simulation thead th {background:var(--bg-subtle);font-size:.75rem;color:var(--text-2)}
+.simulation td[data-change=true] {font-weight:660;color:var(--accent-text);background:var(--accent-tint)}

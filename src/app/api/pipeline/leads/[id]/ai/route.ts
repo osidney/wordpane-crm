@@ -25,6 +25,8 @@ async function suggestions(org:string,id:string,suggestionId:string|null) {
       a.reason,a.next_action as "nextAction",left(coalesce(nullif(m.text,''),n.transcript),300) as evidence,
       m.id as "evidenceId",l.contact_id as contact,a.quote
     from funnel_ai_suggestion a join lead l on l.id=a.lead_id and l.organization_id=a.organization_id and l.stage_id=a.from_stage
+    join conversation source_chat on source_chat.organization_id=a.organization_id
+      and source_chat.id=a.conversation_id and source_chat.contact_id=l.contact_id
     join pipeline_stage s on s.id=a.from_stage and s.organization_id=a.organization_id
     join pipeline_stage t on t.id=a.to_stage and t.organization_id=s.organization_id and t.funnel_id=s.funnel_id
     join sales_funnel f on f.organization_id=s.organization_id and f.id=s.funnel_id and f.ai_mode='suggest'
@@ -60,7 +62,7 @@ export const PATCH = withAuth(async(session,request:Request,ctx:Params)=>{
   if (!item || !await canReadConversation(session,item.conversation)) return apiError(404,"suggestion","Sugestão indisponível.");
   if (form.data.action === "dismiss") {
     const [updated] = await getSql()`update funnel_ai_suggestion set state='dismissed',reviewed_at=now(),reviewed_by=${session.userId}
-      where organization_id=${org} and id=${item.id} and state='pending' returning id`;
+      where organization_id=${org} and lead_id=${id} and id=${item.id} and state='pending' returning id`;
     if (updated) publish(org,{type:"pipeline.updated",data:{}});
     return updated ? new Response(null,{status:204}) : apiError(409,"changed","A sugestão já foi analisada.");
   }
@@ -103,7 +105,7 @@ export const PATCH = withAuth(async(session,request:Request,ctx:Params)=>{
     },
     afterMove:async tx=>{
       await tx.execute(sql`update funnel_ai_suggestion set state='applied',reviewed_at=now(),reviewed_by=${session.userId}
-        where id=${item.id} and organization_id=${org}`);
+        where id=${item.id} and organization_id=${org} and lead_id=${id}`);
       if (quote && quoteRule) prepared = await recordQuoteExecution(tx,{
         org,lead:id,stage:item.toStage,conversation:item.conversation,contact:item.contact,
         rule:quoteRule,quote,draft,reviewer:session.userId,

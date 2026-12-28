@@ -16,8 +16,9 @@ type Mode = "reply" | "follow-up";
 type Suggestion = { draft: string; revision: string };
 type CopilotResponse = Partial<Suggestion> & { error?: { message?: string } };
 
-export function ConversationCopilot({ conversationId, disabled, hasDraft, onApply, whatsapp }: {
+export function ConversationCopilot({ dealContext, conversationId, disabled, hasDraft, onApply, whatsapp }: {
   conversationId: string;
+  dealContext?:{id:string;title:string};
   disabled?: boolean;
   hasDraft: boolean;
   whatsapp: boolean;
@@ -53,8 +54,8 @@ export function ConversationCopilot({ conversationId, disabled, hasDraft, onAppl
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(action === "validate"
-          ? { action, mode, revision: suggestion?.revision }
-          : { action, mode }),
+          ? { action, mode, leadId:dealContext?.id, revision: suggestion?.revision }
+          : { action, mode, leadId:dealContext?.id }),
         signal: current.signal,
       });
       const data: CopilotResponse | null = await response.json().catch(() => null);
@@ -107,6 +108,9 @@ export function ConversationCopilot({ conversationId, disabled, hasDraft, onAppl
       </footer>
     }>
       <div className="space-y-4 p-4">
+        {dealContext && <div className="grid gap-1 rounded-xl border bg-card p-3 text-sm">
+          <strong>{dealContext.title}</strong><span>Contexto da aba Comercial. Revise a sugestão antes de enviar.</span>
+        </div>}
         <PopupChoice label="Tipo de sugestão" options={modes}
           value={mode === "reply" ? "Responder" : "Retomar conversa"}
           onChange={label => reset(label === "Responder" ? "reply" : "follow-up")}

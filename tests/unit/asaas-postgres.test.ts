@@ -533,10 +533,10 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
     await sql`insert into settings_module(organization_id,module) values(${org},'proposals')`;
     const payer = encryptSecret(JSON.stringify({name:input.customerName,cpfCnpj:input.cpfCnpj,phone:"5551999990000"}));
     const content = {visibleFields:[],issuer:"CRM QA",items:[],description:"",terms:"",deliveryTerms:""};
-    const make = async () => {
+    const make = async (deal?:string) => {
       const id = crypto.randomUUID(), sendId=crypto.randomUUID();
-      await sql`insert into crm_proposal(id,organization_id,contact_id,title,total_cents,billing_type,due_date,valid_until,payer_snapshot,content)
-        values(${id},${org},${contactId},'Mesma proposta',${input.amountCents},'PIX',${input.dueDate},${input.dueDate},${JSON.stringify(payer)}::jsonb,${JSON.stringify(content)}::jsonb)`;
+      await sql`insert into crm_proposal(id,organization_id,contact_id,lead_id,title,total_cents,billing_type,due_date,valid_until,payer_snapshot,content)
+        values(${id},${org},${contactId},${deal ?? null},'Mesma proposta',${input.amountCents},'PIX',${input.dueDate},${input.dueDate},${JSON.stringify(payer)}::jsonb,${JSON.stringify(content)}::jsonb)`;
       await expect(fulfillAcceptedProposal(org,id)).rejects.toThrow(/aceite/);
       const n = menus.length;
       await sendProposedDocument(org,id,sendId);
@@ -564,9 +564,17 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
     await sql`update crm_proposal_dispatch set state='uncertain' where organization_id=${org} and proposal_id=${id} and kind='invoice' and request_id=${requestId}`;
     await fulfillAcceptedProposal(org,id,{resendPayment:true,requestId:crypto.randomUUID()});
     expect(menus).toHaveLength(before+2);
-    const another=await make();
+    const otherDeal = crypto.randomUUID();
+    await sql`insert into lead(id,organization_id,contact_id,stage_id,is_primary,deal_title)
+      select ${otherDeal},organization_id,contact_id,stage_id,false,'Outro serviço' from lead
+      where organization_id=${org} and id=${leadId}`;
+    const another=await make(otherDeal);
     await fulfillAcceptedProposal(org,another);
     expect(remote.size).toBe(start+2);
+    expect(await sql`select id,lead_id from asaas_charge where organization_id=${org}
+      and id in (${id},${another})`).toEqual(expect.arrayContaining([
+      { id, lead_id: leadId }, { id: another, lead_id: otherDeal },
+    ]));
     failAfterSend=true;
     await expect(sendProposedDocument(org,id,crypto.randomUUID())).rejects.toThrow();
     const outbound=sent.length;

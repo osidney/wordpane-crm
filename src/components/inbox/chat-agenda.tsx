@@ -80,7 +80,7 @@ function ConversationBookingLinks({ contactId, conversationId, googleReady, onSe
   </section>;
 }
 
-export function ChatAgenda({group=false,shortcut,target,contactId,name,onSent,uazapi=false,whatsapp=false,allowAudio=false,meetingOnly=false,onBooked,sidebar=false}:{group?:boolean;shortcut?:{mode:"meet"|"message";className?:string};contactId?: string; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;whatsapp?:boolean;allowAudio?:boolean;name:string;onSent:()=>void}) {
+export function ChatAgenda({group=false,shortcut,target,contactId,leadId,canLinkDeal=false,name,onSent,uazapi=false,whatsapp=false,allowAudio=false,meetingOnly=false,onBooked,sidebar=false}:{group?:boolean;shortcut?:{mode:"meet"|"message";className?:string};contactId?: string; leadId?: string | null; canLinkDeal?: boolean; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;whatsapp?:boolean;allowAudio?:boolean;name:string;onSent:()=>void}) {
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -195,7 +195,7 @@ export function ChatAgenda({group=false,shortcut,target,contactId,name,onSent,ua
         setNotice(confirmation + " Acompanhe o envio na Agenda.");
         key.current="";
       } else if (!booked) {
-        const booking=await request("/api/agenda/chat",{action:"meet",target,customerReminders,startUtc:slot,title:title.trim(),hostName:host.trim()});
+        const booking=await request("/api/agenda/chat",{action:"meet",target,leadId:canLinkDeal && conversationId ? leadId ?? undefined : undefined,customerReminders,startUtc:slot,title:title.trim(),hostName:host.trim()});
         onBooked?.({id:booking.bookingId, meetingLink:booking.meetingLink});
         setBooked(true);inviteKey.current=crypto.randomUUID();
         if (booking.meetingLink) {setInvite(booking.inviteText);setMeetingLink(booking.meetingLink);setNotice("Reunião criada. O convite está pronto para enviar.");}

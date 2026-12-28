@@ -32,7 +32,7 @@ const action = z.discriminatedUnion("action", [
   z.object({action:z.literal("interactive"), target:z.object({conversationId:ref}), id:z.uuid(), date:z.iso.date(),
     time:z.string().regex(/^\d{2}:\d{2}$/), interactive:interactiveSchema}),
   z.object({action:z.literal("message"), target, id:z.uuid(), date:z.string(), time:z.string(), body:z.string().trim().min(1).max(10000)}),
-  z.object({action:z.literal("meet"),customerReminders:z.boolean().optional(), target, startUtc:z.iso.datetime(),title:z.string().trim().min(1).max(150).optional(),hostName:z.string().trim().max(120).optional()}),
+  z.object({action:z.literal("meet"),leadId:z.string().trim().min(1).max(128).optional(),customerReminders:z.boolean().optional(), target, startUtc:z.iso.datetime(),title:z.string().trim().min(1).max(150).optional(),hostName:z.string().trim().max(120).optional()}),
 ]);
 const jobs = schema.scheduledChat;
 const querySchema=z.union([z.object({conversationId:ref}),z.object({accountId:ref,thread:ref,proof:z.string().length(64)})]);
@@ -70,6 +70,9 @@ export const POST = withAuth(async (session, req:Request) => {
     if (!await canReadConversation(session, dest.conversationId))
       return apiError(404, "missing", "Conversa indisponível.");
   }
+  const canLinkDeal = "conversationId" in dest && canUseModule(session, "pipeline", true);
+  if (input.action === "meet" && input.leadId && !canLinkDeal)
+    return apiError(403, "permission", "Não é possível vincular uma negociação a esta reunião.");
   let group=false;
   let recipient: string, channel: string;
   if ("conversationId" in dest) {
@@ -107,6 +110,7 @@ export const POST = withAuth(async (session, req:Request) => {
       const hostName = input.hostName || user?.name || "Equipe de atendimento";
       const booking = await createSessionBooking({organizationId:org,creatorUserId:session.userId,customerReminders:group?false:input.customerReminders, startUtc:input.startUtc,title,hostName,
         conversationId:"conversationId" in dest ? dest.conversationId : undefined,
+        leadId:canLinkDeal ? input.leadId : null,
         reminderEmail:"thread" in dest ? {accountId:dest.accountId,thread:dest.thread,parent:dest.parent} : undefined,
         emailRecipient:"thread" in dest ? recipient : undefined, notes:"thread" in dest ? recipient : undefined,
         source:"manual",requireOffer:false});

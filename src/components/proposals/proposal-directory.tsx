@@ -25,7 +25,7 @@ const metrics = [
 const sum = (rows: Summary[]) => rows.reduce((total, r) => total + r.totalCents, 0);
 const pageSize = 12;
 
-function ProposalRow({ item, today }: { item: Summary; today: string }) {
+function ProposalRow({ item, today, canEdit }: { item: Summary; today: string; canEdit: boolean }) {
   const days = validity(item, today);
   const state = days === null ? item.status : days < 0 ? "expired" : days <= 3 ? "soon" : "open";
   const Icon = state === "accepted" ? CircleCheck : state === "draft" ? FilePenLine : state === "open" ? Hourglass : CalendarClock;
@@ -36,23 +36,23 @@ function ProposalRow({ item, today }: { item: Summary; today: string }) {
   return <li className={s.row} data-status={state}>
     <Link href={path} className={s.main}>
       <span className={s.icon}><FileText size={18} aria-hidden /></span>
-      <span className={s.identity}><strong>{item.title}</strong><small>{item.customerName}</small></span>
+      <span className={s.identity}><strong>{item.title}</strong><small>{item.customerName}{item.dealTitle && " · " + item.dealTitle}</small></span>
       <span className={s.status}><Icon size={14} aria-hidden />{label}</span>
       <span className={s.date}><small>Validade</small>{localDate(item.validUntil)}</span>
       <span className={s.date}><small>Vencimento</small>{localDate(item.dueDate)}</span>
       <span className={s.amount}><small>Valor total</small>{brl(item.totalCents)}</span>
     </Link>
     <div className={s.actions}>
-      <Link aria-label={"Usar como base: " + item.title} title="Usar como base de uma nova proposta"
-        href={"/propostas?nova=1&base=" + encodeURIComponent(item.id)} prefetch={false}><Copy size={16} /></Link>
-      <Link className={s.open} href={item.status === "draft" ? path + "&editar=1" : path}>
-        {item.status === "draft" ? "Editar" : "Abrir"}<ArrowUpRight size={15} aria-hidden />
+      {canEdit && <Link aria-label={"Usar como base: " + item.title} title="Usar como base de uma nova proposta"
+        href={"/propostas?nova=1&base=" + encodeURIComponent(item.id)} prefetch={false}><Copy size={16} /></Link>}
+      <Link className={s.open} href={canEdit && item.status === "draft" ? path + "&editar=1" : path}>
+        {canEdit && item.status === "draft" ? "Editar" : "Abrir"}<ArrowUpRight size={15} aria-hidden />
       </Link>
     </div>
   </li>;
 }
 
-export function ProposalDirectory({ list, today, contactId }: { list: Summary[]; today: string; contactId?: string }) {
+export function ProposalDirectory({ list, today, contactId, leadId, canEdit = false }: { list: Summary[]; today: string; contactId?: string; leadId?: string; canEdit?: boolean }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("");
   const [order, setOrder] = useState<Order>("recent");
@@ -90,7 +90,7 @@ export function ProposalDirectory({ list, today, contactId }: { list: Summary[];
       <div className={s.tools}>
         <div className={s.search}>
           <Search size={16} aria-hidden />
-          <input aria-label="Buscar propostas" placeholder="Buscar por título, cliente ou código"
+          <input aria-label="Buscar propostas" placeholder="Título, cliente, negociação ou código"
             value={search} onChange={e => {setSearch(e.target.value);setPage(1)}} />
           {search && <button type="button" aria-label="Limpar busca" onClick={() => { setSearch(""); setPage(1); }}><X size={16} /></button>}
         </div>
@@ -106,12 +106,12 @@ export function ProposalDirectory({ list, today, contactId }: { list: Summary[];
         {(search || filter || order !== "recent") && <button type="button" onClick={clear}>Limpar filtros</button>}
       </div>
       <ul>{rows.slice((current-1)*pageSize,current*pageSize).map(item =>
-        <ProposalRow key={item.id} item={item} today={today}/>)}</ul>
+        <ProposalRow canEdit={canEdit} key={item.id} item={item} today={today}/>)}</ul>
       {!rows.length && <div className={s.empty}>
         <FileText size={28} aria-hidden />
         <strong>{list.length ? "Nenhuma proposta corresponde aos filtros" : "Crie sua primeira proposta"}</strong>
         <p>{list.length ? "Ajuste a busca ou a situação para ver outros resultados." : "Selecione um cliente e adicione os itens do seu catálogo."}</p>
-        {!list.length && <Link href={"/propostas?nova=1" + (contactId ? "&contactId=" + encodeURIComponent(contactId) : "")}>Começar proposta</Link>}
+        {canEdit && !list.length && <Link href={"/propostas?nova=1" + (contactId ? "&contactId=" + encodeURIComponent(contactId) : "") + (leadId ? "&leadId=" + encodeURIComponent(leadId) : "")}>Começar proposta</Link>}
       </div>}
       {pages > 1 && <PageControls page={current} pages={pages} label="Páginas de propostas"
         previous={<button type="button" disabled={current===1} onClick={()=>go(current-1)}><ChevronLeft/><span>Anterior</span></button>}

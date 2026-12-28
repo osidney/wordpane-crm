@@ -113,14 +113,12 @@
 .visual { grid-area: view; }
 .filterFields:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: .625rem;
   padding-top: .75rem;
   border-top: 1px solid var(--border);
 }
-@container (min-width: 60rem) {
-  .filterFields:not([hidden]):has(> select) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
+
 .filterSelect { position: relative; display: flex; align-items: center; min-width: 0; }
 .filterFields select {
   min-width: 0;
@@ -566,3 +564,26 @@
   .dealList button svg {display:none}
   .visual {justify-content:center;}
 }
+
+.filterStatus button {max-width:100%}
+.serviceIcon, .cycle {
+  --cycle-tone: var(--wp-blue);
+  display:inline-flex; align-items:center; justify-content:center; flex:none;
+  color: color-mix(in srgb, var(--cycle-tone) 72%, var(--text));
+  background: color-mix(in srgb, var(--cycle-tone) 10%, var(--bg-raised));
+}
+.serviceIcon[data-monthly=true], .cycle[data-monthly=true] {--cycle-tone:var(--wp-teal)}
+.serviceIcon {height:2.375rem; width:2.375rem; border-radius:.6875rem}
+.cycle {border-radius:.5rem; padding:.22rem .45rem; font-weight:600; font-size:.71rem}
+.serviceContact {display:flex;align-items:center;gap:.625rem;font-size:.8125rem;min-width:0}
+.serviceContact strong {font-weight:560}
+.serviceContact span[title] {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.74rem;color:var(--text-2)}
+
+.serviceToolbar .filterSelect {width: min(100%, 12rem);}
+.serviceToolbar select {
+  width:100%; min-width:0; height:2.5rem; padding:0 1.8rem 0 2rem;
+  border-radius:.625rem; border:1px solid var(--border-strong); font-size:.81rem;
+  background:var(--bg-raised); color:var(--text); appearance:none;
+}
+.serviceToolbar select:focus-visible {outline:2px solid var(--ring);outline-offset:2px}
+@container (max-width:36rem) {.serviceToolbar .filterSelect {width:100%}}

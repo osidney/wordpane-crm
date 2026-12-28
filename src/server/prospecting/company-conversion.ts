@@ -113,7 +113,7 @@ export async function convertCompany(
         scoped(
           schema.lead.organizationId,
           org,
-          eq(schema.lead.contactId, contactId),
+          eq(schema.lead.isPrimary, true), eq(schema.lead.contactId, contactId),
         ),
       )
       .for("update");

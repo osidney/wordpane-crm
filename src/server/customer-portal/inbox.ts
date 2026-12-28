@@ -1,3 +1,4 @@
+import { requestServiceName } from "./service-scope";
 import { getSql } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
@@ -20,7 +21,7 @@ export async function portalRows(
   const sql = getSql(),
     org = s.organizationId;
   return sql<PortalRow[]>`
- select r.id,r.title,coalesce(nullif(c.name,''),'Cliente') as name,r.status,r.assignee_id as "assigneeId",
+ select r.id,r.title,${requestServiceName(sql)},coalesce(nullif(c.name,''),'Cliente') as name,r.status,r.assignee_id as "assigneeId",
  r.updated_at as time,m.id as "lastId",m.author,coalesce(nullif(left(m.body,160),''),m.attachment_name,'Anexo') preview,
  (m.author='customer' and seen.message_id is distinct from m.id) as unread
  from customer_portal_request r

@@ -50,6 +50,8 @@ export async function recordFunnelSuggestion(input: {
     left join lateral (select id from message where organization_id=l.organization_id and conversation_id=c.id and direction='in'
         order by created_at desc,id desc limit 1) e on true
     where l.id=${lead} and l.organization_id=${org} and l.stage_id=${from} and l.removed_from_funnel_at is null
+      and not exists (select 1 from lead sibling where sibling.organization_id=l.organization_id
+        and sibling.contact_id=l.contact_id and sibling.id<>l.id and sibling.removed_from_funnel_at is null)
       and c.ai_enabled and c.handoff_at is null and s.kind='open' and t.kind='open' and t.position>s.position
       and f.ai_rules @> ${JSON.stringify([rule])}::text::jsonb
       and (${quote?.evidenceId ?? null}::text is null or
@@ -66,7 +68,7 @@ export function guideFunnelAi(policy: Policy, ficha: Record<string, unknown>, st
 }
 
 export async function checkStageAutomation(tx: StageTransaction, input: {
-  org: string; conversation: string; from: string; to: string; rule: FunnelAiRule;
+  org: string; lead: string; conversation: string; from: string; to: string; rule: FunnelAiRule;
 }) {
   const {org,conversation,from,to,rule} = input;
   const [row] = await tx.execute<{ficha: Record<string,unknown> | null}>(sql`
@@ -75,7 +77,11 @@ export async function checkStageAutomation(tx: StageTransaction, input: {
     join sales_funnel f on f.id=s.funnel_id and f.organization_id=s.organization_id and f.ai_mode='automatic'
     join conversation c on c.id=${conversation} and c.organization_id=s.organization_id
     join contact on contact.id=c.contact_id and contact.organization_id=c.organization_id
-    where s.id=${from} and s.organization_id=${org} and c.ai_enabled and c.handoff_at is null
+    join lead selected on selected.id=${input.lead} and selected.organization_id=s.organization_id
+      and selected.stage_id=s.id and selected.contact_id=c.contact_id and selected.removed_from_funnel_at is null
+    where not exists (select 1 from lead sibling where sibling.organization_id=s.organization_id
+      and sibling.contact_id=c.contact_id and sibling.id<>selected.id and sibling.removed_from_funnel_at is null)
+      and s.id=${from} and s.organization_id=${org} and c.ai_enabled and c.handoff_at is null
       and s.kind='open' and t.kind='open' and t.position>s.position and f.ai_rules @> ${JSON.stringify([rule])}::text::jsonb
     for share of f,c,contact,s,t
   `);

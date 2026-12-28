@@ -1,0 +1,105 @@
+.results {
+  display:grid; min-width:0; grid-template-columns:minmax(0,1fr); gap:var(--gap,1rem);
+  color:var(--text); font-size:.845rem; font-variant-numeric:tabular-nums;
+}
+.panel {
+  min-width:0; overflow:hidden; border:1px solid var(--border); border-radius:1rem;
+  background:var(--bg-raised); container-type:inline-size;
+  box-shadow:0 2px 5px color-mix(in srgb,var(--text) 3%,transparent);
+}
+.panel > header, .panel > footer, .panel h2, .panel > :is(header,footer) a, .total,
+.switches, .service, .legend a {display:flex; align-items:center; gap:.55rem; min-width:0}
+.panel > header, .panel > footer, .total {justify-content:space-between;flex-wrap:wrap}
+.panel > header {border-bottom:1px solid var(--border);padding:.8rem 1rem;min-height:3.65rem}
+.panel h2 {font-size:.98rem;letter-spacing:-.018em}
+.panel h2 svg, .panel > :is(header,footer) a, .history summary {color:var(--accent-text)}
+.panel > :is(header,footer) a, .history summary {font-weight:600;font-size:.8rem;cursor:pointer}
+.panel > :is(header,footer) a:hover,.history summary:hover {text-decoration:underline}
+.panel > footer {padding:.8rem 1rem;background:var(--bg-panel);font-size:.78rem;color:var(--text-2)}
+.panel select {
+  max-width:min(100%,16rem); min-width:0; border-radius:.625rem; border:1px solid var(--border-strong);
+  padding:.45rem .6rem; min-height:2.2rem; background:var(--bg-raised); color:var(--text); font-size:.8rem;
+}
+.panel :is(a,button,summary,select):focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.content {display:grid;gap:.75rem;padding:1rem 1.2rem;color:var(--text-2);font-size:.81rem;line-height:1.5}
+.switches {gap:.15rem;padding:.19rem;border-radius:.625rem;width:fit-content;max-width:100%;background:var(--bg-panel)}
+.switches button {
+  min-width:0; padding:.39rem .6rem; font-weight:590; font-size:.76rem;
+  line-height:1.3; color:var(--text-2); border-radius:.46rem;
+}
+.switches button:hover,.switches button[aria-pressed=true] {color:var(--accent-text)}
+.switches button[aria-pressed=true] {background:var(--bg-raised);box-shadow:var(--shadow-sm)}
+.total strong {color:var(--text);font-size:1.3rem;letter-spacing:-.025em}
+.chart {
+  position:relative; height:7rem; margin:1.9rem 2.8rem 1.65rem; color:var(--accent);
+  background:repeating-linear-gradient(to bottom,var(--border) 0 1px,transparent 1px 25%);
+  border-bottom:1px solid var(--border);
+}
+.chart svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.chart div {position:absolute;top:0;bottom:0;width:0}
+.chart span,.chart time,.chart b {position:absolute;left:50%;white-space:nowrap;font-size:.72rem}
+.chart span {
+  width:.66rem;height:.66rem;transform:translate(-50%,-50%);border-radius:50%;
+  background:var(--bg-raised);border:.16rem solid currentColor;
+}
+.chart time,.chart b {transform:translateX(-50%)}
+.chart time {top:calc(100% + .58rem);color:var(--text-2)}
+.chart b {bottom:calc(100% + .55rem);color:var(--accent-text);font-weight:610}
+.chart div:last-child b {
+  padding:.18rem .45rem;color:var(--accent-fg);background:var(--accent);border-radius:.45rem;
+}
+.history table {width:100%;table-layout:fixed;text-align:right;margin-top:.5rem;overflow-wrap:anywhere}
+.history :is(td,th) {padding:.48rem 0;border-top:1px solid var(--border)}
+.history th:first-child {text-align:left}
+.potential {display:grid;grid-template-columns: minmax(8rem, .75fr) minmax(0,1.45fr);align-items:center;gap:1.45rem;padding:1rem 1.3rem}
+.ring {max-width:12rem;width:100%;position:relative;justify-self:center}
+.ring svg {width:100%;height:auto}
+.ring strong {
+  position:absolute;inset:15%;display:grid;align-content:center;text-align:center;
+  font-size:clamp(.9rem,2.3cqi,1.12rem);line-height:1.34;letter-spacing:-.03em;overflow-wrap:anywhere;
+}
+.ring small {display:block;margin-top:.12rem;letter-spacing:normal;font-weight:450}
+.legend a {padding:.7rem 0;gap:.65rem}
+.legend a:hover,.row:hover {color:var(--accent-text)}
+.legend a+a {border-top:1px solid var(--border)}
+.legend i {width:.55rem;height:.55rem;border-radius:50%;flex:none}
+.legend span {flex:1;overflow-wrap:anywhere;font-weight:550}
+.legend strong {display:block;margin-top:.125rem;font-size:.95rem}
+.legend small {padding:.25rem .5rem;border-radius:.45rem;color:var(--text-2);background:var(--bg-subtle)}
+.row,.headings {
+  display:grid;align-items:center;gap:.66rem;
+  grid-template-columns:minmax(0,1.7fr) minmax(0,.8fr) minmax(0,1.13fr) minmax(0,1fr) 1rem;
+  padding:.85rem 1rem;overflow-wrap:anywhere;font-size:.8rem;
+}
+.headings {padding-block:.55rem;font-size:.74rem;color:var(--text-2);font-weight:560;background:var(--bg-panel)}
+.row {border-top:1px solid var(--border)}
+.row:hover {background:var(--row-hover)}
+.service {font-weight:600}
+.service small {display:block;font-weight:460;font-size:.72rem;margin-top:.1rem}
+.service svg {color:var(--accent-text);flex:none}
+.state {background:var(--bg-panel);color:var(--text-2);font-size:.73rem;font-weight:600;width:fit-content;border-radius:.6rem;padding:.28rem .52rem}
+.row[data-kind=open] .state {color:var(--warning-text);background:var(--warning-tint)}
+.row[data-kind=won][data-state=active] .state {color:var(--accent-text);background:var(--accent-tint)}
+@container (max-width:39rem) {
+  .headings {display:none}
+  .row {grid-template-columns:minmax(0,1fr) minmax(0,auto) 1rem;grid-template-rows:auto auto;gap:.4rem .6rem}
+  .row > :nth-child(2) {grid-area:2/1;color:var(--text-2);padding-inline-start:1.6rem}
+  .row strong {grid-area:1/2;text-align:right}
+  .state {grid-area:2/2;justify-self:end}
+  .row > svg {grid-area:1/3/3/4}
+  .chart {margin-inline:1.6rem}
+  .chart div:not(:last-child) b {display:none}
+  .chart div:last-child b {transform:translateX(-76%)}
+}
+@container (max-width:28rem) {
+  .panel > header, .content {padding:.85rem}
+  .switches {flex-wrap:wrap}
+  .switches button {font-size:.72rem;padding:.38rem}
+  .panel select {width:100%;max-width:none}
+  .potential {grid-template-columns:minmax(0,1fr);gap:.5rem;padding:.75rem 1rem}
+  .ring {width:min(9.5rem,100%)}
+  .chart time {font-size:.66rem}
+  .chart div:nth-of-type(even):not(:last-child) time {display:none}
+  .chart:has(div:nth-of-type(6)) div:nth-of-type(5) time {display:none}
+  .row {padding:.8rem;grid-template-columns:minmax(0,1fr) minmax(0,42%) 1rem}
+}

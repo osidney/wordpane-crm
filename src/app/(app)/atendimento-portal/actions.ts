@@ -60,8 +60,11 @@ export async function makePortalTask(id: string) {
   if (!canUseModule(staff, "inbox", true) || !canUseModule(staff, "tasks", true) || !z.uuid().safeParse(id).success) notFound();
   const org = staff.organizationId;
   await getSql().begin(async tx => {
-    const [request] = await tx<{ title: string; task_id: string | null }[]>`
-      select title,task_id from customer_portal_request where organization_id=${org} and id=${id} for update`;
+    const [request] = await tx<{ title: string; task_id: string | null; lead_id: string | null }[]>`
+      select r.title,r.task_id,l.id as lead_id from customer_portal_request r
+      left join lead l on l.organization_id=r.organization_id and l.id=r.lead_id and l.contact_id=r.contact_id
+        and l.removed_from_funnel_at is null and ${canUseModule(staff,"pipeline")}
+      where r.organization_id=${org} and r.id=${id} for update of r`;
     if (!request) notFound();
     if (request.task_id) return;
     const [member] = await tx<{ id: string }[]>`
@@ -70,8 +73,9 @@ export async function makePortalTask(id: string) {
     if (!member) notFound();
     const hash = createHash("sha256").update(JSON.stringify(["customer-portal", id, request.title])).digest("hex");
     const description = "Solicitação do Portal do cliente. Abra /atendimento-portal?solicitacao=" + id + " para acompanhar o atendimento.";
-    const [task] = await tx<{ id: string }[]>`insert into crm_task (organization_id, creator_id, assignee_id, title, description, request_id, request_hash)
-      values (${org},${member.id},${member.id},${request.title},${description},${id},${hash})
+    const links = request.lead_id ? [{ kind: "lead", id: request.lead_id }] : [];
+    const [task] = await tx<{ id: string }[]>`insert into crm_task (organization_id, creator_id, assignee_id, title, description, request_id, request_hash, links)
+      values (${org},${member.id},${member.id},${request.title},${description},${id},${hash},${JSON.stringify(links)}::text::jsonb)
       on conflict (organization_id,creator_id,request_id) do update set request_hash=crm_task.request_hash returning id`;
     if (!task) throw new Error("Não foi possível criar a tarefa.");
     await tx`update customer_portal_request set task_id=${task.id} where organization_id=${org} and id=${id}`;

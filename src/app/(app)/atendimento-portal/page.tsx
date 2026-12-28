@@ -1,3 +1,4 @@
+import { servicePath } from "@/lib/client-services";
 import {PageControls} from "@/components/ui/page-controls";
 import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { Metric } from "@/components/ui/metric";
@@ -43,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   }
   const [requests, thread, access, contacts, mail, taskModule] = await Promise.all([
     id ? [] : portalRequests(org, contato || undefined),
-    id ? portalThread(org, id) : null,
+    id ? portalThread(org, id, undefined, canUseModule(staff, "pipeline") && canUseModule(staff, "contacts")) : null,
     manage && !id ? portalMembersPage(org, contato || undefined, accessPage) : null,
     manage && !id ? getSql()<{ id: string; name: string; phone: string | null }[]>`
       select id,name,phone from contact where organization_id=${org} and archived_at is null
@@ -76,7 +77,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         <Link href={base} className="inline-flex items-center gap-2 text-sm font-semibold"><ArrowLeft size={16} aria-hidden /> Voltar às solicitações</Link>
         <section className={block + " space-y-4 p-4 sm:p-5"}>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><p className="text-sm text-text-2">{thread.request.name} · {states[thread.request.status]}</p><h2 className="break-words text-xl font-bold">{thread.request.title}</h2></div>
+            <div>
+              <p className="text-sm text-text-2">{thread.request.name} · {states[thread.request.status]}</p>
+              <h2 className="break-words text-xl font-bold">{thread.request.title}</h2>
+              {thread.request.serviceName && <p className="mt-1 break-words text-sm font-semibold text-brand-text">
+                Serviço · {thread.request.serviceId
+                  ? <Link className="underline underline-offset-4" href={servicePath(thread.request.contactId, thread.request.serviceId)}>{thread.request.serviceName} <ArrowUpRight className="inline" size={15} /></Link>
+                  : thread.request.serviceName}
+              </p>}
+            </div>
             {thread.request.taskId ? <Link href={`/tarefas/${thread.request.taskId}`} className={primary}>Abrir tarefa interna</Link> :
               !!taskModule.length && <form action={makePortalTask.bind(null, thread.request.id)}><button className={primary}>Criar tarefa interna</button></form>}
           </div>
@@ -110,7 +119,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
               </div>
               {requests.length ? <ul className="divide-y px-4 sm:px-5">{requests.map(row => <li key={row.id}>
                 <Link href={requestHref(row.id)} className="flex flex-wrap items-center justify-between gap-3 rounded-lg py-3 hover:bg-muted">
-                  <div className="flex min-w-0 flex-1 items-start gap-2.5"><MessageSquareText size={17} className="mt-0.5 shrink-0 text-brand-text" aria-hidden /><div className="min-w-0"><strong className="break-words">{row.title}</strong><p className="break-words text-sm text-text-2">{row.name} · {dates.format(new Date(row.updatedAt))}</p></div></div>
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5"><MessageSquareText size={17} className="mt-0.5 shrink-0 text-brand-text" aria-hidden /><div className="min-w-0"><strong className="break-words">{row.title}</strong>{row.serviceName && <p className="break-words text-xs font-semibold text-brand-text">Serviço · {row.serviceName}</p>}<p className="break-words text-sm text-text-2">{row.name} · {dates.format(new Date(row.updatedAt))}</p></div></div>
                   <span className="inline-flex items-center gap-2 text-sm"><span className={"rounded-full px-2.5 py-1 text-xs font-medium " + statusTone[row.status]}>{states[row.status]}</span><ArrowRight size={16} aria-hidden /></span>
                 </Link>
               </li>)}</ul> : <p className="m-4 rounded-xl border border-dashed bg-subtle p-4 text-sm text-text-2">Nenhuma solicitação recebida.</p>}

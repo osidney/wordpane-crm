@@ -7,6 +7,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { publish } from "@/server/events/bus";
 import { moveLeadToStage } from "@/server/leads/stage-history";
+import { dealDetailsSchema } from "@/lib/pipeline-deals";
 import { getBranding } from "@/server/branding";
 
 
@@ -19,6 +20,7 @@ const patchSchema = z.object({
    * obligaría al cliente a reenviar dónde estaba —con el riesgo de moverlo sin
    * querer si el tablero venía desfasado—. Sin `stageId` no se mueve nada.
    */
+  deal: dealDetailsSchema.optional(),
   transfer:z.boolean().optional(),
   stageId: z.string().min(1).optional(),
   position: z.number().int().min(0).optional(),
@@ -58,6 +60,18 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
   // se arrastra la tarjeta no debe costar dos viajes ni dejar un estado a
   // medias si el segundo falla.
   const extra: Record<string, unknown> = {};
+  if (body.data.deal) {
+    if (!mismoOrigen(req) || req.headers.get("sec-fetch-site") === "cross-site")
+      return apiError(403, "origin", "Origem inválida.");
+    const { dealOwnerId } = body.data.deal;
+    if (dealOwnerId) {
+      const { member } = schema;
+      const [owner] = await getDb().select({ id: member.id }).from(member)
+        .where(scoped(member.organizationId, session.organizationId, eq(member.id, dealOwnerId), eq(member.teamInvitationPending, false))).limit(1);
+      if (!owner) return apiError(422, "owner", "Responsável indisponível.");
+    }
+    Object.assign(extra, body.data.deal);
+  }
   if (body.data.amountCents !== undefined) {
     extra.amountCents = body.data.amountCents;
     // Sin monto no hay moneda que guardar: dejarla apuntando a un importe
@@ -96,6 +110,7 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
       )
       .returning();
     if (!updated[0]) return apiError(404, "not_found", "Oferta não encontrada");
+    if (body.data.deal) publish(session.organizationId, { type: "pipeline.updated", data: {} });
     return Response.json({ lead: updated[0] });
   }
 

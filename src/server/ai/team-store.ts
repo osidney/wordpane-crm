@@ -89,7 +89,7 @@ export async function context(org: string, id: string, cityNeeded = false) {
  (select m.id from message m where m.organization_id=c.organization_id and m.conversation_id=c.id and m.direction='in' order by m.created_at desc,m.id desc limit 1) latest
  from conversation c join contact p on p.id=c.contact_id and p.organization_id=c.organization_id
  join agent_profile a on a.organization_id=c.organization_id
- left join lead l on l.contact_id=p.id and l.organization_id=c.organization_id
+ left join lead l on l.is_primary and l.contact_id=p.id and l.organization_id=c.organization_id
  left join pipeline_stage s on s.id=l.stage_id and s.organization_id=c.organization_id
  where c.organization_id=${org} and c.id=${id}`;
   if (!row || isUazGroup(row.wa_identity)) return null;

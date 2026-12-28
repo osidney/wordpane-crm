@@ -59,6 +59,7 @@ export function PortalPicker({
   name,
   role,
   initial,
+  serviceMenu = false,
 }: {
   active: string;
   options: Option[];
@@ -67,6 +68,7 @@ export function PortalPicker({
   name: string;
   role: string;
   initial?: PortalResult[];
+  serviceMenu?: boolean;
 }) {
   const [mode, setMode] = useState<Mode>("menu");
   const [query, changeQuery] = useState("");
@@ -209,7 +211,7 @@ export function PortalPicker({
     .slice(0, 4);
   return (
     <>
-      <aside className="client-side">{menu}</aside>
+      {!serviceMenu && <aside className="client-side">{menu}</aside>}
       <header className="client-top">
         <button
           aria-label="Abrir menu"
@@ -218,10 +220,21 @@ export function PortalPicker({
         >
           <Menu />
         </button>
-        <span>
-          Portal do cliente <ChevronRight size={15} />
-        </span>
-        <strong>{current.label}</strong>
+        {serviceMenu ? <>
+          <Link className="client-logo ps-logo" href="/portal">{logo}<span>Portal do cliente</span></Link>
+          <nav className="ps-links" aria-label="Navegação principal">
+            {["inicio", "servicos", "propostas", "financeiro", "solicitacoes"].map(id => {
+              const option = options.find(item => item.id === id);
+              return option && <Link key={id} prefetch={false} href={option.url} aria-current={active === id ? "page" : undefined}>
+                {option.icon}{id === "servicos" ? "Serviços" : option.label}
+              </Link>;
+            })}
+          </nav>
+          <strong className="ps-current">{current.label}</strong>
+        </> : <>
+          <span>Portal do cliente <ChevronRight size={15} /></span>
+          <strong>{current.label}</strong>
+        </>}
         <button
           className="client-search"
           onClick={() => open("search")}

@@ -336,6 +336,14 @@ export const lead = pgTable(
     contactId: text("contact_id")
       .notNull()
       .references(() => contact.id, { onDelete: "cascade" }),
+    isPrimary: boolean("is_primary").notNull().default(true),
+    dealTitle: text("deal_title"),
+    serviceName: text("service_name"),
+    dealCycle: text("deal_cycle", { enum: ["once", "monthly"] }).notNull().default("once"),
+    dealOwnerId: text("deal_owner_id").references(() => member.id, { onDelete: "set null" }),
+    dealRequestId: text("deal_request_id"),
+    portalShared: boolean("portal_shared").notNull().default(false),
+    serviceState: text("service_state", { enum: ["active", "paused", "ended"] }).notNull().default("active"),
     stageId: text("stage_id")
       .notNull()
       .references(() => pipelineStage.id),
@@ -368,7 +376,9 @@ export const lead = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("lead_contact_uq").on(t.contactId),
+    uniqueIndex("lead_contact_uq").on(t.contactId).where(sql`is_primary`),
+    uniqueIndex("lead_org_request_uq").on(t.organizationId, t.dealRequestId),
+    uniqueIndex("lead_org_contact_id_uq").on(t.organizationId, t.contactId, t.id),
     index("lead_org_due").on(t.organizationId, t.nextDue),
     index("lead_org_stage_idx").on(t.organizationId, t.stageId, t.position),
   ]

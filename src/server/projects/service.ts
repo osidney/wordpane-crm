@@ -23,10 +23,11 @@ export async function projectList(s:SessionContext, search:string, id?:string,
   const db = getSql();
   return db<Project[]>`select p.id,p.account_id as "accountId",a.name account,p.title,p.summary,
     p.due_date::text due,p.state,p.owner_id as "ownerId",u.name owner,p.published,
-    p.proposal_id as "proposalId",f.lead_id as "billingLead"
+    p.proposal_id as "proposalId",coalesce(q.lead_id,f.lead_id) as "billingLead"
     from agency_project p join agency_account a on a.organization_id=p.organization_id and a.id=p.account_id
     left join member m on m.organization_id=p.organization_id and m.id=p.owner_id
     left join "user" u on u.id=m.user_id
+    left join crm_proposal q on q.organization_id=p.organization_id and q.id=p.proposal_id
     left join crm_proposal_fulfillment f on f.organization_id=p.organization_id and f.proposal_id=p.proposal_id
     where p.organization_id=${s.organizationId} and (${id ?? null}::uuid is null or p.id=${id ?? null}::uuid)
       and strpos(lower(concat_ws(' ',p.title,a.name,u.name)),lower(${search}))>0

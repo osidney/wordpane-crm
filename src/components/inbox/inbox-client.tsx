@@ -121,6 +121,7 @@ export function InboxClient({
   // 039: el mensaje al que se está respondiendo citando.
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   // 074: texto sugerido para la caja (pedir en texto un mensaje no soportado).
+  const [dealContext,setDealContext] = useState<{conversation:string;id:string;title:string}|null>(null);
   const [draft, setDraft] = useState<{
     conversationId: string;
     text: string;
@@ -317,6 +318,7 @@ export function InboxClient({
   // Enlace directo desde Contactos/Pipeline: /inbox?contact=<id>
   const searchParams = useSearchParams();
   const contactParam = searchParams.get("contact");
+  const dealParam = searchParams.get("negocio");
   // 056 — Al tocar un aviso del sistema: /inbox?conversation=<id>. Se aplica
   // una vez por aviso; si no, cada refresco de la lista volvería a saltar ahí.
   const conversationParam = searchParams.get("conversation");
@@ -376,8 +378,9 @@ export function InboxClient({
     if (match) {
       openedContact.current = contactParam;
       select(match.id);
+      if (dealParam) togglePanel(true);
     }
-  }, [contactParam, conversations, select]);
+  }, [contactParam, dealParam, conversations, select, togglePanel]);
 
   function refreshChangedMessage({ conversationId }: { conversationId: string }) {
     if (selectedIdRef.current === conversationId) void refetchMessages(conversationId);
@@ -800,6 +803,7 @@ export function InboxClient({
               onJump={message => abrirMensaje({conversationId:selected.id,messageId:message.id})}
               onClose={() => { setFindIn(null); searchButton.current?.focus(); }} />}
             <Composer
+              dealContext={dealContext?.conversation === selected.id ? dealContext : undefined}
               // 028: uno por conversación. Sin la llave, el borrador, el adjunto
               // elegido y el panel abierto pasaban a la siguiente conversación.
               // 043: el hilo va dentro (la zona donde se suelta una imagen es
@@ -943,7 +947,9 @@ export function InboxClient({
                 if (drawer || !matchMedia(panelMedia).matches) togglePanel(false);
               } : undefined}
             /> : <ContactPanel
-              key={selected.id}
+              onDealContext={setDealContext}
+              requestedDeal={contactParam === selected.contact.id && dealParam ? dealParam : dealContext?.conversation === selected.id ? dealContext.id : null}
+              key={selected.id + ":" + (dealParam ?? "")}
               conversation={selected}
               assignment={assignment}
               visibility={visibility}

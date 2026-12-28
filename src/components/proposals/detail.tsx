@@ -1,5 +1,6 @@
 "use client";
 
+import { DealLink } from "./proposal-deal";
 import { ProposalActivity } from "./activity";
 import { InternalComments } from "@/components/mentions/comments";
 import {RegistrationLink} from "@/components/contacts/registration-link";
@@ -27,6 +28,7 @@ import {
   localDate,
   paymentMethods,
   type Document,
+  type ProposalLink,
   type Field,
 } from "@/lib/proposals";
 import { ProposalWhatsAppMessage } from "./whatsapp-message";
@@ -52,7 +54,7 @@ export function ProposalDetail({
   canCreateProject = false,
   today,
 }: {
-  proposal: Document & { contactId: string; visibleFields: Field[] };
+  proposal: Document & ProposalLink & { contactId: string; visibleFields: Field[] };
   links: { url: string; pdfUrl: string } | null;
   canManage: boolean;
   canEdit?: boolean;
@@ -131,7 +133,7 @@ export function ProposalDetail({
         {canCreateProject && p.status==="accepted" && <Link className={s.secondary}
           href={"/projetos?"+new URLSearchParams({proposta:p.id})}>Criar ou abrir projeto</Link>}
         <Status status={p.status} expired={p.validUntil < today} />
-        {p.status === "draft" && (
+        {canEdit && p.status === "draft" && (
           <Link
             href={"/propostas?id=" + p.id + "&editar=1"}
             className={s.secondary}
@@ -147,6 +149,7 @@ export function ProposalDetail({
             <h2>
               <FileText size={18} /> Proposta comercial
             </h2>
+            <DealLink proposal={p} />
             <div className={s.documentMeta}>
               <div>
                 <small>Validade</small>
@@ -163,6 +166,9 @@ export function ProposalDetail({
             </div>
             <h3>Cliente</h3>
             <strong>{p.customer.name}</strong>
+            <Link className={s.back} href={"/propostas?" + new URLSearchParams({contactId:p.contactId, ver:p.id})}>
+              Ver propostas deste contato <ArrowUpRight size={15} />
+            </Link>
             <RegistrationLink key={p.contactId} id={p.contactId} phone={p.customer.phone}/>
             <dl className={s.customerFields}>
               {Object.entries(fields).map(([key, label]) => {
@@ -254,7 +260,7 @@ export function ProposalDetail({
               </p>
             )}
             {confirmSend && (
-              <ProposalWhatsAppMessage title={p.title} busy={busy} onClose={() => setConfirmSend(false)}
+              <ProposalWhatsAppMessage title={[p.title,p.dealTitle].filter(Boolean).join(" · ")} busy={busy} onClose={() => setConfirmSend(false)}
                 onSend={message => action("send", message)} />
             )}
             {links && (

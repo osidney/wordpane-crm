@@ -114,7 +114,7 @@ export async function saveFormSubmission(
     });
   }
 
-  const leadScope = scoped(lead.organizationId, org, eq(lead.contactId, contactId));
+  const leadScope = scoped(lead.organizationId, org, eq(lead.isPrimary, true), eq(lead.contactId, contactId));
   const [existing] = await tx.select().from(lead).where(leadScope).for("update");
   const created = !existing ? await createLeadForContact({
     organizationId: org, contactId, at: now, stageId: hook.entryStage ?? undefined,

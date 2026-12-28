@@ -40,7 +40,7 @@ function chargeScope(org: string, id: string) {
   return scoped(charges.organizationId, org, eq(charges.id, id));
 }
 
-export async function target(org: string, leadId: string) {
+export async function target(org: string, leadId: string, proposalId?: string) {
   const { lead, conversation, contact } = schema;
   const [row] = await getDb()
     .select({
@@ -59,7 +59,19 @@ export async function target(org: string, leadId: string) {
       scoped(
         contact.organizationId,
         org,
-        eq(lead.contactId, contact.id),
+        // Proposal billing follows the accepted deal, but the delivery address
+        // can be a separate WhatsApp contact validated at publication.
+        proposalId ? sql`exists (
+          select 1 from crm_proposal p
+          join crm_proposal_fulfillment f on f.organization_id=p.organization_id and f.proposal_id=p.id
+          where p.organization_id=${org} and p.id=${proposalId} and p.status='accepted'
+            and f.lead_id=${lead.id} and f.recipient_id=${contact.id}
+            and ((p.lead_id=${lead.id} and p.contact_id=${lead.contactId})
+              or (f.recipient_id=${lead.contactId} and exists (
+                select 1 from asaas_charge old where old.organization_id=p.organization_id
+                  and old.id=p.id::text and old.lead_id=f.lead_id
+              )))
+        )` : eq(lead.contactId, contact.id),
         eq(contact.channel, "whatsapp"),
         isNull(contact.archivedAt),
         notLabContact(contact.id)
@@ -134,8 +146,8 @@ function publicCharge(c: Charge) {
     createState: c.createState,
   };
 }
-export async function view(org: string, leadId: string) {
-  const lead = await target(org, leadId);
+export async function view(org: string, leadId: string, proposalId?: string) {
+  const lead = await target(org, leadId, proposalId);
   if (!lead)
     throw new BillingError(
       "Esta oferta precisa de um contato ativo de WhatsApp.",
@@ -197,7 +209,7 @@ async function issueOffer(
   } = {}
 ) {
   const { details, agentIssued = false, creatorUserId, prepareOnly = false } = options;
-  const lead = await target(org, leadId);
+  const lead = await target(org, leadId, options.proposalId);
   if (!lead)
     throw new BillingError(
       "Selecione uma oferta de um contato ativo de WhatsApp.",
@@ -254,7 +266,7 @@ async function issueOffer(
         "Esta oferta já tem uma emissão com outro pagador. Consulte o histórico."
       );
     }
-    return resume(org, leadId, prior.id, prepareOnly);
+    return resume(org, leadId, prior.id, prepareOnly, undefined, options.proposalId);
   }
   if (input.dueDate < todayInBrazil())
     throw new BillingError("Escolha um vencimento a partir de hoje.", 422);
@@ -327,7 +339,7 @@ async function issueOffer(
   if (!row) throw new BillingError("Oferta indisponível.");
   if (row.payerKey !== payerKey)
     throw new BillingError("Esta oferta já tem uma emissão com outro pagador.");
-  return resume(org, leadId, row.id, prepareOnly);
+  return resume(org, leadId, row.id, prepareOnly, undefined, options.proposalId);
 }
 
 const payerSchema = billingDetails.partial().extend({
@@ -610,7 +622,7 @@ async function deliver(c: Charge, access: Access, options: { repeat?: boolean; e
     await pausarIaTrasEnvioDeLaBandeja(c.organizationId, c.conversationId);
 }
 
-async function resume(org: string, leadId: string, id: string, prepareOnly = false, selected?: string) {
+async function resume(org: string, leadId: string, id: string, prepareOnly = false, selected?: string, proposalId?: string) {
   const where = scoped(
     charges.organizationId,
     org,
@@ -620,7 +632,7 @@ async function resume(org: string, leadId: string, id: string, prepareOnly = fal
   const [c] = await getDb().select().from(charges).where(where);
   if (!c) throw new BillingError("Cobrança inexistente.", 404);
   if (c.paymentStatus === "DELETED") throw new BillingError("Esta cobrança foi removida.");
-  const lead = await target(org, leadId);
+  const lead = await target(org, leadId, proposalId);
   if (!lead || lead.conversationId !== c.conversationId)
     throw new BillingError(
       "A conversa original da cobrança não está disponível."
@@ -648,7 +660,7 @@ async function resume(org: string, leadId: string, id: string, prepareOnly = fal
     }
     await deliver(created, access);
   }
-  return view(org, leadId);
+  return view(org, leadId, proposalId);
 }
 
 // A change of the active environment or API key waits for the current operation.

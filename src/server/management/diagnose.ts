@@ -194,9 +194,9 @@ export async function diagnose(
       await pg`select l.id,t.id as target,a.id as proposal ${pipeline}
  join sales_funnel f on f.organization_id=s.organization_id and f.id=s.funnel_id and f.ai_mode='automatic'
  join pipeline_stage t on t.organization_id=f.organization_id and t.funnel_id=f.id and t.id=f.ai_accepted_stage and t.kind='open' and t.position>s.position
- join crm_proposal a on a.contact_id=l.contact_id and a.organization_id=l.organization_id and a.status='accepted' and a.accepted_at>=l.created_at
+ join crm_proposal a on a.lead_id=l.id and a.contact_id=l.contact_id and a.organization_id=l.organization_id and a.status='accepted' and a.accepted_at>=l.created_at
  where ${open} and not exists(select from funnel_proposal_stage_receipt r where r.organization_id=a.organization_id and r.proposal_id=a.id)
- and not exists(select from lead other where other.organization_id=l.organization_id and other.contact_id=l.contact_id and other.removed_from_funnel_at is null and other.id<>l.id)
+
  order by a.accepted_at desc,a.id limit 10`;
     for (const row of moves) {
       if (advancing.has(row.id)) continue;

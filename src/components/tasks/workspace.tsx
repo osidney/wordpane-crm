@@ -228,11 +228,10 @@ export function TaskWorkspace({
     version,
   );
   const names = new Map(team.members.map((m) => [m.id, m.name]));
-  const familyDetail = (t: Task) =>
-    taskAssignees(t)
-      .map((id) => names.get(id))
-      .filter(Boolean)
-      .join(", ") || "Sem responsável";
+  const familyDetail = (t: Task) => {
+    const owners = taskAssignees(t).map((id) => names.get(id)).filter(Boolean).join(", ");
+    return [t.dealNames, owners || "Sem responsável"].filter(Boolean).join(" · ");
+  };
   const records=useRecordLinks("task",(native.data?.items??[]).map(t=>t.id).sort());
   const entries: Entry[] = (native.data?.items || [])
     .filter(
@@ -681,7 +680,7 @@ export function TaskWorkspace({
                         setCollapsed(new Set());
                       }}
                       placeholder="Buscar tarefa ou seção"
-                      title="Buscar tarefa, subtarefa, lista, etiqueta ou seção"
+                      title="Buscar tarefa, subtarefa, negociação, serviço, lista, etiqueta ou seção"
                     />
                   </span>
                 </label>

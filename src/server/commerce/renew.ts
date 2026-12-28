@@ -31,8 +31,8 @@ export async function prepararRenovacoes(org: string) {
         id,
         "Renovação do contrato " + row.id,
       );
-      await sql`insert into commerce_contract(id,organization_id,contact_id,plan_id,external_id,parent_id,is_renewal,state,snapshot,body,body_hash,starts_on,ends_on,minimum_until)
-      select ${id},organization_id,contact_id,plan_id,external_id,id,true,'pending',${JSON.stringify(plan)}::text::jsonb,${terms.body},${terms.hash},ends_on,${terms.end},${terms.minimum}
+      await sql`insert into commerce_contract(id,organization_id,contact_id,lead_id,plan_id,external_id,parent_id,is_renewal,state,snapshot,body,body_hash,starts_on,ends_on,minimum_until)
+      select ${id},organization_id,contact_id,lead_id,plan_id,external_id,id,true,'pending',${JSON.stringify(plan)}::text::jsonb,${terms.body},${terms.hash},ends_on,${terms.end},${terms.minimum}
       from commerce_contract where organization_id=${org} and id=${row.id} and state='active'
       on conflict do nothing`;
     } catch {

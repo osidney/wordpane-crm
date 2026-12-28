@@ -73,7 +73,7 @@ export async function acquisitions(s: SessionContext, ids: string[]) {
  case when l.removed_from_funnel_at is null then l.ad_origin end as origin,
  (${allowProspect} and exists(select from settings_module m where m.organization_id=c.organization_id and m.module='prospecting') and exists(select from prospect_company p where p.organization_id=c.organization_id and p.contact_id=c.id and p.lead_id=l.id)) as prospect,
  ref.kind,ref.ref,ref.headline
- from contact c left join lead l on l.contact_id=c.id and l.organization_id=c.organization_id
+ from contact c left join lead l on l.is_primary and l.contact_id=c.id and l.organization_id=c.organization_id
  left join lateral (
  select lower(a.source_type) kind,a.source_id ref,left(a.headline,150) headline
  from ad_attribution a join conversation cv on cv.organization_id=a.organization_id and cv.id=a.conversation_id and cv.contact_id=c.id

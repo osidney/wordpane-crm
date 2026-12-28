@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { canReadContact } from "@/server/access/scope";
 import { apiError, withAuth } from "@/lib/api";
 import type { SessionContext } from "@/lib/auth/session";
 import { mismoOrigen } from "@/server/oauth/puerta";
@@ -11,6 +13,13 @@ export const requireId = (value: string) => {
     throw new ProposalError("Registro não encontrado.", 404);
   return value;
 };
+export async function checkProposalContact(s: SessionContext, contactId: string, leadId?: string) {
+  if (leadId && !canUseModule(s, "pipeline"))
+    throw new ProposalError("Você precisa de acesso aos funis para selecionar a negociação.", 403);
+  if (!await canReadContact(s, contactId))
+    throw new ProposalError("Contato não encontrado.", 404);
+}
+
 export function documentRoute<T extends unknown[]>(
   handler: (s: SessionContext, req: Request, ...args: T) => Promise<Response>,
 ) {
@@ -20,6 +29,8 @@ export function documentRoute<T extends unknown[]>(
     if (req.method !== "GET" && !mismoOrigen(req))
       return apiError(403, "origin", "Origem não autorizada.");
     try {
+      if (!canUseModule(s, "proposals", req.method !== "GET"))
+        return apiError(403, "forbidden", "Acesso às propostas indisponível.");
       const res = await handler(s, req, ...args);
       res.headers.set("Cache-Control", "private, no-store");
       return res;

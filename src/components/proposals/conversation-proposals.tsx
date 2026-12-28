@@ -12,6 +12,8 @@ import { useProposalsEnabled } from "./module-context";
 type Row = {
   id: string;
   title: string;
+  leadId?: string | null;
+  dealTitle?: string | null;
   totalCents: number;
   status: keyof typeof statuses;
   sentAt: string | null;
@@ -22,13 +24,13 @@ type Row = {
 };
 type Result = { proposals: Row[]; canManage: boolean };
 
-type Props = { contactId: string; context?: { lead:string; stage:string; conversation:string; whatsapp: boolean } };
-export function ConversationProposals({ contactId, context }: Props) {
+type Props = { contactId: string; leadId?: string; context?: { lead:string; stage:string; conversation:string; whatsapp: boolean } };
+export function ConversationProposals({ contactId, leadId, context }: Props) {
   const enabled = useProposalsEnabled();
-  return enabled ? <Panel key={contactId} contactId={contactId} context={context} /> : null;
+  return enabled ? <Panel key={JSON.stringify([contactId, leadId])} contactId={contactId} leadId={leadId} context={context} /> : null;
 }
 
-function Panel({ contactId, context }: Props) {
+function Panel({ contactId, leadId, context }: Props) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState("");
@@ -37,13 +39,13 @@ function Panel({ contactId, context }: Props) {
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const res = await fetch(
-        "/api/contacts/" + encodeURIComponent(contactId) + "/proposals",
+        "/api/contacts/" + encodeURIComponent(contactId) + "/proposals" + (leadId ? "?leadId=" + encodeURIComponent(leadId) : ""),
         { signal, cache: "no-store" },
       );
       if (!res.ok) throw new Error("Não foi possível consultar as propostas.");
       setResult(await res.json());
     },
-    [contactId],
+    [contactId, leadId],
   );
   useEffect(() => {
     if (!open) return;
@@ -104,7 +106,7 @@ function Panel({ contactId, context }: Props) {
       <div className="mt-3 space-y-3">
         <Link
           className="inline-flex items-center gap-1 text-xs font-semibold text-brand-text"
-          href={"/propostas?nova=1&contactId=" + encodeURIComponent(contactId)}
+          href={"/propostas?nova=1&contactId=" + encodeURIComponent(contactId) + (leadId ? "&leadId=" + encodeURIComponent(leadId) : "")}
         >
           <Plus size={14} />
           Nova proposta
@@ -121,9 +123,10 @@ function Panel({ contactId, context }: Props) {
               {p.title}
             </Link>
             <p className="text-xs text-muted-foreground">
+              {p.dealTitle && <span className="block break-words font-medium text-brand-text">{p.dealTitle}</span>}
               {brl(p.totalCents)} · {statuses[p.status]}
             </p>
-            {context && p.status === "published" && <SalesTools fixed="follow" proposal={p} {...context} />}
+            {context && context.lead === p.leadId && p.status === "published" && <SalesTools fixed="follow" proposal={p} {...context} />}
             {p.billingError && (
               <p className="text-xs text-muted-foreground">{p.billingError}</p>
             )}
@@ -167,12 +170,12 @@ function Panel({ contactId, context }: Props) {
           </article>
         ))}
         {confirmSend && (
-          <ProposalWhatsAppMessage title={confirmSend.title} busy={!!busy} onClose={() => setConfirmSend(null)}
+          <ProposalWhatsAppMessage title={[confirmSend.title,confirmSend.dealTitle].filter(Boolean).join(" · ")} busy={!!busy} onClose={() => setConfirmSend(null)}
             onSend={message => send(confirmSend.id, "send", message)} />
         )}
         {result?.proposals.length === 0 && (
           <p className="text-xs text-muted-foreground">
-            Nenhuma proposta vinculada a este contato.
+            {leadId ? "Nenhuma proposta vinculada a esta negociação." : "Nenhuma proposta vinculada a este contato."}
           </p>
         )}
         {!result && !feedback && (

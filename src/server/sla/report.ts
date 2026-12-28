@@ -49,7 +49,7 @@ export async function slaReport(session: SessionContext, period: ResolvedPeriod,
       left join "user" u on u.id=operator.user_id
       left join member assigned on assigned.id=c.assignee_id and assigned.organization_id=c.organization_id
       ${commercial ? sql`
-        left join lead l on l.contact_id=p.id and l.organization_id=p.organization_id
+        left join lead l on l.is_primary and l.contact_id=p.id and l.organization_id=p.organization_id
         left join pipeline_stage st on st.id=l.stage_id and st.organization_id=l.organization_id
         left join lateral (
           select e.to_stage_kind,e.lead_id,e.occurred_at from lead_stage_event e

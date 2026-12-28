@@ -150,6 +150,7 @@ export function PortalThread({
       <div className={chatSurface}>
         <div className="relative flex-1 space-y-3 overflow-y-auto p-3 md:p-5">
           <div className="mx-auto w-fit max-w-full rounded-xl border bg-card p-3 text-center text-sm font-semibold [overflow-wrap:anywhere]">
+            {row.serviceName && <p className="mb-1 text-xs text-brand-text">Serviço · {row.serviceName}</p>}
             {row.title}
           </div>
           {!thread && !notice && <p role="status">Carregando mensagens…</p>}

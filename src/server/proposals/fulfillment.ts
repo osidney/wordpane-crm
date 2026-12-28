@@ -20,7 +20,7 @@ import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { getOrCreateConversation } from "@/server/inbox/ingest";
 import { sendText, prepareSend, SendError } from "@/server/inbox/send";
 import { proposalsEnabled } from "./access";
-import { proposalPayer, publishProposal, ProposalError } from "./service";
+import { proposalPayer, publishProposal, ProposalError, resolveProposalLead } from "./service";
 
 type Entry = {
   id: string;
@@ -34,6 +34,7 @@ type Entry = {
   environment: Environment | null;
   recipient_id: string | null;
   lead_id: string | null;
+  proposal_lead: string | null;
   billing_complete: boolean;
   retry_due: boolean;
 };
@@ -42,7 +43,7 @@ async function entry(org: string, id: string) {
   const [record] = await getSql()<
     Entry[]
   >`select p.id,p.contact_id,p.title,p.total_cents,p.billing_type,p.due_date::text,p.status,p.created_by,
-    f.environment,f.recipient_id,f.lead_id,f.billing_complete,(f.retry_at <= now() and f.attempts < 8) as retry_due from crm_proposal p
+    p.lead_id as proposal_lead,f.environment,f.recipient_id,f.lead_id,f.billing_complete,(f.retry_at <= now() and f.attempts < 8) as retry_due from crm_proposal p
     left join crm_proposal_fulfillment f on f.organization_id=p.organization_id and f.proposal_id=p.id
     where p.organization_id=${org} and p.id=${id}`;
   if (!record) throw new ProposalError("Proposta indisponível.", 404);
@@ -266,6 +267,7 @@ export async function sendProposedDocument(
       environment: config.environment,
       recipientId: chat.contactId,
       contactId: record.contact_id,
+      leadId: record.proposal_lead,
       phone: preflight.phone,
     });
     record = await entry(org, id);
@@ -313,28 +315,34 @@ async function acceptedBilling(org: string, record: Entry, repeat: boolean) {
     phone = payerPhone(payer.phone);
   if (!phone)
     throw new ProposalError("O WhatsApp do pagador está indisponível.", 409);
-  let leadId = record.lead_id;
+  // WhatsApp may use a different contact from the one that owns the deal.
+  // Never switch an existing charge to another card when retrying delivery.
+  let leadId = record.proposal_lead;
+  if (record.lead_id && record.lead_id !== leadId) {
+    const [prior] = await sql`select c.lead_id from asaas_charge c
+      where c.organization_id=${org} and c.id=${id} and c.lead_id=${record.lead_id}`;
+    if (!prior) throw new ProposalError("Confira a negociação originalmente vinculada à cobrança.",409);
+    leadId = record.lead_id;
+  }
   if (!leadId) {
-    const findLead = async () =>
-      (
-        await sql`select id from lead where organization_id=${org} and contact_id=${record.recipient_id}`
-      )[0]?.id as string | undefined;
-    leadId =
-      (await findLead()) ??
-      (
-        await createLeadForContact({
-          organizationId: org,
-          contactId: record.recipient_id,
-        })
-      )?.id ??
-      (await findLead()) ??
-      null;
+    const existing = await resolveProposalLead(sql, org, record.contact_id);
+    const created = existing ? null : await createLeadForContact({ organizationId: org, contactId: record.contact_id });
+    leadId = await resolveProposalLead(sql, org, record.contact_id, existing ?? created?.id);
     if (!leadId)
-      throw new ProposalError(
-        "Configure uma etapa aberta no funil para registrar a cobrança.",
-        409,
-      );
-    await sql`update crm_proposal_fulfillment set lead_id=${leadId} where organization_id=${org} and proposal_id=${id}`;
+      throw new ProposalError("Configure uma etapa aberta no funil para registrar a cobrança.", 409);
+  }
+  if (!record.lead_id) {
+    const linked = leadId;
+    await sql.begin(async (tx) => {
+      const [proposal] = await tx`update crm_proposal set lead_id=${linked}
+        where organization_id=${org} and id=${id} and contact_id=${record.contact_id}
+        and status='accepted' and (lead_id is null or lead_id=${linked}) returning id`;
+      if (!proposal) throw new ProposalError("A negociação vinculada à proposta mudou.",409);
+      const [binding] = await tx`update crm_proposal_fulfillment set lead_id=${linked}
+        where organization_id=${org} and proposal_id=${id}
+          and (lead_id is null or lead_id=${linked}) returning proposal_id`;
+      if (!binding) throw new ProposalError("A negociação vinculada à cobrança mudou.",409);
+    });
   }
   const input = chargeInput.safeParse({
     action: "create",

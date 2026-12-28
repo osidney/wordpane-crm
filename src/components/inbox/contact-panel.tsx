@@ -1,6 +1,7 @@
 "use client";
 import { DetailsHeader, ConversationLabels, ConversationActions } from "./conversation-details";
 import { CrmDialog } from "@/components/ui/crm-dialog";
+import { NewDealButton } from "@/components/pipeline/new-deal";
 import { LeadActivity } from "@/components/pipeline/lead-activity";
 import { CHANNEL_LABEL } from "@/lib/channels";
 import { callCenterEnabled } from "@/lib/call-availability";
@@ -102,6 +103,8 @@ function textoPausaHasta(iso: string | null): string {
 }
 
 export function ContactPanel({
+  requestedDeal,
+  onDealContext,
   conversation,
   assignment,
   visibility,
@@ -122,6 +125,8 @@ export function ContactPanel({
   onResumed,
   onClose,
 }: {
+  requestedDeal?: string | null;
+  onDealContext?: (value:{conversation:string;id:string;title:string}|null)=>void;
   conversation: ConversationDto;
   assignment?: ReactNode;
   visibility?: ReactNode;
@@ -152,7 +157,7 @@ export function ContactPanel({
   const [portalRevision, refreshPortal] = useState(0);
   const [history, setHistory] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState("Atendimento");
+  const [tab, setTab] = useState(requestedDeal ? "Comercial" : "Atendimento");
   const now = useReloj();
   const since = esperaInicio(conversation);
   const waiting = since && estaEsperando(conversation, now);
@@ -188,6 +193,16 @@ export function ContactPanel({
   const [brain, setBrain] = useState<BrainStatusDto | null>(null);
 
   const contactId = conversation.contact.id;
+  const [deals, setDeals] = useState<{id:string;title:string;stage:string}[] | null>(null);
+  const [canCreateDeal,setCanCreateDeal] = useState(false);
+  const initialChoice = useRef(requestedDeal ?? "");
+  useEffect(()=>{
+    if (!deals) return;
+    const current = deals.find(d=>d.id===leadId);
+    onDealContext?.(current ? {conversation:conversation.id,id:current.id,title:current.title} : null);
+  }, [conversation.id,deals,leadId,onDealContext]);
+  const dealChoice = useRef("");
+  const dealLoad = useRef(0);
   const proposalsEnabled = useProposalsEnabled();
 
   // Hasta donde se sabe, contesta: el CRM le despacha (agente conectado e
@@ -211,11 +226,15 @@ export function ContactPanel({
   // Carga inicial (incluye notas): se re-ejecuta al cambiar de contacto.
   const refetch = useCallback(async () => {
     void loadBrain();
+    const serial = ++dealLoad.current;
     const [detail, stagesRes] = await Promise.all([
-      fetch(`/api/contacts/${contactId}`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`/api/contacts/${contactId}?deals=1&leadId=${encodeURIComponent(dealChoice.current)}`).then((r) => (r.ok ? r.json() : null)),
       fetch("/api/pipeline/stages?include=funnels").then((r) => (r.ok ? r.json() : null)),
     ]).catch(() => [null, null]);
+    if (serial !== dealLoad.current) return;
     if (detail) {
+      setDeals(detail.deals ?? null);
+      setCanCreateDeal(!!detail.canCreateDeal);
       const loadedNotes: string = detail.contact?.notes ?? "";
       setNotes(loadedNotes);
       setSavedNotes(loadedNotes);
@@ -241,10 +260,14 @@ export function ContactPanel({
   // no pisar lo que el operador esté escribiendo. Lo dispara el SSE.
   const refreshLive = useCallback(async () => {
     void loadBrain();
-    const detail = await fetch(`/api/contacts/${contactId}`)
+    const serial = ++dealLoad.current;
+    const detail = await fetch(`/api/contacts/${contactId}?deals=1&leadId=${encodeURIComponent(dealChoice.current)}`)
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
+    if (serial !== dealLoad.current) return;
     if (detail) {
+      setDeals(detail.deals ?? null);
+      setCanCreateDeal(!!detail.canCreateDeal);
       setCurrentStageId(detail.stage?.id ?? null);
       setLeadId(detail.lead?.id ?? null);
       const cents: number | null = detail.lead?.amountCents ?? null;
@@ -264,6 +287,9 @@ export function ContactPanel({
   }, [contactId, loadBrain]);
 
   useEffect(() => {
+    dealChoice.current = initialChoice.current;
+    setDeals(null);
+    setLeadId(null);
     setNotesLoaded(false);
     setNotesStatus("idle");
     setEditandoMonto(false);
@@ -683,6 +709,23 @@ export function ContactPanel({
             )}
           </div>
           <div className={styles.body} hidden={tab !== "Comercial"}>
+            {deals && <div className="grid gap-2 rounded-xl border bg-card p-3">
+              <Link className="flex items-center justify-between gap-2 font-semibold text-primary" href={"/contatos/servicos?contato=" + encodeURIComponent(contactId)}>
+                Serviços e negócios ({deals.length}) <ArrowUpRight size={16} aria-hidden />
+              </Link>
+              {deals.length > 0 && <select value={leadId ?? ""} className="h-10 w-full min-w-0 rounded-lg border bg-card px-2 text-sm" aria-label="Negociação em contexto"
+                onChange={e => {
+                  dealChoice.current = e.target.value;
+                  setEditandoMonto(false);
+                  setLeadId(null);
+                  setCurrentStageId(null);
+                  void refreshLive();
+                }}>
+                <option disabled value="">Escolha uma negociação</option>
+                {deals.map(d => <option key={d.id} value={d.id}>{d.title} · {d.stage}</option>)}
+              </select>}
+              {canCreateDeal && <NewDealButton contactId={contactId} contactName={conversation.contact.name} phone={conversation.contact.phone} onCreated={id => { dealChoice.current=id; setEditandoMonto(false); void refreshLive(); }} />}
+            </div>}
             {leadUrl ? (
               <Link className={styles.deal} href={leadUrl}>
                 <span>
@@ -741,6 +784,8 @@ export function ContactPanel({
                   </details>
                 )}
                 <ConversationProposals
+                  key={leadId}
+                  leadId={leadId ?? undefined}
                   contactId={contactId}
                   context={
                     leadId && currentStage
@@ -755,7 +800,8 @@ export function ContactPanel({
                 />
                 {conversation.channel === "whatsapp" && (
                   <ConversationBilling
-                    key={conversation.id}
+                    leadId={leadId ?? undefined}
+                    key={conversation.id + ":" + leadId}
                     details
                     contactId={contactId}
                     conversationId={conversation.id}
@@ -979,6 +1025,8 @@ export function ContactPanel({
         {agenda && (
           <ChatAgenda
             target={{ conversationId: conversation.id }}
+            leadId={leadId}
+            canLinkDeal={canCreateDeal}
             contactId={contactId}
             name={conversation.contact.name}
             onSent={onAgendaSent}

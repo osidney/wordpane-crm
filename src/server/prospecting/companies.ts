@@ -309,7 +309,7 @@ export async function crmMatches(
   const phone = companyPhone(company.whatsapp || company.phone);
   return sql`select c.id,c.name,c.phone,c.channel,c.wa_identity as identity,l.id as "leadId",
       l.stage_id as "stageId",stage.funnel_id as "funnelId", f.client_id as "clientFenceId", chats.id as "conversationId",chats.last_at as "lastInteraction"
-    from contact c left join lead l on l.organization_id=c.organization_id and l.contact_id=c.id and l.removed_from_funnel_at is null
+    from contact c left join lead l on l.is_primary and l.organization_id=c.organization_id and l.contact_id=c.id and l.removed_from_funnel_at is null
     left join pipeline_stage stage on stage.organization_id=c.organization_id and stage.id=l.stage_id
     left join (select link.* from clientfence_link link join clientfence_connection conn on conn.organization_id=link.organization_id and conn.base_url=link.base_url and conn.enabled) f
       on f.organization_id=c.organization_id and f.contact_id=c.id

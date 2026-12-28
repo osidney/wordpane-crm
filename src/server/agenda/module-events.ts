@@ -1,3 +1,4 @@
+import { proposalDealName } from "@/server/tasks/task-deals";
 import type { SessionContext } from "@/lib/auth/session";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { getSql } from "@/lib/db";
@@ -50,7 +51,7 @@ export async function moduleEntries(input: {
   const startIso = start.toISOString(), endIso = end.toISOString();
   const [proposals, campaigns, emails, prospects, classes, barber, legal, clinic, pets, projects] = await Promise.all([
     wants("proposal") ? pg<{ id: string; title: string; name: string; day: string; follow: boolean; agro: boolean }[]>`
-      select p.id,p.title,c.name,d.day::text as day,d.follow,
+      select p.id,p.title,concat_ws(' · ',c.name,${proposalDealName(pg,viewer)}) as name,d.day::text as day,d.follow,
         (p.agro_property_id is not null and ${!!viewer && canUseModule(viewer,"agro") && canUseModule(viewer,"contacts")}
           and exists(select 1 from settings_module sm where sm.organization_id=p.organization_id and sm.module='agro')) as agro
       from crm_proposal p

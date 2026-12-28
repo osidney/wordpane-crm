@@ -77,7 +77,7 @@ function growEditor(element?: HTMLTextAreaElement | null) {
 }
 
 export function Composer({
-  conversation, agenda=false, copilotEnabled = false,
+  conversation, dealContext, agenda=false, copilotEnabled = false,
   onSend,
   groupDirectory,
   canSign,
@@ -98,6 +98,7 @@ export function Composer({
   conversation: ConversationDto;
   agenda?:boolean;
   copilotEnabled?: boolean;
+  dealContext?:{id:string;title:string};
   onSend: (text: string, replyTo: MessageDto | null, mentions?: GroupMention[]) => Promise<string | null>;
   groupDirectory?: ReturnType<typeof useGroupParticipants>;
   onSent: () => void;
@@ -799,7 +800,7 @@ export function Composer({
       <div className={actions.tabline}>
         {pestanas}
           {copilotEnabled && !conversation.archived && (
-            <ConversationCopilot conversationId={conversation.id} whatsapp={conversation.channel === "whatsapp"}
+            <ConversationCopilot key={conversation.id + ":" + (dealContext?.id ?? "")} dealContext={dealContext} conversationId={conversation.id} whatsapp={conversation.channel === "whatsapp"}
               disabled={sending || Boolean(file) || Boolean(replyTo)}
               hasDraft={Boolean(text.trim())}
               onApply={suggestion => {

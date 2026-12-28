@@ -1,3 +1,5 @@
+import type { SharedService } from "@/server/customer-portal/services";
+import { ServiceHome } from "./shared-services";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -223,8 +225,10 @@ export function PortalOverview({
   mode,
   name,
   data: d,
+  services = [],
 }: {
   mode: string;
+  services?: SharedService[];
   name: string;
   data: PortalSummary;
 }) {
@@ -264,7 +268,7 @@ export function PortalOverview({
   const count = n === 1 ? "1 pendência" : n + " pendências";
   return (
     <div className="oh-root">
-      {home ? (
+      {home && services.length ? <ServiceHome data={d} services={services} name={name}/> : home ? (
         <>
           <div className="oh-hero">
             <Waves />

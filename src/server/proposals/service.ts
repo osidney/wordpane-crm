@@ -13,12 +13,14 @@ import {
   type Document,
   type Product,
   type ProposalInput,
+  type ProposalDeal,
   type Summary,
 } from "@/lib/proposals";
 import { readContactProfile } from "@/server/contact-profile";
 import { getBranding } from "@/server/branding";
 import { todayInBrazil } from "@/server/asaas/types";
 import { proposalsEnabled } from "./access";
+import { nativeLinkFilter } from "@/server/access/scope";
 
 export class ProposalError extends Error {
   constructor(
@@ -51,6 +53,9 @@ type Row = {
   id: string;
   organization_id: string;
   contact_id: string;
+  lead_id: string | null;
+  deal_title?: string | null;
+  deal_cycle?: ProposalDeal["cycle"] | null;
   title: string;
   total_cents: number;
   billing_type: ProposalInput["billingType"];
@@ -83,7 +88,12 @@ const customerOf = (row: Row): Customer =>
 async function rowById(org: string, id: string) {
   const [row] = await getSql()<
     Row[]
-  >`select *,due_date::text,valid_until::text from crm_proposal where organization_id=${org} and id=${id}`;
+  >`select p.*,p.due_date::text,p.valid_until::text,l.deal_cycle,
+      coalesce(l.deal_title,l.service_name,case when l.id is not null then 'Negociação · ' || st.name end) as deal_title
+    from crm_proposal p
+    left join lead l on l.organization_id=p.organization_id and l.contact_id=p.contact_id and l.id=p.lead_id
+    left join pipeline_stage st on st.organization_id=l.organization_id and st.id=l.stage_id
+    where p.organization_id=${org} and p.id=${id}`;
   if (!row) throw new ProposalError("Proposta não encontrada.", 404);
   return row;
 }
@@ -126,27 +136,63 @@ function publicDocument(row: Row): Document {
     status: row.status,
   };
 }
-export async function proposalDetail(org: string, id: string) {
+export async function proposalDetail(org: string, id: string, showDeals = false) {
   const row = await rowById(org, id);
   return {
     proposal: {
       ...publicDocument(row),
       contactId: row.contact_id,
+      ...(showDeals ? { leadId: row.lead_id, dealTitle: row.deal_title, dealCycle: row.deal_cycle } : {}),
       visibleFields: jsonValue<Content>(row.content).visibleFields,
     },
     links: row.status === "draft" ? null : links(org, id),
   };
 }
-export async function listProposals(org: string, contactId: string | null, limit?: number) {
+export async function listProposals(
+  org: string, contactId: string | null, limit?: number,
+  options: { showDeals?: boolean; leadId?: string; session?: import("@/lib/auth/session").SessionContext } = {},
+) {
   const sql = getSql();
   return sql<
     Summary[]
   >`select p.id,p.title,p.contact_id as "contactId",coalesce(c.name,'Contato') as "customerName",p.status,p.total_cents as "totalCents",
+    ${options.showDeals ? sql`l.id as "leadId", l.deal_cycle as "dealCycle", coalesce(l.deal_title,l.service_name,
+      case when l.id is not null then 'Negociação · ' || st.name end) as "dealTitle",` : sql``}
     p.due_date::text as "dueDate",p.valid_until::text as "validUntil",p.updated_at as "updatedAt"
     from crm_proposal p join contact c on c.organization_id=p.organization_id and p.contact_id=c.id
-    where p.organization_id=${org} ${contactId ? sql`and p.contact_id=${contactId}` : sql``}
+    ${options.showDeals ? sql`left join lead l on l.organization_id=p.organization_id and l.id=p.lead_id and l.contact_id=p.contact_id
+      left join pipeline_stage st on st.id=l.stage_id and st.organization_id=l.organization_id` : sql``}
+    where p.organization_id=${org} ${options.leadId ? sql`and p.lead_id=${options.leadId}` : sql``}
+      ${nativeLinkFilter(sql,options.session,"contact","c")}
+      ${contactId ? sql`and p.contact_id=${contactId}` : sql``}
     order by p.updated_at desc,p.id ${limit ? sql`limit ${limit}` : sql``}`;
 }
+export async function proposalDeals(org: string, contact: string) {
+  return getSql()<ProposalDeal[]>`
+    select l.id,coalesce(l.deal_title,l.service_name,'Negociação · ' || st.name) title,
+      l.service_name as service,st.name stage,f.name funnel,l.deal_cycle cycle,l.currency,l.amount_cents as "amountCents"
+    from lead l
+    join pipeline_stage st on st.organization_id=l.organization_id and st.id=l.stage_id
+    join sales_funnel f on f.organization_id=st.organization_id and f.id=st.funnel_id
+    where l.organization_id=${org} and l.contact_id=${contact} and l.removed_from_funnel_at is null
+    order by l.is_primary desc, l.created_at desc, l.id`;
+}
+
+// A contact without a funnel can still receive a proposal. When several cards
+// exist, even the primary card is not evidence of the intended service.
+export async function resolveProposalLead(
+  tx: import("postgres").ISql, org: string, contact: string, requested?: string | null,
+) {
+  const matches = await tx<{id: string}[]>`select id from lead
+    where organization_id=${org} and contact_id=${contact} and removed_from_funnel_at is null
+      ${requested ? tx`and id=${requested}` : tx``} limit 2 for share`;
+  if (requested && !matches.length)
+    throw new ProposalError("A negociação não está disponível para este contato. Confira a seleção.", 409);
+  if (matches.length > 1)
+    throw new ProposalError("Este contato tem várias negociações. Escolha a negociação no rascunho da proposta.", 409);
+  return matches[0]?.id ?? null;
+}
+
 export async function prepareProposalWrite(org: string, input: ProposalInput) {
   const [record, branding, issuer] = await Promise.all([
     readContactProfile(org, input.contactId),
@@ -197,18 +243,27 @@ export async function saveProposal(
   user: string,
   input: ProposalInput,
   id?: string,
+  showDeals = false,
 ) {
-  const values = await prepareProposalWrite(org, input);
+  const prepared = await prepareProposalWrite(org, input);
   const sql = getSql();
-  const [saved] = id
-    ? await sql`update crm_proposal set ${sql(values)},agro_property_id=case when contact_id=${input.contactId} then agro_property_id else null end,updated_at=now() where organization_id=${org} and id=${id} and status='draft' returning id`
-    : await sql`insert into crm_proposal ${sql({ ...values, organization_id: org, created_by: user, agro_property_id: input.agroPropertyId ?? null })} returning id`;
+  const saved = await sql.begin(async (tx) => {
+    const [current] = id ? await tx<{ contact_id:string; lead_id:string|null }[]>`select contact_id,lead_id
+      from crm_proposal where organization_id=${org} and id=${id} and status='draft' for update` : [];
+    if (id && !current) return null;
+    const requested = input.leadId ?? (current?.contact_id === input.contactId ? current.lead_id : null);
+    const values = { ...prepared, lead_id: await resolveProposalLead(tx, org, input.contactId, requested) };
+    const [row] = id
+      ? await tx`update crm_proposal set ${tx(values)},agro_property_id=case when contact_id=${input.contactId} then agro_property_id else null end,updated_at=now() where organization_id=${org} and id=${id} and status='draft' returning id`
+      : await tx`insert into crm_proposal ${tx({ ...values, organization_id: org, created_by: user, agro_property_id: input.agroPropertyId ?? null })} returning id`;
+    return row;
+  });
   if (!saved)
     throw new ProposalError(
       "Somente rascunhos podem ser editados. Atualize a proposta.",
       409,
     );
-  return proposalDetail(org, saved.id);
+  return proposalDetail(org, saved.id, showDeals);
 }
 export async function publishProposal(
   org: string,
@@ -217,6 +272,7 @@ export async function publishProposal(
     environment: "sandbox" | "production";
     recipientId: string;
     contactId: string;
+    leadId: string | null;
     phone: string;
   },
 ) {
@@ -230,6 +286,8 @@ export async function publishProposal(
     if (!row) throw new ProposalError("Proposta não encontrada.", 404);
     if (row.status !== "accepted" && row.valid_until < todayInBrazil())
       throw new ProposalError("A validade desta proposta terminou.", 409);
+    if (row.lead_id !== destination.leadId)
+      throw new ProposalError("A negociação da proposta mudou. Confira o vínculo antes de enviar.", 409);
     const customer = customerOf(row);
     if (
       row.contact_id !== destination.contactId ||
@@ -248,9 +306,10 @@ export async function publishProposal(
         "Complete nome, CPF ou CNPJ e WhatsApp no contato. Depois salve o rascunho para atualizar os dados.",
       );
     }
+    const leadId = row.status === "draft" ? await resolveProposalLead(tx, org, row.contact_id, row.lead_id) : row.lead_id;
     const [binding] =
-      await tx`insert into crm_proposal_fulfillment(organization_id,proposal_id,environment,recipient_id)
-      values(${org},${id},${destination.environment},${destination.recipientId}) on conflict(proposal_id) do update set recipient_id=excluded.recipient_id
+      await tx`insert into crm_proposal_fulfillment(organization_id,proposal_id,environment,recipient_id,lead_id)
+      values(${org},${id},${destination.environment},${destination.recipientId},${leadId}) on conflict(proposal_id) do update set recipient_id=excluded.recipient_id
       where crm_proposal_fulfillment.environment=excluded.environment and crm_proposal_fulfillment.recipient_id=excluded.recipient_id returning proposal_id`;
     if (!binding)
       throw new ProposalError(
@@ -265,7 +324,7 @@ export async function publishProposal(
       content.issuer = issuer.companyName;
       content.issuerProfile = issuer;
     }
-    await tx`update crm_proposal set content=${JSON.stringify(content)},status='published',token_hash=${hash(token)},updated_at=now() where organization_id=${org} and id=${id}`;
+    await tx`update crm_proposal set lead_id=${leadId},content=${JSON.stringify(content)},status='published',token_hash=${hash(token)},updated_at=now() where organization_id=${org} and id=${id}`;
   });
   return links(org, id);
 }

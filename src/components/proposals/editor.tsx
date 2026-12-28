@@ -24,6 +24,8 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
+import { NewDealButton } from "@/components/pipeline/new-deal";
+import { DealField } from './proposal-deal';
 import { ContactPicker } from "./contact-picker";
 import { ProfileDialog } from "@/components/contacts/profile-dialog";
 import { RegistrationLink } from "@/components/contacts/registration-link";
@@ -35,6 +37,8 @@ import {
   paymentMethods,
   total,
   type ProposalInput,
+  type ProposalDeal,
+  type ProposalLink,
   type Field,
   type Item,
   type Product,
@@ -92,6 +96,9 @@ function ProposalDraft(){
 }
 export function ProposalEditor({
   contactId,
+  leadId,
+  canSelectDeal,
+  canCreateDeal,
   initial,
   template,
   starterItem,
@@ -100,7 +107,10 @@ export function ProposalEditor({
   today,
 }: {
   contactId?: string;
-  initial?: Document & { contactId: string; visibleFields: Field[] };
+  leadId?: string;
+  canSelectDeal?: boolean;
+  canCreateDeal?: boolean;
+  initial?: Document & ProposalLink & { contactId: string; visibleFields: Field[] };
   template?: ReturnType<typeof proposalTemplate>;
   starterItem?: Item;
   agroQuote?: { id: string; title: string; description: string };
@@ -112,6 +122,7 @@ export function ProposalEditor({
   const [customer, setCustomer] = useState(
       initial?.contactId || contactId || "",
     ),
+    [choice, setChoice] = useState(initial?.leadId || leadId || ""),
     [newContact, setNewContact] = useState(false);
   const [items, setItems] = useState<Item[]>(content?.items || [starterItem ?? emptyItem()]),
     [visible, setVisible] = useState<Field[]>(
@@ -132,6 +143,14 @@ export function ProposalEditor({
       : null,
     revision,
   );
+  const deals = useData<{ deals: ProposalDeal[] }>(
+    customer && canSelectDeal ? "/api/proposals?choices=1&contactId=" + encodeURIComponent(customer) + "&revision=" + revision : null,
+  );
+  const options = deals.data?.deals ?? [];
+  const chosen = choice ? options.find((d) => d.id === choice) : options.length === 1 ? options[0] : undefined;
+  const needsChoice = canSelectDeal && !!customer && (
+    !deals.data || !!deals.error || (!chosen && (!!choice || options.length > 1))
+  );
   const formRef = useRef<HTMLFormElement>(null);
   const initialFields = useRef("");
   const [draftFields, setFields] = useState("");
@@ -139,9 +158,11 @@ export function ProposalEditor({
   useEffect(() => {
     if (formRef.current) initialFields.current = readFields(formRef.current);
   }, []);
-  const guard = useDraftGuard(JSON.stringify([customer, items, visible, draftFields]));
+  const guard = useDraftGuard(JSON.stringify([customer, choice, items, visible, draftFields]));
   const choose = (id: string) => {
     setCustomer(id);
+    setChoice("");
+    setError("");
     setNewContact(false);
   };
   const changeItem = (i: number, patch: Partial<Item>) =>
@@ -154,12 +175,17 @@ export function ProposalEditor({
       setError("Escolha um contato para a proposta.");
       return;
     }
+    if (needsChoice) {
+      setError(deals.error || (!deals.data ? "Aguarde o carregamento das negociações." : "Escolha a negociação desta proposta."));
+      return;
+    }
     setBusy(true);
     setError("");
     const data = new FormData(form),
       string = (k: string) => String(data.get(k) || "");
     const value: ProposalInput = {
       contactId: customer,
+      leadId: chosen?.id,
       agroPropertyId: agroQuote && customer === contactId ? agroQuote.id : undefined,
       title: string("title"),
       description: string("description"),
@@ -271,10 +297,19 @@ export function ProposalEditor({
                     <button
                       type="button"
                       className={s.secondary}
-                      onClick={() => setCustomer("")}
+                      onClick={() => choose("")}
                     >
                       <Repeat2 size={15} aria-hidden /> Trocar contato
                     </button>
+                    {canCreateDeal && snapshot && <NewDealButton
+                      contactId={customer} contactName={snapshot.contact.name || "Contato"}
+                      phone={snapshot.contact.phone} className={s.secondary}
+                      onCreated={(id) => {
+                        setChoice(id);
+                        setError("");
+                        setRevision((n) => n + 1);
+                      }}
+                    />}
                     <RegistrationLink
                       key={customer}
                       id={customer}
@@ -283,6 +318,11 @@ export function ProposalEditor({
                     />
                   </div>
                 </div>
+                {canSelectDeal && <DealField
+                  contactId={customer} chosen={chosen} missing={!!choice && !chosen}
+                  deals={deals.data?.deals} error={deals.error}
+                  onChange={(id) => { setChoice(id); setError(""); }}
+                />}
                 {selected.error && <p role="alert">{selected.error}</p>}
                 <fieldset className={s.customerVisibility}>
                   <legend>Dados exibidos na proposta e no PDF</legend>

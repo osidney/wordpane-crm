@@ -91,7 +91,7 @@ export const GET = withAuth(async (s, req: Request) => {
       });
     }
     const [lead] =
-      await sql`select p.name,l.next_action,st.name stage from conversation c join contact p on p.id=c.contact_id left join lead l on l.removed_from_funnel_at is null and l.contact_id=p.id and l.organization_id=c.organization_id and l.removed_from_funnel_at is null left join pipeline_stage st on st.id=l.stage_id where c.id=${id} and c.organization_id=${s.organizationId} limit 1`;
+      await sql`select p.name,l.next_action,st.name stage from conversation c join contact p on p.id=c.contact_id left join lead l on l.is_primary and l.contact_id=p.id and l.organization_id=c.organization_id and l.removed_from_funnel_at is null left join pipeline_stage st on st.id=l.stage_id where c.id=${id} and c.organization_id=${s.organizationId} limit 1`;
     if (!lead) return apiError(404, "missing", "Conversa indisponível.");
     const msgs =
       await sql`select distinct on(direction) direction,left(text,500) text from message where conversation_id=${id} and organization_id=${s.organizationId} and nullif(text,'') is not null order by direction,created_at desc`;
@@ -153,7 +153,7 @@ export const POST = withAuth(async (s, req: Request) => {
           "Confira a etapa, a conversa e a agenda.",
         );
       if (input.proposalId) {
-        const [proposal] = await tx`select id from crm_proposal where id=${input.proposalId} and organization_id=${org} and contact_id=${lead.contact_id} and status='published' and exists(select 1 from settings_module where organization_id=${org} and module='proposals') for update`;
+        const [proposal] = await tx`select id from crm_proposal where id=${input.proposalId} and organization_id=${org} and contact_id=${lead.contact_id} and lead_id=${input.lead} and status='published' and exists(select 1 from settings_module where organization_id=${org} and module='proposals') for update`;
         if (!proposal) return apiError(409,"proposal","Confira a proposta e se ela ainda aguarda aceite.");
       }
       const now = new Date(),

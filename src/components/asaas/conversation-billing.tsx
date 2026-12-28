@@ -9,14 +9,19 @@ import type { BillingView } from "@/server/asaas/charges";
 import { ConversationDialog } from "@/components/inbox/conversation-dialog";
 import { BillingPanel } from "./billing-panel";
 
-export function ConversationBilling({contactId, conversationId, onSent, details}: {
+type BillingChoice = { id: string; title: string | null; removed: boolean; cycle: "once" | "monthly" };
+
+export function ConversationBilling({contactId, conversationId, leadId, onSent, details}: {
+  leadId?: string | null;
   contactId: string; conversationId: string; onSent?: () => void; details?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [lead, setLead] = useState<string | null>(null);
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
-  const endpoint = "/api/asaas/conversations/" + encodeURIComponent(conversationId);
+  const endpoint = "/api/asaas/conversations/" + encodeURIComponent(conversationId)
+    + (leadId ? "?leadId=" + encodeURIComponent(leadId) : "");
+  const [choices, setChoices] = useState<BillingChoice[]>([]);
   const [data, setData] = useState<BillingView | null>(null);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
@@ -24,44 +29,50 @@ export function ConversationBilling({contactId, conversationId, onSent, details}
     const controller = new AbortController();
     const signal = controller.signal;
     setLead(null);
+    setChoices([]);
+    setData(null);
+    setError("");
     async function findOffer() {
       const res = await fetch(endpoint, { signal, cache: "no-store" });
       if (!res.ok) return;
       const result = await res.json();
       if (signal.aborted || result.contactId !== contactId) return;
+      setChoices(result.choices ?? []);
       setCanCreate(result.canCreate);
       setLead(result.leadId ?? "");
     }
     void findOffer().catch(() => {});
     return () => {controller.abort(); request.current?.abort();};
   }, [contactId, endpoint]);
-  async function open(create = false) {
+  async function open(create = false, chosen?: string) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setData(null); setError("");
     if (!dialog.current?.open) dialog.current?.showModal();
-    setCreating(!lead);
+    setCreating(true);
     try {
-      let id = lead;
+      let id = chosen;
       if (!id) {
         const response = await fetch(endpoint, { method: create ? "POST" : "GET", cache: "no-store", signal: controller.signal });
         const payload = await response.json();
         if (!response.ok || (create && !payload.leadId) || payload.contactId !== contactId) {
-          if (!controller.signal.aborted) setError(payload.error?.message || "Não foi possível criar a negociação.");
+          if (!controller.signal.aborted) setError(payload.error?.message || "Não foi possível localizar a negociação desta conversa.");
           return;
         }
         if (controller.signal.aborted) return;
         setCanCreate(payload.canCreate);
+        setChoices(payload.choices ?? []);
+        setLead(payload.leadId ?? "");
         if (!payload.leadId) return;
         id = payload.leadId;
-        setLead(payload.leadId);
       }
       if (!id) return;
+      setLead(id);
       const res = await fetch("/api/asaas/leads/"+encodeURIComponent(id), {signal:controller.signal,cache:"no-store"});
       if (!res.ok) throw Error();
       const result: BillingView = await res.json();
-      if (result.lead.conversationId !== conversationId) throw Error();
+      if (result.lead.conversationId !== conversationId || result.lead.contactId !== contactId) throw Error();
       if (!controller.signal.aborted) setData(result);
     } catch { if (!controller.signal.aborted) setError("Não foi possível abrir as cobranças desta conversa."); }
     finally { if (!controller.signal.aborted) setCreating(false); }
@@ -91,12 +102,24 @@ export function ConversationBilling({contactId, conversationId, onSent, details}
           setData(null);
         }}
       >
-        {!lead && !creating ? (
+        {choices.length > 0 && <div className="grid gap-1 border-b border-border px-5 py-3 text-sm">
+          <label className="grid gap-1 font-medium">Negociação
+            <select className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm"
+              disabled={creating || !!leadId || choices.length === 1} value={lead}
+              onChange={event => void open(false, event.target.value)}>
+              {!lead && <option value="">Escolha a negociação para ver as cobranças</option>}
+              {choices.map(item => <option key={item.id} value={item.id}>
+                {item.title || "Negociação"} · #{item.id.slice(-6).toUpperCase()} · {item.cycle === "monthly" ? "Mensal" : "Pontual"}
+                {item.removed ? " · Fora do funil" : ""}
+              </option>)}
+            </select>
+          </label>
+        </div>}
+        {!lead && !creating && !choices.length ? (
           <div className="grid justify-items-start gap-3 p-5 text-sm">
-            <p>Este contato ainda não tem uma negociação.</p>
+            {error ? <p role="alert" className="text-danger-text">{error}</p> : <p>Este contato ainda não tem uma negociação.</p>}
             {canCreate ? <>
               <p>A negociação entrará na primeira etapa aberta do funil padrão. Você poderá revisar os dados antes de emitir a cobrança.</p>
-              {error && <p role="alert" className="text-danger-text">{error}</p>}
               <Button onClick={() => void open(true)}>
                 Criar negociação e continuar
               </Button>
@@ -104,8 +127,8 @@ export function ConversationBilling({contactId, conversationId, onSent, details}
           </div>
         ) : error ? (
           <p role="alert" className="px-4 py-3 text-sm text-danger-text">{error}</p>
-        ) : data ? (
-          <BillingPanel leadId={lead} initial={data} inConversation onUpdated={onSent} />
+        ) : !lead && !creating ? null : data ? (
+          <BillingPanel key={lead} leadId={lead} initial={data} inConversation onUpdated={onSent} />
         ) : (
           <p role="status" className="px-4 py-3 text-sm text-text-2">Carregando dados…</p>
         )}

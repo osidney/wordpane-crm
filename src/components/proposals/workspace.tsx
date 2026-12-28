@@ -1,4 +1,5 @@
 "use client";
+import { ContactProposals } from "./proposal-deal";
 import { ProposalDirectory } from "./proposal-directory";
 import { searchKey } from "./directory";
 import { PageHeader } from "@/components/ui/page-header";
@@ -190,6 +191,9 @@ export function ProposalWorkspace({
   list,
   products,
   contactId,
+  leadId,
+  selectedId,
+  canEdit = false,
   catalog,
   canPublishToWhatsApp = false,
   today,
@@ -197,12 +201,16 @@ export function ProposalWorkspace({
   list: Summary[];
   products: Product[];
   contactId?: string;
+  leadId?: string;
+  selectedId?: string;
+  canEdit?: boolean;
   catalog: boolean;
   canPublishToWhatsApp?: boolean;
   today: string;
 }) {
+  const [showDetails, setShowDetails] = useState(true);
   const contactQuery = contactId
-    ? "&contactId=" + encodeURIComponent(contactId)
+    ? "&contactId=" + encodeURIComponent(contactId) + (leadId ? "&leadId=" + encodeURIComponent(leadId) : "")
     : "";
   return (
     <main className={s.workspace}>
@@ -210,7 +218,7 @@ export function ProposalWorkspace({
         <PageHeader
           title="Propostas"
           description="Acompanhe negociações, prazos de aceite e valores aprovados."
-          actions={<Link className={s.primary} href={"/propostas?nova=1" + contactQuery}>
+          actions={canEdit && <Link className={s.primary} href={"/propostas?nova=1" + contactQuery}>
             <Plus size={17} aria-hidden /> Nova proposta
           </Link>}
         />
@@ -219,7 +227,7 @@ export function ProposalWorkspace({
             aria-current={!catalog ? "page" : undefined}
             href={
               contactId
-                ? "/propostas?contactId=" + encodeURIComponent(contactId)
+                ? "/propostas?" + contactQuery.slice(1)
                 : "/propostas"
             }
           >
@@ -239,7 +247,18 @@ export function ProposalWorkspace({
           <Catalog products={products} />
         </>
       ) : (
-        <ProposalDirectory list={list} today={today} contactId={contactId} />
+        <>
+          {contactId && !!list.length && <div className="flex flex-wrap items-center justify-between gap-3">
+            {showDetails && <Link href="/propostas" className={s.back}>Ver todos os contatos</Link>}
+            <button type="button" className={s.secondary} onClick={() => setShowDetails(v => !v)}>
+              {showDetails ? "Ver lista e filtros" : "Comparar propostas"}
+            </button>
+          </div>}
+          {showDetails && contactId && !!list.length
+            ? <ContactProposals key={JSON.stringify([contactId,leadId,selectedId])}
+                list={list} selectedId={selectedId} today={today} canEdit={canEdit} />
+            : <ProposalDirectory list={list} today={today} contactId={contactId} leadId={leadId} canEdit={canEdit} />}
+        </>
       )}
     </main>
   );

@@ -1730,6 +1730,13 @@
       "when": 1799100000052,
       "tag": "0246_platform_support",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1799100000053,
+      "tag": "0247_multi_services",
+      "breakpoints": true
     }
   ]
 }

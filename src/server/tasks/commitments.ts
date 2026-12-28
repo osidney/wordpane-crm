@@ -1,3 +1,4 @@
+import { dealName } from "./task-deals";
 import type { SessionContext } from "@/lib/auth/session";
 import { canUseModule, type CrmModule } from "@/lib/auth/crm-access";
 import { nativeVisibility, nativeLinkFilter, canReadBooking } from "@/server/access/scope";
@@ -65,9 +66,9 @@ export async function personalCommitments(
   const visibility = (alias: string) => viewer ? nativeVisibility(sql, viewer, alias) : sql``;
   const agenda = agendaEnabled() && allows("calendar");
   const rows = await Promise.all([
-    allows("pipeline") ? sql`select a.id,l.id parent,'action' kind,a.next_action title,p.name detail,a.next_due at time zone 'UTC' due
+    allows("pipeline") ? sql`select a.id,l.id parent,'action' kind,a.next_action title,concat_ws(' · ',p.name,${dealName(sql)}) detail,a.next_due at time zone 'UTC' due
       from lead_open_action a join lead l on l.organization_id=a.organization_id and l.id=a.lead_id join contact p on p.organization_id=l.organization_id and p.id=l.contact_id
-      where l.organization_id=${org} and a.next_owner=${m.id} and ${dated(sql`(a.next_due at time zone 'UTC')`)} ${scope("lead", "l")}` : [],
+      where l.organization_id=${org} and p.archived_at is null and a.next_owner=${m.id} and ${dated(sql`(a.next_due at time zone 'UTC')`)} ${scope("lead", "l")}` : [],
     allows("inbox") ? sql`select v.id,'return' kind,'Retomar conversa' title,p.name detail,r.due at time zone 'UTC' due from conversation_return r
       join conversation v on v.organization_id=r.organization_id and v.id=r.conversation_id join contact p on p.organization_id=v.organization_id and p.id=v.contact_id
       where r.organization_id=${org} and r.user_id=${userId} and not v.is_test and ${dated(sql`(r.due at time zone 'UTC')`)} ${visibility("v")}` : [],

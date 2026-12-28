@@ -123,7 +123,7 @@ export async function GET(req: Request) {
         and(
           eq(schema.lead.organizationId, organizationId),
           isNull(schema.lead.removedFromFunnelAt),
-          eq(schema.lead.contactId, contact.id)
+          eq(schema.lead.isPrimary, true), eq(schema.lead.contactId, contact.id)
         )
       )
       .limit(1),

@@ -43,6 +43,7 @@ export type Task = {
   parentTitle?: string | null;
   listId?: string | null;
   listName?: string | null;
+  dealNames?: string | null;
   id: string;
   title: string;
   description: string;

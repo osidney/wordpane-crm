@@ -1,3 +1,4 @@
+import { taskDealNames } from "./task-deals";
 import { taskVisibility } from "@/server/access/scope";
 import { createHash, randomUUID } from "node:crypto";
 import type { ISql, TransactionSql } from "postgres";
@@ -116,8 +117,8 @@ export async function listTasks(ctx: Context, scope: Scope = "mine", { includePa
         where parent.id=t.parent_id and parent.organization_id=t.organization_id
           and ${directlyVisible(sql, member, "parent")} ${taskVisibility(sql, viewer, "parent")}) as "parentTitle"`
     : sql``;
-  const items = await sql<(TaskRow & { parentTitle?: string | null })[]>
-    `select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName"${parentField}
+  const items = await sql<(TaskRow & { parentTitle?: string | null; dealNames?: string | null })[]>
+    `select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName"${parentField},${taskDealNames(sql,viewer)} as "dealNames"
  from crm_task t ${personalListJoin(sql, member)} where t.organization_id=${ctx.organizationId} and ${filter} ${taskVisibility(sql, viewer)}
  order by t.status='done',t.due_at asc nulls last,t.updated_at desc,t.id`;
   return { items, team };

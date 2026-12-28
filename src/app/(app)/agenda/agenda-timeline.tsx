@@ -56,7 +56,7 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
     <div className={styles.actions}>
         {e.recordHref && <Link href={e.recordHref}>{e.recordLabel}</Link>}
         {e.kind==="task" && <Link href={"/tarefas?tarefa="+encodeURIComponent(e.id)}>Abrir tarefa</Link>}
-        {e.leadId && <Link href={"/pipeline?oferta="+encodeURIComponent(e.leadId)}>Abrir oferta</Link>}
+        {e.leadId && <Link href={"/pipeline?oferta="+encodeURIComponent(e.leadId)}>Abrir negociação</Link>}
         {e.conversation && <Link href={"/inbox?conversation="+encodeURIComponent(e.conversation)}>Abrir conversa</Link>}
         {e.link && /^https?:\/\//i.test(e.link) && <a target="_blank" rel="noreferrer" href={e.link}>{e.kind==="charge"?"Abrir cobrança":"Entrar na reunião"}</a>}
         {e.kind==="meet" && e.canCancel && <CancelMeeting id={e.id} title={e.name}/>}

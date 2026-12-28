@@ -24,7 +24,7 @@ export function properties(org: string, search: string, contact?: string, proper
     left join lateral (
       select jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'leadId',d.id) order by c.name,c.id) contacts
       from agro_property_contact l join contact c on c.organization_id=l.organization_id and c.id=l.contact_id
-      left join lead d on d.organization_id=c.organization_id and d.contact_id=c.id and d.removed_from_funnel_at is null
+      left join lead d on d.is_primary and d.organization_id=c.organization_id and d.contact_id=c.id and d.removed_from_funnel_at is null
       where l.organization_id=p.organization_id and l.property_id=p.id and c.archived_at is null
     ) links on true
     where p.organization_id=${org}

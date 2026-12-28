@@ -1,26 +1,28 @@
 import { getSql } from "@/lib/db";
 import { z } from "zod";
-import type { PortalMember } from "./access";
+import { portalPermissions, type PortalMember } from "./access";
+import { publicServiceScope, requestServiceName } from "./service-scope";
 
 export const requestStates = z.enum(["open", "progress", "waiting", "resolved"]);
 export type RequestState = z.infer<typeof requestStates>;
-type RequestRow = { id: string; title: string; status: RequestState; updatedAt: Date; contactId: string; name: string; taskId: string | null };
+type RequestRow = { id: string; serviceId?: string | null; serviceName: string | null; title: string; status: RequestState; updatedAt: Date; contactId: string; name: string; taskId: string | null };
 type MessageRow = { id: string; author: "customer" | "team"; body: string; attachmentName: string | null; date: Date };
 
-export async function portalRequests(org: string, contactId?: string, budgetsOnly=false) {
+export async function portalRequests(org: string, contactId?: string, budgetsOnly=false, serviceId?: string) {
   const sql = getSql();
   return sql<RequestRow[]>`
-    select r.id,r.title,r.status,r.contact_id as "contactId",r.updated_at as "updatedAt",c.name,r.task_id as "taskId"
+    select r.id,r.title,r.status,${requestServiceName(sql)},r.contact_id as "contactId",r.updated_at as "updatedAt",c.name,r.task_id as "taskId"
     from customer_portal_request r join contact c on c.organization_id=r.organization_id and c.id=r.contact_id
     where r.organization_id=${org} ${contactId ? sql`and r.contact_id=${contactId}` : sql``}
+    ${serviceId && contactId ? sql`and r.lead_id=${serviceId}` : sql``}
     ${budgetsOnly ? sql`and r.title like 'Orçamento · %'` : sql``}
     order by r.updated_at desc,r.id limit 100`;
 }
 
-export async function portalThread(org: string, id: string, contactId?: string) {
+export async function portalThread(org: string, id: string, contactId?: string, includeServiceId = false) {
   const sql = getSql();
   const [request] = await sql<RequestRow[]>`
-    select r.id,r.title,r.status,r.contact_id as "contactId",r.updated_at as "updatedAt",c.name,r.task_id as "taskId"
+    select ${includeServiceId && !contactId ? sql`r.lead_id as "serviceId",` : sql``} r.id,r.title,r.status,${requestServiceName(sql)},r.contact_id as "contactId",r.updated_at as "updatedAt",c.name,r.task_id as "taskId"
     from customer_portal_request r join contact c on c.organization_id=r.organization_id and c.id=r.contact_id
     where r.organization_id=${org} and r.id=${id} ${contactId ? sql`and r.contact_id=${contactId}` : sql``}`;
   if (!request) return null;
@@ -54,11 +56,28 @@ export async function readAttachment(form: FormData) {
 }
 type Attachment = Awaited<ReturnType<typeof readAttachment>>;
 
-export async function createRequest(member: PortalMember, title: string, body: string, file: Attachment) {
+export class UnavailablePortalService extends Error {
+  constructor() {
+    super("O serviço não está disponível. Atualize a página e selecione outra opção.");
+  }
+}
+
+export async function createRequest(member: PortalMember, title: string, body: string, file: Attachment, leadId?: string) {
   return getSql().begin(async tx => {
+    if (leadId) {
+      if (!portalPermissions(member.role).support) throw new UnavailablePortalService();
+      const [service] = await tx`
+        select l.id from lead l
+        join pipeline_stage s on s.organization_id=l.organization_id and s.id=l.stage_id
+        join contact c on c.organization_id=l.organization_id and c.id=l.contact_id and c.archived_at is null
+        where l.organization_id=${member.org} and l.contact_id=${member.contactId} and l.id=${leadId}
+          and ${publicServiceScope(tx)} and l.service_state in ('active','paused')
+        for share of l,s,c`;
+      if (!service) throw new UnavailablePortalService();
+    }
     const [row] = await tx<{ id: string }[]>`
-      insert into customer_portal_request (organization_id,contact_id,title)
-      values (${member.org},${member.contactId},${title}) returning id`;
+      insert into customer_portal_request (organization_id,contact_id,title,lead_id)
+      values (${member.org},${member.contactId},${title},${leadId || null}) returning id`;
     if (!row) throw new Error("Não foi possível abrir a solicitação.");
     await tx`insert into customer_portal_message (organization_id,request_id,author,body,attachment_name,attachment)
       values (${member.org},${row.id},'customer',${body},${file?.name ?? null},${file?.data ?? null})`;

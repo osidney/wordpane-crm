@@ -1,10 +1,12 @@
 type OwnerIds = {
+  dealOwnerId?: string | null;
+  dealOwnerName?: string | null;
   nextOwner: string | null;
   conversationOwner: string | null;
 };
 
 export function cardOwnerId(lead: OwnerIds) {
-  return lead.nextOwner ?? lead.conversationOwner;
+  return lead.dealOwnerId ?? lead.nextOwner ?? lead.conversationOwner;
 }
 
 export function cardOwner(
@@ -13,11 +15,11 @@ export function cardOwner(
 ) {
   const id = cardOwnerId(lead);
   const action = lead.nextOwner != null;
-  const name = action ? lead.nextOwnerName : lead.conversationOwnerName;
+  const name = lead.dealOwnerId ? lead.dealOwnerName : action ? lead.nextOwnerName : lead.conversationOwnerName;
   if (!id || !name) return null;
   return {
     name,
     photo: photos[id],
-    title: action ? "Responsável pela próxima ação" : "Responsável pela conversa",
+    title: lead.dealOwnerId ? "Responsável pela negociação" : action ? "Responsável pela próxima ação" : "Responsável pela conversa",
   };
 }

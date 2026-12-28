@@ -37,6 +37,7 @@ export async function portalCommerce(member: PortalMember) {
     return {
       plans: [] as Plan[],
       contracts: [] as (Contract & {
+        serviceId: string | null;
         hasCourses?: boolean;
         signerName: string | null;
       })[],
@@ -47,8 +48,8 @@ export async function portalCommerce(member: PortalMember) {
       Plan[]
     >`select id,data,published from commerce_plan where organization_id=${org} and published order by (data->>'featured')::boolean desc,data->>'name'`,
     sql<
-      (Contract & { hasCourses: boolean; evidence: EncryptedValue | null })[]
-    >`select evidence,id,plan_id,parent_id,is_renewal,external_id,state,starts_on::text,ends_on::text,minimum_until::text,created_at::text,accepted_at::text,body,body_hash,snapshot
+      (Contract & { serviceId: string | null; hasCourses: boolean; evidence: EncryptedValue | null })[]
+    >`select evidence,id,lead_id as "serviceId",plan_id,parent_id,is_renewal,external_id,state,starts_on::text,ends_on::text,minimum_until::text,created_at::text,accepted_at::text,body,body_hash,snapshot
 , exists(select 1 from settings_module s where s.organization_id=${org} and s.module='academy' and (
  exists(select 1 from academy_package k where k.organization_id=s.organization_id and k.plan_id=commerce_contract.plan_id)
  or exists(select 1 from academy_grant g where g.organization_id=s.organization_id and g.service_id=commerce_contract.plan_id))) as "hasCourses"

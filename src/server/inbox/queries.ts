@@ -89,7 +89,7 @@ export async function listConversations(
   const stageSql = sql<{ name: string; color: string | null } | null>`(
     select json_build_object('name', s.name, 'color', s.color) from lead l
     join pipeline_stage s on s.id = l.stage_id and s.organization_id = l.organization_id
-    where l.organization_id = ${schema.contact.organizationId} and l.contact_id = ${schema.contact.id} and l.removed_from_funnel_at is null
+    where l.is_primary and l.organization_id = ${schema.contact.organizationId} and l.contact_id = ${schema.contact.id} and l.removed_from_funnel_at is null
     limit 1
   )`;
 

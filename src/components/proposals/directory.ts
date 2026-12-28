@@ -24,7 +24,7 @@ export function matches(item: Summary, filter: Filter, today: string) {
 export function proposalDirectory(list: Summary[], today: string, search: string, filter: Filter, order: Order) {
   const term = searchKey(search);
   const rows = list.filter(item => matches(item, filter, today) &&
-    searchKey([item.title, item.customerName, item.id].join(" ")).includes(term));
+    searchKey([item.title, item.customerName, item.dealTitle, item.id].join(" ")).includes(term));
   if (order === "value") rows.sort((a,b) => b.totalCents - a.totalCents);
   if (order === "customer") rows.sort((a,b) => a.customerName.localeCompare(b.customerName, "pt-BR"));
   if (order === "validity") rows.sort((a,b) =>

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { getSql } from "@/lib/db";
 import {
   prepareProposalWrite,
+  resolveProposalLead,
   ProposalError,
 } from "@/server/proposals/service";
 import { published, context } from "./team-store";
@@ -119,8 +120,9 @@ export async function createOffer(
         return { approval: true, limit, agent, total: values.total_cents };
       if (!existing?.fresh) throw stale();
     }
+    const leadId = await resolveProposalLead(tx, org, contact);
     const [saved] =
-      await tx`insert into crm_proposal ${tx({ ...values, organization_id: org, created_by: user })} returning id`;
+      await tx`insert into crm_proposal ${tx({ ...values, lead_id: leadId, organization_id: org, created_by: user })} returning id`;
     if (!saved) throw stale();
     await tx`update agent_offer_review set proposal_id=${saved.id},approved_by=${approve ? user : null} where organization_id=${org} and conversation_id=${thread} and id=${order.id}`;
     return { proposal: saved.id };

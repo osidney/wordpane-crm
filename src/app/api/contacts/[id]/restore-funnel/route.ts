@@ -10,7 +10,7 @@ export const POST = withAuth(async (session, request: Request, ctx: { params: Pr
   }
   const { id } = await ctx.params;
   const db = getDb();
-  const owner = and(eq(schema.lead.organizationId, session.organizationId), eq(schema.lead.contactId, id));
+  const owner = and(eq(schema.lead.organizationId, session.organizationId), eq(schema.lead.isPrimary, true), eq(schema.lead.contactId, id));
   const [lead] = await db.update(schema.lead)
     .set({ removedFromFunnelAt: null, updatedAt: new Date() })
     .where(and(owner, isNotNull(schema.lead.removedFromFunnelAt)))

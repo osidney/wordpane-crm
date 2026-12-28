@@ -352,14 +352,14 @@ export async function advanceManagedProposal(
     select l.contact_id,s.id as origin,s.name as old_name,t.name as new_name
     from crm_proposal p
     join contact c on c.organization_id=p.organization_id and c.id=p.contact_id and c.archived_at is null
-    join lead l on l.organization_id=c.organization_id and l.contact_id=c.id and l.removed_from_funnel_at is null
+    join lead l on l.id=p.lead_id and l.organization_id=c.organization_id and l.contact_id=c.id and l.removed_from_funnel_at is null
     join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id
     join sales_funnel f on f.organization_id=s.organization_id and f.id=s.funnel_id and f.ai_mode='automatic'
     join pipeline_stage t on t.id=f.ai_accepted_stage and t.organization_id=f.organization_id and t.funnel_id=f.id
     where p.organization_id=${org} and p.id=${proposalId} and p.status='accepted'
     and p.accepted_at>=l.created_at
     and exists(select from settings_module m where m.organization_id=p.organization_id and m.module='proposals')
-    and not exists(select from lead other where other.organization_id=l.organization_id and other.contact_id=l.contact_id and other.removed_from_funnel_at is null and other.id<>l.id)
+
     and l.id=${leadId} and t.id=${target} and s.kind='open' and t.kind='open' and t.position>s.position
     and not exists(select from conversation v where v.organization_id=c.organization_id and v.contact_id=c.id and (v.is_test or v.crm_confidential))
     for update of l for share of p,c,s,t,f`;

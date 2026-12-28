@@ -6,6 +6,7 @@ import { ChevronRight, CircleDollarSign, ClipboardList, FileText, ListChecks, Ma
 
 export type PlannedItem = {
   id: string;
+  leadId?: string;
   kind: string;
   overdue?: boolean;
   title: string;
@@ -81,7 +82,7 @@ export function planningRows({
         <Link className={styles.row} href={r.href} data-tone={tone}>
           <span className={styles.ico}><Icon size={17} aria-hidden /></span>
           <span className={styles.copy}><b>{r.title}</b><small>{r.kind}{r.detail && " · " + r.detail}</small>
-            {r.href.startsWith("/tarefas?tarefa=") ? <RecordChips kind="task" id={r.id}/> : r.href.startsWith("/pipeline?oferta=") ? <RecordChips kind="lead" id={r.id}/> : null}
+            {r.href.startsWith("/tarefas?tarefa=") ? <RecordChips kind="task" id={r.id}/> : r.href.startsWith("/pipeline?oferta=") ? <RecordChips kind="lead" id={r.leadId ?? r.id}/> : null}
           </span>
           {r.overdue ? <span className={styles.late}>{r.kind === "Cobrança" ? "Vencida" : r.kind.includes("tarefa") ? "Atrasada" : "Em atraso"}</span>
             : <span className={styles.tag}>Agendado</span>}

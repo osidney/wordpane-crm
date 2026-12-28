@@ -173,7 +173,7 @@ export async function prepare(
       const id = randomUUID();
       const [created] = await getSql()`insert into sales_share(id,organization_id,lead_id,conversation_id,kind,title,details,expires_at)
         select ${id},c.organization_id,l.id,c.id,'booking','Agendar reunião',${"agent:"+JSON.stringify(limits)},now()+interval '24 hours'
-        from conversation c join lead l on l.organization_id=c.organization_id and l.contact_id=c.contact_id
+        from conversation c join lead l on l.is_primary and l.organization_id=c.organization_id and l.contact_id=c.contact_id
         where c.organization_id=${org} and c.id=${thread} and not c.is_test and l.removed_from_funnel_at is null
         order by l.id limit 1 returning id`;
       if (created) share = id;

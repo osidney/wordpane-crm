@@ -1,0 +1,130 @@
+.binding, .field, .preview, .comparison, .choices, .paper {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.binding, .row, .identity, .cover, .total, .line, .field a, .field label > span {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+.binding, .row, .cover, .total, .line {
+  flex-wrap: wrap;
+}
+.binding, .field {
+  padding: .9rem;
+  border-radius: .85rem;
+  border: 1px solid var(--accent-soft);
+  background: var(--accent-tint);
+  font-size: .883rem;
+}
+.field, .paper, .choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .6rem;
+}
+.field a, .identity > svg, .line svg, .binding > svg, .field label > span {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+.field a {
+  font-size: .78rem;
+  font-weight: 650;
+  gap: .2rem;
+}
+.row, .cover, .total {
+  justify-content: space-between;
+}
+.identity > span, .binding > div, .line > div {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.comparison {
+  display: grid;
+  grid-template-columns: minmax(17rem, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1rem;
+}
+.choices {
+  max-height: 62vh;
+  overflow-y: auto;
+  padding: .15rem;
+}
+.choices button {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: .8rem;
+  padding: .875rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .8rem;
+  text-align: left;
+  color: var(--text);
+  font-size: .88rem;
+  cursor: pointer;
+}
+.choices button:hover, .choices button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.choices button[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.preview {
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  overflow: hidden;
+  font-size: .91rem;
+}
+.preview > p, .cover, .paper {
+  padding: clamp(1rem, 2.2vw, 1.85rem);
+}
+.cover {
+  color: var(--crm-band-fg);
+  background: var(--crm-band-pattern), var(--crm-band-bg);
+}
+.cover strong, .total strong {
+  font-size: 1.25rem;
+  letter-spacing: -.03em;
+}
+.cover > span {
+  font-size: .82rem;
+  font-weight: 550;
+}
+.paper {
+  gap: 1.1rem;
+}
+.comparison small, .paper p {
+  color: var(--text-3);
+  white-space: pre-line;
+}
+.paper h2 {
+  font-size: clamp(1.22rem, 2vw, 1.65rem);
+  line-height: 1.2;
+  margin-bottom: .3rem;
+  letter-spacing: -.03em;
+  font-weight: 700;
+}
+.paper h3 {
+  font-size: .95rem;
+  font-weight: 650;
+  margin-bottom: .3rem;
+}
+.line {
+  padding: .65rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.line > strong {
+  font-size: .87rem;
+  margin-left: auto;
+}
+.total {
+  color: var(--accent-text);
+  font-weight: 600;
+  padding: .28rem 0;
+}
+@media (max-width: 960px) {
+  .comparison { grid-template-columns: minmax(0, 1fr); }
+  .choices { max-height: 15rem; }
+}

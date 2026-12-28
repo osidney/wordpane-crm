@@ -70,7 +70,7 @@ export async function POST(req: Request) {
       .where(
         and(
           eq(schema.lead.organizationId, organizationId),
-          eq(schema.lead.contactId, conv.contactId)
+          eq(schema.lead.isPrimary, true), eq(schema.lead.contactId, conv.contactId)
         )
       )
       .limit(1);

@@ -1,4 +1,8 @@
 "use client";
+import { NewDealDialog } from "./new-deal";
+import { servicePath } from "@/lib/client-services";
+import { dealSummary } from "@/lib/pipeline-deals";
+import { Calculator, Plus } from "lucide-react";
 import {JourneyButton} from "@/components/marketing/journey-button";
 import { AcquisitionBadge } from "@/components/acquisition-badge";
 import { RecordLabels } from "@/components/record-labels";
@@ -76,6 +80,11 @@ const DRAWER_TABS = [
 ] as const;
 
 export type LeadDrawerProps = {
+  canDeal: boolean;
+  allStages: StageDto[];
+  related: BoardLead[];
+  onOpenDeal: (id: string) => void;
+  onShowClient: () => void;
   legal?: boolean;
   destinations: { id: string; name: string }[];
   team: TeamDirectory;
@@ -103,6 +112,7 @@ export type LeadDrawerProps = {
  * donde uno la hace.
  */
 export function LeadDrawer({
+  canDeal, related, allStages, onOpenDeal, onShowClient,
   legal,
   team,
   funnelName,
@@ -118,10 +128,11 @@ export function LeadDrawer({
   onAmount,
   onPriority,
 }: LeadDrawerProps) {
+  const [dealDialog, setDealDialog] = useState<"new" | "edit" | "simulate" | null>(null);
   const tabsId = useId();
   const focusedNote=useMentionNote();
   const [tab,setTab] = useState<{note:string;value:DrawerTab}>();
-  const activeTab = tab?.note === focusedNote ? tab.value : focusedNote ? "ficha" : "atendimento";
+  const activeTab = tab?.note === focusedNote ? tab.value : focusedNote ? "ficha" : lead.dealTitle ? "comercial" : "atendimento";
   const setActiveTab = (value:DrawerTab) => setTab({note:focusedNote,value});
   const [openingProfile, setOpeningProfile] = useState(false);
   const [transferring, setTransferring] = useState(false);
@@ -292,11 +303,24 @@ export function LeadDrawer({
         className="fixed inset-0 z-40 bg-overlay"
       />
 
+      {(dealDialog === "edit" || dealDialog === "new") && <NewDealDialog
+        contact={lead.contact}
+        editing={dealDialog === "edit" ? lead : undefined}
+        initialStageId={stages.find(item => item.kind === "open")?.id}
+        onClose={() => setDealDialog(null)}
+        onSaved={id => {
+          setDealDialog(null);
+          if (id !== lead.id) onOpenDeal(id);
+          void onChanged();
+        }}
+      />}
+      {dealDialog === "simulate" && <SalePreview currency={currency} stages={allStages} deals={related} current={lead}
+        onClose={() => setDealDialog(null)} />}
       <aside
         data-lead-drawer=""
         role="dialog"
         aria-modal="true"
-        aria-label={`Negociação de ${lead.contact.name}`}
+        aria-label={`Negociação ${lead.dealTitle ?? ""} de ${lead.contact.name}`}
         className={styles.drawer}
       >
         <header className={cn(panel.header, "crm-brand-band crm-light-heading")}>
@@ -304,7 +328,7 @@ export function LeadDrawer({
             <span className={cn(panel.headingIcon, "crm-band-icon")}>
               <BriefcaseBusiness size={17} aria-hidden />
             </span>
-            Negociação
+            Negociação #{lead.id.slice(-6).toUpperCase()}
           </h3>
           <button
             ref={closeRef}
@@ -319,6 +343,15 @@ export function LeadDrawer({
         <div className={cn(panel.body, styles.body)}>
           {/* Topo sempre visível: identidade + ações rápidas */}
           <section className={cn(panel.identity, styles.identity)}>
+            <div className={styles.dealTitle}>
+              <div>
+                <h4>{lead.dealTitle || "Negociação principal"}</h4>
+                {lead.serviceName && lead.serviceName !== lead.dealTitle && <span>{lead.serviceName}</span>}
+              </div>
+              {canDeal && <Button variant="outline" type="button" size="sm" onClick={() => setDealDialog("edit")} aria-label="Editar negociação">
+                <Pencil size={14} aria-hidden />Editar
+              </Button>}
+            </div>
             <div className="flex items-center gap-3">
               <CustomerAvatar
                 name={lead.contact.name}
@@ -355,11 +388,38 @@ export function LeadDrawer({
                 <span title={funnelName}>{funnelName}</span>
               </div>
               <div>
-                <dt>Valor da negociação</dt>
+                <dt>{lead.dealCycle === "monthly" ? "Valor mensal" : "Valor pontual"}</dt>
                 <dd>{lead.amountCents === null ? "Sem valor" : formatMoneyCents(lead.amountCents, moneda)}</dd>
+                <span>{lead.owner?.name || "Sem responsável"}</span>
               </div>
             </dl>
 
+            <div className={styles.dealLinks}>
+              {lead.canSeeServices && <Link href={servicePath(contactId, lead.id)}>
+                <Layers3 size={15} aria-hidden />Ficha de serviços
+              </Link>}
+              {canDeal && <button type="button" onClick={() => setDealDialog("new")}>
+                <Plus size={15} aria-hidden />Nova negociação
+              </button>}
+              {stage?.kind === "open" && <button type="button" onClick={() => setDealDialog("simulate")}>
+                <Calculator size={15} aria-hidden />Simular venda
+              </button>}
+            </div>
+            {related.length > 1 && <details className={styles.related}>
+              <summary>Outras negociações deste cliente · {related.length - 1}</summary>
+              {related.filter(item => item.id !== lead.id).map(item => (
+                <button type="button" key={item.id} onClick={() => onOpenDeal(item.id)}>
+                  <span>{item.dealTitle || "Negociação principal"}
+                    <small>{allStages.find(entry => entry.id === item.stageId)?.name} · #{item.id.slice(-6).toUpperCase()}</small>
+                  </span>
+                  <span>{formatMoneyCents(item.amountCents, item.currency ?? currency) ?? "Sem valor"}
+                    {item.amountCents !== null && item.dealCycle === "monthly" && "/mês"}
+                  </span>
+                  <ChevronRight size={15} aria-hidden />
+                </button>
+              ))}
+              <button type="button" onClick={onShowClient}>Filtrar por cliente neste funil</button>
+            </details>}
             <RecordLabels kind="lead" key={"lead-"+lead.id} id={lead.id} />
             <ContactLabels key={contactId} id={contactId} />
             <div className={styles.identityActions}>
@@ -539,7 +599,7 @@ export function LeadDrawer({
                     <h4>Acompanhamento</h4>
                   </div>
                   <div className={cn(panel.offerActions, panel.alignedActions)}>
-                    <CreateLinkedTask className={panel.offerAction} kind="lead" id={lead.id} title={"Acompanhar negociação com " + lead.contact.name} />
+                    <CreateLinkedTask className={panel.offerAction} kind="lead" id={lead.id} title={(lead.dealTitle ? "Acompanhar " + lead.dealTitle + " · " : "Acompanhar negociação com ") + lead.contact.name} />
                     <ProspectContactLinks className={panel.offerAction} contactId={contactId} />
                     <ResearchButton className={panel.offerAction} leadId={lead.id} name={lead.contact.name} />
                     <button type="button" className={cn(panel.offerAction, styles.historyShortcut)} onClick={openHistory}>
@@ -555,6 +615,7 @@ export function LeadDrawer({
                 {lead.canReviewJourney && <JourneyButton contact={contactId}/>}
                 {anuncio && (
                   <div className={panel.block}>
+                    {lead.isPrimary === false && <p className="mb-1 text-xs text-text-2">Origem do cadastro do cliente</p>}
                     <AnuncioOrigen anuncio={anuncio} />
                   </div>
                 )}
@@ -673,6 +734,7 @@ export function LeadDrawer({
                   </div>
                   <div className={cn(panel.offerActions, panel.alignedActions)}>
                     <ConversationProposals
+                      leadId={lead.id}
                       contactId={contactId}
                       context={
                         lead.conversationId
@@ -788,7 +850,7 @@ export function LeadDrawer({
         {showRemoval && (
           <CrmDialog confirmation="danger"
             title="Remover do funil de vendas?"
-            description={lead.contact.name}
+            description={[lead.dealTitle, lead.contact.name].filter(Boolean).join(" · ")}
             icon={Trash2}
             busy={removing}
             onClose={() => setShowRemoval(false)}
@@ -804,7 +866,7 @@ export function LeadDrawer({
             }
           >
             <p className="text-sm leading-relaxed text-text-2">
-              A negociação será removida do funil de vendas e todas as ações pendentes serão encerradas.
+              Apenas esta negociação sairá do funil de vendas e suas ações pendentes serão encerradas.
               O contato, as conversas, o histórico e as cobranças continuam disponíveis.
             </p>
             {removalError && <p role="alert" className="mt-3 text-sm text-danger-text">{removalError}</p>}
@@ -813,4 +875,36 @@ export function LeadDrawer({
       </aside>
     </>
   );
+}
+
+
+function SalePreview({ currency, stages, deals, current, onClose }: {
+  currency: string; stages: StageDto[]; deals: BoardLead[]; current: BoardLead; onClose: () => void;
+}) {
+  const before = dealSummary(deals, stages, currency);
+  const after = dealSummary(deals, stages, currency, current.id);
+  const money = (cents: number) => formatMoneyCents(cents, currency);
+  const lines = [
+    ["Negociações em aberto", before.open, after.open],
+    ["Negociações ganhas", before.won, after.won],
+    ["Pontual em aberto", money(before.onceOpen), money(after.onceOpen)],
+    ["Vendas pontuais", money(before.onceWon), money(after.onceWon)],
+    ["Potencial mensal", money(before.monthlyOpen), money(after.monthlyOpen)],
+    ["Mensal contratado", money(before.monthlyWon), money(after.monthlyWon)],
+  ] as const;
+  return <CrmDialog title="Simular venda" description={current.contact.name} icon={Calculator} onClose={onClose}
+    footer={<Button type="button" onClick={onClose}>Fechar simulação</Button>}>
+    <div className={styles.simulation}>
+      <h3>{current.dealTitle || "Negociação principal"}</h3>
+      <p>Veja o que muda para este cliente se a negociação for ganha. A simulação considera todos os funis visíveis.</p>
+      <table>
+        <thead><tr><th scope="col">Indicador</th><th scope="col">Hoje</th><th scope="col">Após a venda</th></tr></thead>
+        <tbody>{lines.map(([label, now, next]) =>
+          <tr key={label}><th scope="row">{label}</th><td>{now}</td><td data-change={next !== now}>{next}</td></tr>)}</tbody>
+      </table>
+      {(before.otherCurrency > 0 || before.unpriced > 0) &&
+        <p>Valores em outra moeda e negociações sem preço ficam fora dos totais financeiros.</p>}
+      <p>Nenhum cartão será movido. A simulação não cria cobranças, contratos ou mensagens.</p>
+    </div>
+  </CrmDialog>;
 }

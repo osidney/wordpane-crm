@@ -1,4 +1,7 @@
 "use client";
+import { NewDealDialog } from "./new-deal";
+import { dealSummary } from "@/lib/pipeline-deals";
+import { BriefcaseBusiness, Repeat2, BadgeCheck } from "lucide-react";
 import { ProfileDialog } from "@/components/contacts/profile-dialog";
 import { useRouter } from "next/navigation";
 import { AcquisitionBadge } from "@/components/acquisition-badge";
@@ -88,7 +91,16 @@ import { LeadDrawer } from "./lead-drawer";
 import styles from "./pipeline-board.module.css";
 
 export type BoardLead = {
+  dealTitle?: string | null;
+  serviceName?: string | null;
+  dealCycle?: "once" | "monthly";
+  dealOwnerId?: string | null;
+  dealOwnerName?: string | null;
+  isPrimary?: boolean;
+  serviceState?: "active" | "paused" | "ended";
   canReviewJourney?: boolean;
+  canSeeServices?: boolean;
+  contactArchived?: boolean;
   acquisition?: import("@/lib/acquisition").Acquisition;
   moves?: StageMove[];
   aiSuggestion?: boolean;
@@ -218,8 +230,11 @@ function PipelineActions({ followupRules, manage }: { followupRules: boolean; ma
   );
 }
 
-export function PipelineClient({initialLead=null,legal=false,followupRules=false,canRename=false,canCreate=false}:{canCreate?:boolean;canRename?:boolean;initialLead?:string|null;legal?:boolean;followupRules?:boolean}) {
+export function PipelineClient({initialContact,canDeal=false,initialLead=null,legal=false,followupRules=false,canRename=false,canCreate=false}:{initialContact?:string;canDeal?:boolean;canCreate?:boolean;canRename?:boolean;initialLead?:string|null;legal?:boolean;followupRules?:boolean}) {
   const router = useRouter();
+  const [clientId, setClientId] = useState(initialContact ?? "");
+  const [cycleFilter, setCycleFilter] = useState("all");
+  const [newDeal, setNewDeal] = useState<{stage: string; contact?: BoardLead["contact"]}>();
   const [creating, setCreating] = useState<string | null>(null);
   const [asList, setAsList] = useState(false);
   const [team,setTeam]=useState<TeamDirectory>({members:[],current:""});
@@ -460,7 +475,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
     // cancela, la tarjeta ni siquiera parpadea fuera de su columna.
     const destino = stages.find((s) => s.id === overStage);
     if (destino?.kind === "lost") {
-      setPendingLoss({ leadId, stageId: overStage, name: lead.contact.name });
+      setPendingLoss({ leadId, stageId: overStage, name: lead.dealTitle || lead.contact.name });
       return;
     }
 
@@ -477,39 +492,57 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
     if (!lead || lead.stageId === stageId) return;
     const destino = stages.find((s) => s.id === stageId);
     if (destino?.kind === "lost") {
-      setPendingLoss({ leadId, stageId, name: lead.contact.name });
+      setPendingLoss({ leadId, stageId, name: lead.dealTitle || lead.contact.name });
       return;
     }
     void moverLead(leadId, stageId);
   }
 
   const kinds = new Map(stages.map(stage => [stage.id, stage.kind]));
-  const current = (pendingOrder ? orderColumn(leads, pendingOrder) : leads).filter(lead => kinds.has(lead.stageId));
+  const client = clientId ? leads.find(lead => lead.contact.id === clientId)?.contact : undefined;
+  const current = (pendingOrder ? orderColumn(leads, pendingOrder) : leads)
+    .filter(lead => kinds.has(lead.stageId) && (!clientId || lead.contact.id === clientId));
+  const summary = dealSummary(current, stages, currency);
+  const showCycles = !!clientId || current.some(item => item.dealTitle || item.dealCycle === "monthly");
   const open = current.filter(lead => kinds.get(lead.stageId) === "open");
   const late = current.filter(lead => lead.nextDue && Date.parse(lead.nextDue) < now);
   const value = totalesDeEtapa(open, currency);
-  const openValue = open.length > value.sinMonto + value.otraMoneda ? formatMoneyCents(value.totalCents, currency) : "—";
+  const openValue = open.length > value.sinMonto + value.otraMoneda + value.monthlyCount ? formatMoneyCents(value.totalCents, currency) : "—";
 
   const initialOpen = stages.find(stage => stage.kind === "open");
-  const withValue = open.length - value.sinMonto - value.otraMoneda;
+  const withValue = open.length - value.sinMonto - value.otraMoneda - value.monthlyCount;
   const average = withValue > 0 ? formatMoneyCents(Math.round(value.totalCents / withValue), currency) : "—";
   const today = new Date(now).toDateString();
   const dueToday = open.filter(row => [row,...(row.additionalActions ?? [])].some(action =>
     action.nextDue && new Date(action.nextDue).toDateString() === today));
 
-  const advancedCount = [originFilter !== "all", !!tag, owner !== "all", priorityFilter !== "all"]
+  const advancedCount = [!showCycles && cycleFilter !== "all", originFilter !== "all", !!tag, owner !== "all", priorityFilter !== "all"]
     .filter(Boolean).length;
-  const hasActiveFilters = advancedCount > 0 || !!query.trim() || lateOnly;
+  const hasActiveFilters = advancedCount > 0 || cycleFilter !== "all" || !!query.trim() || lateOnly;
 
   function clearFilters() {
     setQuery("");
     setOwner("all");
+    setCycleFilter("all");
     setPriorityFilter("all");
     setLateOnly(false);setTag("");setOriginFilter("all");
   }
 
+  const cycleControl = (
+    <div className={styles.filterSelect}>
+      <Repeat2 aria-hidden className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"/>
+      <select aria-label="Tipo de cobrança" value={cycleFilter} onChange={e => setCycleFilter(e.target.value)} className={styles.selectInput}>
+        <option value="all">Todos os tipos</option>
+        <option value="monthly">Recorrentes</option>
+        <option value="once">Pontuais</option>
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground"/>
+    </div>
+  );
+
   const filteredCurrent = hasActiveFilters
     ? current.filter((lead) => {
+        if (cycleFilter !== "all" && (lead.dealCycle ?? "once") !== cycleFilter) return false;
         if (originFilter === "prospect" ? !lead.acquisition?.prospect : originFilter !== "all" && lead.acquisition?.kind !== originFilter) return false;
         if(tag&&!tagData.links[lead.contact.id]?.includes(tag)&&!records?.links.get(lead.id)?.includes(tag))return false;
         if (
@@ -517,6 +550,8 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           !matchesQuery(query, {
             text: [
               lead.contact.name,
+              lead.serviceName,
+              lead.dealTitle,
               lead.contact.accountName,
               lead.contact.formName,
               acquisitionText(lead.acquisition),
@@ -526,24 +561,10 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         ) {
           return false;
         }
-        if (owner === "mine") {
-          if (
-            !team.current ||
-            (lead.nextOwner !== team.current &&
-              lead.conversationOwner !== team.current)
-          ) {
-            return false;
-          }
-        } else if (owner === "unassigned") {
-          if (lead.nextOwner || lead.conversationOwner) return false;
-        } else if (owner !== "all") {
-          if (
-            lead.nextOwner !== owner &&
-            lead.conversationOwner !== owner
-          ) {
-            return false;
-          }
-        }
+        const responsible = lead.dealOwnerId ? [lead.dealOwnerId] : [lead.nextOwner, lead.conversationOwner];
+        if (owner === "mine" && (!team.current || !responsible.includes(team.current))) return false;
+        if (owner === "unassigned" && responsible.some(Boolean)) return false;
+        if (!["all", "mine", "unassigned"].includes(owner) && !responsible.includes(owner)) return false;
         if (priorityFilter !== "all" && lead.priority !== priorityFilter) {
           return false;
         }
@@ -561,21 +582,39 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           className={styles.heading}
           icon={Kanban}
           title="Funis de vendas"
-          description="Acompanhe as oportunidades e planeje o próximo contato."
+          description={client ? `Negociações de ${client.name} neste funil.` : "Acompanhe as oportunidades e planeje o próximo contato."}
           actions={<>
             <PipelineActions followupRules={followupRules} manage={() => setManaging(true)} />
-            {canCreate && initialOpen && <Button onClick={() => setCreating(initialOpen.id)}>
+            {canDeal && initialOpen && <Button onClick={() => setNewDeal({ stage: initialOpen.id, contact: client })}>
               <Plus size={16} aria-hidden />Nova negociação
             </Button>}
           </>}
         />
         <dl className={styles.indicators} aria-label="Indicadores do funil selecionado, antes dos filtros">
           <div><dt><Layers3 aria-hidden />Em aberto</dt><dd>{open.length} {open.length === 1 ? "negócio" : "negócios"}</dd></div>
+          {showCycles ? <>
+            <div><dt><Wallet aria-hidden />Potencial mensal</dt><dd>{formatMoneyCents(summary.monthlyOpen, currency)}</dd></div>
+            <div><dt><BadgeCheck aria-hidden />Vendas pontuais</dt><dd>{formatMoneyCents(summary.onceWon, currency)}</dd></div>
+            <div title="Negociações mensais ganhas e com serviço ativo"><dt><Repeat2 aria-hidden />Mensal contratado</dt><dd>{formatMoneyCents(summary.monthlyWon, currency)}</dd></div>
+          </> : <>
           <div><dt><Wallet aria-hidden />Valor em negociação</dt><dd>{openValue}</dd></div>
           <div><dt><CalendarClock aria-hidden />Retornos hoje</dt><dd>{dueToday.length}</dd></div>
           <div title="Valor médio entre negociações abertas com valor na moeda da empresa"><dt><ChartNoAxesCombined aria-hidden />Ticket médio em aberto</dt><dd>{average}</dd></div>
+          </>}
         </dl>
         <div role="region" aria-label="Filtros do funil de vendas" className={styles.filters}>
+          {showCycles && <div className={cn(styles.filterStatus, styles.serviceToolbar)}>
+            {clientId && <Button type="button" size="sm" variant="secondary" onClick={() => { setClientId(""); clearFilters(); }}>
+              <span className="truncate">{client?.name ?? "Contato selecionado"}</span> · {current.length}
+              <X size={14} aria-label="Ver todos os clientes" />
+            </Button>}
+            <span className="text-xs text-text-2">
+              Pontual em aberto · {openValue} · Ticket médio pontual · {average} · Retornos hoje · {dueToday.length}
+              {summary.unpriced > 0 && ` · ${summary.unpriced} sem valor`}
+              {summary.otherCurrency > 0 && ` · ${summary.otherCurrency} em outra moeda fora dos totais`}
+            </span>
+            {cycleControl}
+          </div>}
           <div className={styles.toolbar}>
             <div className={styles.funnelControl}>
               <label className={styles.funnelSelect} title={selectedFunnel?.name}>
@@ -614,8 +653,8 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
                 ref={searchInputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Nome, telefone, campanha"
-                aria-label="Buscar por nome, telefone ou campanha"
+                placeholder="Cliente, serviço, telefone, campanha"
+                aria-label="Buscar por nome, negociação, serviço, telefone ou campanha"
                 className={cn("pl-8 shadow-none", query ? "pr-8" : "pr-2")}
               />
               {query && (
@@ -681,6 +720,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
             hidden={!filtersOpen}
           >
             <LabelFilter data={tagData} value={tag} onChange={setTag} />
+            {!showCycles && cycleControl}
             <div className={styles.filterSelect}>
               <UserRound
                 aria-hidden
@@ -779,11 +819,11 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           return <section key={stage.id}>
             <h2><span style={{background:stage.color || "var(--accent)"}}/>{stage.name} <small className="wp-count">{rows.length}</small></h2>
             {rows.map(lead=><button key={lead.id} type="button" onClick={()=>setAbiertoId(lead.id)}>
-              <strong>{lead.contact.name}</strong>
+              <strong>{lead.dealTitle || lead.contact.name}{lead.dealTitle && <small>{lead.contact.name}</small>}</strong>
               <span>{lead.owner?.name || "Sem responsável"}</span>
               <span>{lead.nextAction || "Sem próxima ação"}{lead.nextDue &&
                 <small data-late={Date.parse(lead.nextDue) < now}>{cardDeadline(lead.nextDue,now)}</small>}</span>
-              <strong>{formatMoneyCents(lead.amountCents,lead.currency ?? currency) ?? "Sem valor"}</strong>
+              <strong>{formatMoneyCents(lead.amountCents,lead.currency ?? currency) ?? "Sem valor"}{lead.dealCycle === "monthly" && <small>Mensal</small>}</strong>
               <ArrowUpRight size={16} aria-hidden/>
             </button>)}
           </section>;
@@ -816,7 +856,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
               <StageColumn
                 key={stage.id}
                 stage={stage}
-                create={canCreate && stage.kind==="open" ? ()=>setCreating(stage.id) : undefined}
+                create={canDeal && stage.kind==="open" ? () => setNewDeal({ stage: stage.id, contact: client }) : undefined}
                 currency={currency}
                 now={now}
                 onEditAmount={setEditandoMonto}
@@ -839,12 +879,18 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
       </LiveMoves.Provider>
       </MovePhotos.Provider>
 
+      {newDeal && <NewDealDialog
+        initialStageId={newDeal.stage} contact={newDeal.contact}
+        onClose={() => setNewDeal(undefined)}
+        onNewContact={canCreate ? () => { setCreating(newDeal.stage); setNewDeal(undefined); } : undefined}
+        onSaved={id => { setNewDeal(undefined); clearFilters(); setAbiertoId(id); void refetch(); }}
+      />}
       {creating && <ProfileDialog initialStageId={creating}
         onClose={() => setCreating(null)}
         onExisting={contactId => {
           setCreating(null);
           const existing = leads.find(l=>l.contact.id===contactId);
-          if (existing) setAbiertoId(existing.id);
+          if (existing) setNewDeal({ stage: creating, contact: existing.contact });
           else router.push("/contacts?contato=" + encodeURIComponent(contactId));
         }}
         onSaved={(_, leadId) => {
@@ -868,12 +914,17 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         <LeadDrawer
           legal={legal}
           key={abierto.id}
+          canDeal={canDeal && !abierto.contactArchived}
+          allStages={allStages}
+          related={leads.filter(item => item.contact.id === abierto.contact.id)}
+          onOpenDeal={id => { clearFilters(); setAbiertoId(id); }}
+          onShowClient={() => { chooseFunnel(activeFunnel); chooseStage(abierto.stageId); clearFilters(); setClientId(abierto.contact.id); }}
           team={team} onChanged={refetch} lead={abierto} destinations={allStages.filter(s=>s.kind==="open" && s.funnelId!==activeFunnel).map(s=>({id:s.id,name:(funnels.find(f=>f.id===s.funnelId)?.name??"Funil de vendas")+" · "+s.name}))}
           stages={stages}
           funnelName={funnels.find((f) => f.id === activeFunnel)?.name ?? "Funil de vendas"}
           currency={currency}
           now={now}
-          onClose={() => setAbiertoId(null)}
+          onClose={() => { chooseFunnel(activeFunnel); chooseStage(abierto.stageId); }}
           onRemoved={(id) => {
             setLeads((current) => current.filter((lead) => lead.id !== id));
             setAbiertoId(null);
@@ -887,7 +938,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
 
       {editandoMonto && (
         <AmountDialog
-          leadName={editandoMonto.contact.name}
+          leadName={editandoMonto.dealTitle || editandoMonto.contact.name}
           currency={editandoMonto.currency ?? currency}
           amountCents={editandoMonto.amountCents}
           priority={editandoMonto.priority}
@@ -926,6 +977,8 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
  */
 function totalesDeEtapa(leads: BoardLead[], businessCurrency: string) {
   let totalCents = 0;
+  let monthlyCents = 0;
+  let monthlyCount = 0;
   let sinMonto = 0;
   let otraMoneda = 0;
 
@@ -938,9 +991,12 @@ function totalesDeEtapa(leads: BoardLead[], businessCurrency: string) {
       otraMoneda++;
       continue;
     }
-    totalCents += l.amountCents;
+    if (l.dealCycle === "monthly") {
+      monthlyCents += l.amountCents;
+      monthlyCount++;
+    } else totalCents += l.amountCents;
   }
-  return { totalCents, sinMonto, otraMoneda };
+  return { totalCents, monthlyCents, monthlyCount, sinMonto, otraMoneda };
 }
 
 type MobileBoard = { stages: StageDto[]; move: (leadId: string, stageId: string) => void };
@@ -969,7 +1025,7 @@ function StageColumn({
     id: stage.id,
     data: { type: "stage", stageId: stage.id, label: stage.name },
   });
-  const { totalCents, sinMonto, otraMoneda } = totalesDeEtapa(leads, currency);
+  const { totalCents, monthlyCents, monthlyCount, sinMonto, otraMoneda } = totalesDeEtapa(leads, currency);
   const hasTotal = leads.length > sinMonto + otraMoneda;
   const stageName = stage.name.trim().toLowerCase();
   const OpenStageIcon = stageName.startsWith("proposta") ? FileText
@@ -998,7 +1054,11 @@ function StageColumn({
         </div>
         {leads.length > 0 && (
           <div className={styles.stageTotal}>
-            {hasTotal ? <span>{formatMoneyCents(totalCents, currency)}{sinMonto > 0 && " · " + sinMonto + " sem valor"}</span>
+            {hasTotal ? <span>{[
+              leads.length > sinMonto + otraMoneda + monthlyCount && formatMoneyCents(totalCents, currency),
+              monthlyCount > 0 && formatMoneyCents(monthlyCents, currency) + "/mês",
+              sinMonto > 0 && sinMonto + " sem valor",
+            ].filter(Boolean).join(" · ")}</span>
               : <span>Sem valor informado</span>}
             {otraMoneda > 0 && <small>{otraMoneda} em outra moeda, fora do total</small>}
           </div>
@@ -1126,13 +1186,14 @@ function LeadCard({
 
   const reference = now ?? Date.now();
   const owner = lead.owner;
-  const ownerLabel = owner?.name ?? (lead.nextOwner || lead.conversationOwner
+  const ownerLabel = owner?.name ?? (lead.dealOwnerId || lead.nextOwner || lead.conversationOwner
     ? "Responsável indisponível"
     : "Sem responsável");
-  const activity = lead.lastMessageAt ?? lead.lastActivityAt;
-  const tagData=useContext(LabelContext);const heading = lead.contact.name;
+  const activity = lead.isPrimary === false ? lead.lastActivityAt : lead.lastMessageAt ?? lead.lastActivityAt;
+  const tagData = useContext(LabelContext);
+  const heading = lead.dealTitle || lead.contact.name;
   const move = lastAgentMove(lead);
-  const amount = lead.amountCents === null ? null : formatMoneyCents(lead.amountCents, lead.currency ?? currency);
+  const amount = lead.amountCents === null ? null : formatMoneyCents(lead.amountCents, lead.currency ?? currency) + (lead.dealCycle === "monthly" ? "/mês" : "");
   const channel = CHANNEL_LABEL[lead.contact.channel];
   const account = lead.contact.accountName?.trim();
   const accountShowsChannel = channel && account?.toLowerCase().startsWith(channel.toLowerCase());
@@ -1145,14 +1206,17 @@ function LeadCard({
   return (
     <article className={styles.lead} data-late={isLate} data-overlay={overlay}>
       <div className={styles.leadIdentity}>
-        <AvatarChannel channel={lead.conversationId ? lead.contact.channel : undefined}>
-          <CustomerAvatar name={heading} seed={lead.contact.id} channel={lead.contact.channel} size="md" />
-        </AvatarChannel>
+        {lead.dealTitle ? <span className={styles.serviceIcon} data-monthly={lead.dealCycle === "monthly"}>
+          {lead.dealCycle === "monthly" ? <Repeat2 size={19} aria-hidden /> : <BriefcaseBusiness size={19} aria-hidden />}
+        </span> : <AvatarChannel channel={lead.conversationId ? lead.contact.channel : undefined}>
+          <CustomerAvatar name={lead.contact.name} seed={lead.contact.id} channel={lead.contact.channel} size="md" />
+        </AvatarChannel>}
         <div className={styles.leadTitle}>
           {overlay ? <strong>{heading}</strong> : (
-            <button type="button" aria-label={`Abrir negociação de ${heading}`} title={heading}>{heading}</button>
+            <button type="button" aria-label={lead.dealTitle ? `Abrir negociação ${lead.dealTitle} de ${lead.contact.name}` : `Abrir negociação de ${lead.contact.name}`} title={heading}>{heading}</button>
           )}
-          {origin && <span title={origin}>{origin}</span>}
+          {lead.dealTitle ? <span title={lead.id}>Negociação #{lead.id.slice(-6).toUpperCase()}</span>
+            : origin && <span title={origin}>{origin}</span>}
         </div>
         <div className={styles.leadTools}>
           {lead.conversationId && !overlay && (
@@ -1169,7 +1233,15 @@ function LeadCard({
         </div>
       </div>
 
+      {lead.dealTitle && <div className={styles.serviceContact}>
+        <AvatarChannel channel={lead.conversationId ? lead.contact.channel : undefined}>
+          <CustomerAvatar name={lead.contact.name} seed={lead.contact.id} channel={lead.contact.channel} size="sm" />
+        </AvatarChannel>
+        <div className="min-w-0"><strong>{lead.contact.name}</strong>{origin && <span title={origin}>{origin}</span>}</div>
+      </div>}
       <div className={styles.leadBadges}>
+        {lead.serviceState && lead.serviceState !== "active" &&
+          <span className={styles.cycle}>{lead.serviceState === "paused" ? "Serviço pausado" : "Serviço encerrado"}</span>}
         <AcquisitionBadge origin={lead.acquisition} />
         <RecordBadges kind="lead" id={lead.id} records={tagData?.records} />
         {tagData && <Chips data={tagData} id={lead.contact.id} />}
@@ -1190,6 +1262,9 @@ function LeadCard({
             {amount ? <>{amount}<ArrowUpRight size={15} aria-hidden /></> : <><Plus size={15} aria-hidden /> Adicionar valor</>}
           </button>
         ) : amount && <strong>{amount}</strong>}
+        {lead.dealTitle && <span className={styles.cycle} data-monthly={lead.dealCycle === "monthly"}>
+          {lead.dealCycle === "monthly" ? "Recorrente" : "Pontual"}
+        </span>}
         {lead.priority && <span className={styles.priority} data-priority={lead.priority}>
           <Flag size={12} aria-hidden />{PRIORITY_LABELS[lead.priority]}
         </span>}
@@ -1214,7 +1289,7 @@ function LeadCard({
         </span>
         {activity && <time dateTime={activity} title={new Date(activity).toLocaleString("pt-BR")}>
           <History size={14} aria-hidden />
-          <span>{lead.lastMessageAt ? "Última interação" : "Última atividade"} · {cardActivity(activity, reference)}</span>
+          <span>{lead.isPrimary !== false && lead.lastMessageAt ? "Última interação" : "Última atividade"} · {cardActivity(activity, reference)}</span>
         </time>}
       </footer>
       {lead.aiSuggestion && <span className={styles.aiLabel}><Sparkles size={14} aria-hidden /> Sugestão da IA</span>}

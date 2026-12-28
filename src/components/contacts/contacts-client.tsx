@@ -6,6 +6,7 @@ import { DirectoryLabelFilter, BulkLabels } from "./directory-labels";
 import {PageControls} from "@/components/ui/page-controls";
 import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { StageBadge } from "@/components/pipeline/stage-badge";
+import { BriefcaseBusiness } from "lucide-react";
 import { ProfileDialog } from "./profile-dialog";
 
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -384,6 +385,7 @@ export function ContactsClient({
                         </>}
                         <td>
                           <div className={styles.actions} role="group" aria-label={`Ações para ${c.name}`}>
+                            {canSeeStages && <Link className={styles.chat} href={"/contatos/servicos?contato=" + encodeURIComponent(c.id)} title="Serviços e negócios" aria-label={"Serviços e negócios de " + c.name}><BriefcaseBusiness size={16} aria-hidden /></Link>}
                             {canSeeChat && c.hasConversation ? (
                               <Link href={`/inbox?contact=${encodeURIComponent(c.id)}`}
                                 aria-label="Abrir conversa" title="Abrir conversa" className={styles.chat}>
@@ -417,7 +419,7 @@ export function ContactsClient({
                               {c.companyName && <ContactChannel contact={c} />}
                               {canSeeStages && (c.removedFromFunnel && canRestore ? <RestoreDeal contactId={c.id} onRestored={refetch} /> :
                                 c.stageName ? <span>Prioridade {c.priority ? <PriorityBadge value={c.priority} /> : "não definida"}</span> :
-                                <span>Sem negociação</span>)}
+                                <span>Ver negociações</span>)}
                               {c.aiPaused && <Badge variant="warning"><BotOff aria-hidden size={12} /> Sem agente</Badge>}
                               {c.notes && <p>{c.notes}</p>}
                               <div className={styles.extraActions}>
@@ -466,6 +468,7 @@ export function ContactsClient({
       </section>
       {editing && (
         <ProfileDialog
+          services={canSeeStages}
           intelligence={intelligence}
           billing={billing}
           contact={editing}

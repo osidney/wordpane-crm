@@ -81,8 +81,8 @@ export async function paidJourney(contact: string) {
  with l as (select * from lead where organization_id=${org} and id=${lead.id} and contact_id=${contact}),
  v as (select c.* from conversation c join l using(organization_id,contact_id) where not c.is_test and not c.crm_confidential),
  msg as (select m.* from message m join v on v.id=m.conversation_id and v.organization_id=m.organization_id),
- proposals as (select p.* from crm_proposal p join l using(organization_id,contact_id) where p.status in ('published','accepted') and p.created_at>=l.created_at at time zone 'UTC'
- and not exists(select from lead o where o.organization_id=l.organization_id and o.contact_id=l.contact_id and o.id<>l.id and o.created_at<=p.created_at at time zone 'UTC')),
+ proposals as (select p.* from crm_proposal p join l using(organization_id,contact_id) where p.lead_id=l.id and p.status in ('published','accepted') and p.created_at>=l.created_at at time zone 'UTC'
+),
  timeline as (
  select created_at t,'Negociação criada' title,null::text detail,null::text conversation from l
  union all select a.created_at,case lower(a.source_type) when 'ad' then 'Referência de anúncio' when 'post' then 'Publicação' else 'Referência recebida' end,left(a.headline,120),v.id from ad_attribution a join v on v.id=a.conversation_id and v.organization_id=a.organization_id and v.contact_id=a.contact_id

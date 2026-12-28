@@ -9,10 +9,10 @@ export async function jobs(org: string) {
   const sql = getSql(),
     today = todayInBrazil();
   const leads =
-    await sql`select c.id,c.contact_id from commerce_contract c where c.organization_id=${org} and c.snapshot->>'createLead'='true' and c.state not in ('cancelled','ended') and not exists(select from commerce_job j where j.organization_id=c.organization_id and j.contract_id=c.id and job='lead') order by c.created_at limit 40`;
+    await sql`select c.id,c.contact_id,c.lead_id from commerce_contract c where c.organization_id=${org} and c.snapshot->>'createLead'='true' and c.state not in ('cancelled','ended') and not exists(select from commerce_job j where j.organization_id=c.organization_id and j.contract_id=c.id and job='lead') order by c.created_at limit 40`;
   for (const c of leads) {
     const [exists] =
-      await sql`select id from lead where organization_id=${org} and contact_id=${c.contact_id}`;
+      await sql`select id from lead where organization_id=${org} and contact_id=${c.contact_id} and (${c.lead_id}::text is not null and id=${c.lead_id} or ${c.lead_id}::text is null and is_primary)`;
     if (
       exists ||
       (await createLeadForContact({

@@ -144,7 +144,7 @@ export async function moverEtapaPorElCerebro(input: {
       .where(
         scoped(schema.lead.organizationId, organizationId, eq(schema.lead.contactId, conv.contactId), isNull(schema.lead.removedFromFunnelAt))
       )
-      .limit(1),
+      .limit(2),
     db
       .select({
         id: schema.pipelineStage.id,
@@ -157,6 +157,7 @@ export async function moverEtapaPorElCerebro(input: {
       .where(scoped(schema.pipelineStage.organizationId, organizationId))
       .orderBy(asc(schema.pipelineStage.position)),
   ]);
+  if (leadRows.length > 1) return { ok: false, status: 409, code: "funnel_conflict", message: "Há mais de uma negociação. Selecione o negócio no funil antes de mudar a etapa." };
   const lead = leadRows[0];
   if (!lead) {
     return { ok: false, status: 404, code: "sin_lead", message: "Este contato não tem uma oferta no funil de vendas" };
@@ -214,7 +215,7 @@ export async function moverEtapaPorElCerebro(input: {
     source: "bot",
     agentSnapshot: input.agentSnapshot,
     expectedStageId: lead.stageId,
-    guard: async tx=>await checkStageAutomation(tx,checks) &&
+    guard: async tx=>await checkStageAutomation(tx,{...checks,lead:lead.id}) &&
       (!quote || await usableQuoteEvidence(tx,{...checks,evidenceId:quote.evidenceId,originalAssignee:conv.assignee ?? null})),
     afterMove: async tx=>{
       await recordAutomationReason(tx,lead.id,rule,input.agentSnapshot?.name);

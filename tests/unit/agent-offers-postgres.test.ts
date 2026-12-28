@@ -6,7 +6,8 @@ import { total } from "@/lib/proposals";
 vi.mock("@/server/analytics/period", () => ({
   businessTimezone: async () => "America/Sao_Paulo",
 }));
-vi.mock("@/server/proposals/service", () => ({
+vi.mock("@/server/proposals/service", async original => ({
+  ...await original<typeof import("@/server/proposals/service")>(),
   ProposalError: Error,
   prepareProposalWrite: async (
     _org: string,

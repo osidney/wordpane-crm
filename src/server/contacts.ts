@@ -50,7 +50,8 @@ export async function getContactById(
 /** Etapa actual del lead del contacto (si existe). */
 export async function getContactStage(
   organizationId: string,
-  contactId: string
+  contactId: string,
+  leadId?: string | null
 ) {
   const db = getDb();
   const rows = await db
@@ -65,7 +66,8 @@ export async function getContactStage(
         schema.lead.organizationId,
         organizationId,
         isNull(schema.lead.removedFromFunnelAt),
-        eq(schema.lead.contactId, contactId)
+        eq(schema.lead.contactId, contactId),
+        leadId ? eq(schema.lead.id, leadId) : eq(schema.lead.isPrimary, true)
       )
     )
     .limit(1);

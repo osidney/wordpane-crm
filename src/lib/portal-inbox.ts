@@ -8,6 +8,7 @@ export const portalStates = {
 export type PortalRow = {
   id: string;
   title: string;
+  serviceName?: string | null;
   name: string;
   preview: string;
   time: string;
@@ -43,7 +44,7 @@ export function portalItem(r: PortalRow): InboxEmail {
     archived: r.status === "resolved",
     time: r.time,
     name: r.name,
-    subject: r.title,
+    subject: r.serviceName ? r.serviceName + " · " + r.title : r.title,
     preview: r.preview,
     unread: r.unread && r.status !== "resolved",
   };

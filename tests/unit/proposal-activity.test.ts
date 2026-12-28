@@ -7,7 +7,10 @@ const {query,enabled,allowed}=vi.hoisted(()=>({query:vi.fn(),enabled:vi.fn(),all
 vi.mock("@/lib/db",()=>({getSql:()=>query}));
 vi.mock("@/server/legal/service",()=>({legalAgendaRows:vi.fn()}));
 vi.mock("@/server/proposals/access",()=>({proposalsEnabled:enabled}));
-vi.mock("@/lib/auth/crm-access",()=>({canUseModule:allowed}));
+vi.mock("@/lib/auth/crm-access", async original => ({
+  ...await original<typeof import("@/lib/auth/crm-access")>(),
+  canUseModule: allowed,
+}));
 vi.mock("@/server/proposals/service",()=>({ProposalError:Error}));
 
 it("agenda separa retorno da validade e aponta os dois para a mesma proposta",async()=>{

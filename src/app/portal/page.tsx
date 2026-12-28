@@ -1,3 +1,7 @@
+import { portalServices, supportOptions } from "@/server/customer-portal/services";
+import { ServiceList, ServiceDetail } from "./shared-services";
+import { ServiceRequest } from "./service-request";
+import "./services.css";
 import {PageControls} from "@/components/ui/page-controls";
 import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { LoginSurface } from "@/components/settings/login-surface";
@@ -37,7 +41,7 @@ import { portalOrganization, portalPermissions, portalSession } from "@/server/c
 import { portalMembers } from "@/server/customer-portal/members";
 import { linkedPortalCustomer, linkedRecords, portalFinance, portalProposals } from "@/server/customer-portal/records";
 import { portalRequests, portalThread } from "@/server/customer-portal/requests";
-import { addReply, inviteColleague, openRequest, revokeColleague, savePortalProfile } from "./actions";
+import { addReply, inviteColleague, revokeColleague, savePortalProfile } from "./actions";
 
 import { gymEnabled,gymPortalAccess } from "@/server/gym/service";
 import { PortalGym } from "./gym";
@@ -137,9 +141,14 @@ export default async function Portal({ searchParams }: {
   const publicacoes = access.manage && await hasSocial(org,member.contactId);
   const barber = verticals.includes("barber");
   const [commerce,fiscal] = access.finance ? await Promise.all([commerceEnabled(org),fiscalEnabled(org)]) : [false,false];
-  const cursos = await academyEnabled(org);
+  const [cursos, services] = await Promise.all([
+    academyEnabled(org),
+    portalServices(member, agency && ["inicio","agenda","pendencias","servicos"].includes(query.guia ?? "inicio"), brand.currency),
+  ]);
+  const service = services.find(row => row.id === query.servico);
+  const serviceName = (id?: string | null) => services.find(row => row.id === id)?.name;
   const enabled = (Object.keys(tabs) as Tab[]).filter(tab =>
-    ({ cursos, academia: gym, publicacoes, agency, aesthetics: !!aesthetics, petshop: !!pets?.pets.length, barber, clinic, legal, inicio: true, agenda:true, pendencias:true, orcamentos:access.manage, solicitacoes: access.support, financeiro: access.finance, propostas: access.finance, servicos: !!linked || commerce, contratos: commerce, catalogo: commerce && access.manage, notas: fiscal, cadastro: true })[tab]);
+    ({ cursos, academia: gym, publicacoes, agency, aesthetics: !!aesthetics, petshop: !!pets?.pets.length, barber, clinic, legal, inicio: true, agenda:true, pendencias:true, orcamentos:access.manage, solicitacoes: access.support, financeiro: access.finance, propostas: access.finance, servicos: !!linked || commerce || services.length > 0, contratos: commerce, catalogo: commerce && access.manage, notas: fiscal, cadastro: true })[tab]);
   const tab = query.guia ?? "inicio";
   if (!enabled.includes(tab as Tab)) notFound();
   const current = tab as Tab;
@@ -150,7 +159,7 @@ export default async function Portal({ searchParams }: {
     commerce && ["inicio","agenda","pendencias","servicos","contratos","financeiro"].includes(current) ? listBills(org,member.contactId):[],
   ]);
   const invoices = bills.map(bill => ({ ...bill, status: bill.providerStatus }));
-  const summary = ["inicio","pendencias","agenda"].includes(current) ? await portalSummary(member,sales,bills,cursos,publicacoes,{barber,clinic,aesthetics,pets}) : null;
+  const summary = ["inicio","pendencias","agenda"].includes(current) ? await portalSummary(member,sales,bills,cursos,publicacoes,{barber,clinic,aesthetics,pets},services) : null;
   let content: ReactNode;
 
   if (current === "cursos") {
@@ -170,7 +179,7 @@ export default async function Portal({ searchParams }: {
   } else if (current === "academia") {
     content = <PortalGym member={member} code={query.checkin} />;
   } else if (summary) {
-    content = <PortalOverview data={summary} name={member.name} mode={current} />;
+    content = <PortalOverview services={services} data={summary} name={member.name} mode={current} />;
   } else if (current === "orcamentos") {
     const requests = await portalRequests(org,member.contactId,true);
     content = <div className="portal-stack">
@@ -190,13 +199,11 @@ export default async function Portal({ searchParams }: {
   } else if (current === "solicitacoes") {
     const id = query.solicitacao;
     if (id === "nova") {
-      content = <Section title="Nova solicitação">
-        <PortalForm action={openRequest} label="Enviar solicitação">
-          <label>Assunto<input name="title" required minLength={3} maxLength={140} /></label>
-          <label>Como podemos ajudar?<textarea name="body" required rows={5} maxLength={6000} /></label>
-          <Attachment />
-        </PortalForm>
-      </Section>;
+      const choices = supportOptions(services);
+      content = <ServiceRequest services={choices} hasServices={!!services.length}
+        initial={query.servico && choices.some(row => row.id === query.servico) ? query.servico : undefined}>
+        <Attachment />
+      </ServiceRequest>;
     } else if (id) {
       if (!z.uuid().safeParse(id).success) notFound();
       const thread = await portalThread(org, id, member.contactId);
@@ -205,6 +212,7 @@ export default async function Portal({ searchParams }: {
         <Link href={tabUrl("solicitacoes")} className="portal-inline"><ArrowLeft size={16} aria-hidden /> Voltar às solicitações</Link>
         <Section title={thread.request.title}>
           <RequestRefresh/>
+          {thread.request.serviceName && <p className="ps-meta">Serviço · {thread.request.serviceName}</p>}
           <span className="portal-badge">{statusLabels[thread.request.status]}</span>
           <ol className="portal-thread">{thread.messages.map(message => <li key={message.id} data-author={message.author}>
             <div><strong>{message.author === "team" ? "Equipe de atendimento" : member.name}</strong><time>{dateTime.format(new Date(message.date))}</time></div>
@@ -221,7 +229,7 @@ export default async function Portal({ searchParams }: {
       const [requests, legacy] = await Promise.all([portalRequests(org, member.contactId), linkedRecords(member, "tickets", page)]);
       content = <div className="portal-stack">
         <Section title="Histórico de solicitações">
-          {requests.map(row => <Link key={row.id} className="portal-summary-row" href={requestUrl(row.id)}><CircleHelp aria-hidden /><span>{row.title}</span><span className="portal-badge">{statusLabels[row.status]}</span><ArrowRight aria-hidden /></Link>)}
+          {requests.map(row => <Link key={row.id} className="portal-summary-row" href={requestUrl(row.id)}><CircleHelp aria-hidden /><span>{row.title}{row.serviceName && <small className="ps-meta">Serviço · {row.serviceName}</small>}</span><span className="portal-badge">{statusLabels[row.status]}</span><ArrowRight aria-hidden /></Link>)}
           {!requests.length && <Empty>Nenhuma solicitação por aqui.</Empty>}
         </Section>
         {legacy && <Section title="Chamados da área de serviços">
@@ -233,17 +241,24 @@ export default async function Portal({ searchParams }: {
       </div>;
     }
   } else if (current === "financeiro") {
-    const [finance, legacy] = await Promise.all([portalFinance(member), linkedRecords(member, "invoices", page)]);
+    const [finance, legacy] = await Promise.all([portalFinance(member), service ? null : linkedRecords(member, "invoices", page)]);
     const invoiceRow = (row: typeof finance.entries[number]) => <div key={row.id} className="portal-data-row portal-invoice">
-      <div><strong>{row.title}</strong><small>Vencimento {formatDate(row.date)}</small></div>
+      <div><strong>{row.title}</strong>{serviceName(row.serviceId) && <small>Serviço · {serviceName(row.serviceId)}</small>}<small>Vencimento {formatDate(row.date)}</small></div>
       <b>{money.format(row.amount / 100)}</b><span className="portal-badge" data-overdue={row.status === "OVERDUE" || undefined}>{paymentStates[row.status] ?? "Consulte a equipe"}</span>
       {row.url && <a className="portal-inline" href={row.url} target="_blank" rel="noreferrer">{payable.has(row.status) ? "Pagar fatura" : "Abrir fatura"} <ArrowUpRight size={15} aria-hidden /></a>}
     </div>;
-    const entries: typeof finance.entries = [...finance.entries,...invoices].sort((a,b)=>b.date.localeCompare(a.date));
+    const entries: typeof finance.entries = service
+      ? [...finance.entries,...invoices].filter(row => row.serviceId === service.id).sort((a,b)=>b.date.localeCompare(a.date))
+      : [...finance.entries,...invoices].sort((a,b)=>b.date.localeCompare(a.date));
+    const subscriptions = finance.subscriptions.filter(row => !service || row.serviceId === service.id);
     const open = entries.filter(row => payable.has(row.status));
     const settled = entries.filter(row => paid.has(row.status));
     const others = entries.filter(row => !paid.has(row.status) && !payable.has(row.status));
     content = <div className="portal-stack">
+      {service && <div className="portal-section ps-title">
+        <div><strong>{service.name}</strong><p>Somente cobranças vinculadas diretamente a este serviço.</p></div>
+        <Link href="/portal?guia=financeiro" className="portal-inline">Ver todas as faturas <ArrowRight size={16}/></Link>
+      </div>}
       <div className="client-totals">
       <div><small>Em aberto</small><strong>{money.format(open.reduce((sum,r)=>sum+r.amount,0)/100)}</strong></div>
       <div><small>Faturas em atraso</small><strong>{open.filter(r=>r.status==="OVERDUE").length}</strong></div>
@@ -254,9 +269,9 @@ export default async function Portal({ searchParams }: {
       {!!others.length && <Section title="Outras situações">{others.map(invoiceRow)}</Section>}
       <Section title="Assinaturas recorrentes">
         {finance.recurringUnavailable && <Empty>Parte das cobranças recorrentes está indisponível. Tente novamente mais tarde.</Empty>}
-        {finance.subscriptions.length ? finance.subscriptions.map(row => {
+        {subscriptions.length ? subscriptions.map(row => {
           const next = open.filter(invoice => invoice.subscriptionId === row.id && invoice.status === "PENDING").at(-1);
-          return <div className="portal-data-row" key={row.id}><div><strong>{row.title}</strong>{next && <small>Próxima cobrança em {formatDate(next.date)}</small>}</div><span className="portal-badge">{providerStates[row.state] ?? "Consulte a equipe"}</span></div>;
+          return <div className="portal-data-row" key={row.id}><div><strong>{row.title}</strong>{serviceName(row.serviceId) && <small>Serviço · {serviceName(row.serviceId)}</small>}{next && <small>Próxima cobrança em {formatDate(next.date)}</small>}</div><span className="portal-badge">{providerStates[row.state] ?? "Consulte a equipe"}</span></div>;
         }) : <Empty>Nenhuma assinatura recorrente registrada.</Empty>}
       </Section>
       {legacy && <Section title="Faturas da área de serviços">
@@ -271,7 +286,7 @@ export default async function Portal({ searchParams }: {
     const available=proposals.filter(p=>p.status==="published"&&p.validity>=todayInBrazil()).length;
     content = <div className="portal-stack"><div className="client-totals"><div><small>Para revisar</small><strong>{available}</strong></div><div><small>Aceitas</small><strong>{accepted}</strong></div><div><small>Expiradas</small><strong>{proposals.length-accepted-available}</strong></div></div>
     <Section title="Propostas recebidas">{proposals.length ? proposals.map(row => <div className="portal-data-row" key={row.id}>
-      <div><strong>{row.title}</strong><small>Validade {formatDate(row.validity)}</small></div>
+      <div><strong>{row.title}</strong>{serviceName(row.serviceId) && <small>Serviço · {serviceName(row.serviceId)}</small>}<small>Validade {formatDate(row.validity)}</small></div>
       <b>{money.format(row.amount / 100)}</b><span className="portal-badge">{row.status === "accepted" ? "Aceita" : row.validity < todayInBrazil() ? "Expirada" : "Disponível para aceite"}</span>
       {row.links && <div className="portal-actions"><a className="portal-inline" href={row.links.url}>Abrir proposta <ArrowUpRight size={15} aria-hidden /></a><a className="portal-inline" href={row.links.pdfUrl}><ArrowDownToLine size={15} aria-hidden /> PDF</a></div>}
     </div>) : <Empty>Nenhuma proposta publicada para este cadastro.</Empty>}</Section></div>;
@@ -279,10 +294,14 @@ export default async function Portal({ searchParams }: {
     content = <Fiscal selected={query.contrato} org={org} contactId={member.contactId} />;
   } else if ((current === "catalogo" || current === "contratos") && sales) {
     content = <Commerce sales={sales} bills={bills} tab={current} selected={query.contrato} canManage={access.manage} fiscal={fiscal}/>;
+  } else if (current === "servicos" && service) {
+    content = <ServiceDetail service={service} member={member} contracts={sales?.contracts.filter(row => row.serviceId === service.id) ?? []}/>;
   } else if (current === "servicos") {
     const data = await linkedRecords(member, "orders", page);
+    const otherSales = sales && !query.contrato ? {...sales,contracts:sales.contracts.filter(row=>!serviceName(row.serviceId))} : sales;
     content = <div className="portal-stack">
-      {sales && <Commerce sales={sales} bills={bills} tab={current} selected={query.contrato} canManage={access.manage} fiscal={fiscal}/>}
+      <ServiceList services={services} support={access.support}/>
+      {otherSales && (otherSales.contracts.length > 0 || !services.length) && <Commerce sales={otherSales} bills={bills} tab={current} selected={query.contrato} canManage={access.manage} fiscal={fiscal}/>}
       {data && <Section title={sales?"Outros serviços vinculados":"Serviços contratados"}>
       {data?.state === "unavailable" ? <Empty>O histórico de serviços está indisponível no momento. Tente novamente mais tarde.</Empty> : data?.items.length ? data.items.map(row => <div className="portal-data-row" key={row.id}><div><strong>{row.title}</strong>{row.date && <small>Data de renovação ou encerramento {formatDate(row.date)}</small>}</div><span className="portal-badge">{providerStates[row.status] ?? "Consulte a equipe"}</span></div>) : <Empty>Nenhum serviço encontrado.</Empty>}
       <Pagination tab={current} page={page} pages={data?.pages ?? 0} />
@@ -309,12 +328,12 @@ export default async function Portal({ searchParams }: {
   }
 
   return <div className="portal-shell portal-workspace" style={style}>
-    <div className="portal-layout client-layout">
-      <PortalPicker key={member.id+current} active={current} name={member.name} role={roleLabels[member.role]}
+    <div className="portal-layout client-layout" data-services={services.length > 0 || undefined}>
+      <PortalPicker serviceMenu={!!services.length} key={member.id+current} active={current} name={member.name} role={roleLabels[member.role]}
         avatar={<PortalAvatar member={member}/>} logo={<BrandLogo branding={brand}/>} initial={summary?indexSummary(summary):undefined}
         options={enabled.map(key=>{const Icon=tabs[key].icon;return {id:key,label:tabs[key].label,url:tabUrl(key),icon:<Icon aria-hidden size={18}/>,count:key==="pendencias"?summary?.pending.length:key==="propostas"?summary?.proposals:undefined}})}/>
       <main id="portal-content" className="portal-main">
-        {current !== "cursos" && !summary && <header className="portal-banner">
+        {current !== "cursos" && !(current === "solicitacoes" && query.solicitacao === "nova") && !summary && <header className="portal-banner">
           <div className="portal-banner-copy"><span className="portal-banner-icon"><CurrentIcon size={23} aria-hidden /></span><div><h1>{tabs[current].label}</h1>
           {current==="cadastro"&&<p>Gerencie seus dados, canais e a segurança do acesso.</p>}</div></div>
           {current==="servicos" && commerce && access.manage && <Link href={tabUrl("catalogo")} className="portal-button"><ShoppingBag size={17}/>Contratar serviço</Link>}

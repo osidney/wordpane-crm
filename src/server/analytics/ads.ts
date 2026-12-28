@@ -230,6 +230,7 @@ async function prospectosPorAnuncio(
       schema.adAttribution,
       and(
         eq(schema.adAttribution.organizationId, schema.lead.organizationId),
+        eq(schema.lead.isPrimary, true),
         eq(schema.adAttribution.contactId, schema.lead.contactId),
         sql`${schema.adAttribution.id} = ${firstAttributionIdExpr(
           schema.lead.organizationId,

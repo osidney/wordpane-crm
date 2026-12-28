@@ -23,7 +23,7 @@ async function cohort(
  case when l.currency=${currency} then l.amount_cents::float8/100 end as amount,
  (select coalesce(sum(a.amount_cents),0)::float8/100 from asaas_charge a where a.organization_id=l.organization_id and a.lead_id=l.id and a.environment='production' and ${currency}::text='BRL' and a.payment_status in ('RECEIVED','RECEIVED_IN_CASH','DUNNING_RECEIVED')
  ${visibleOnly ? db`and a.create_state='ready' and exists(select from conversation cv where cv.organization_id=l.organization_id and cv.id=a.conversation_id and cv.contact_id=l.contact_id and not cv.is_test and not cv.crm_confidential)` : db``}) as paid,
- (select count(*)::int from crm_proposal p where p.organization_id=l.organization_id and p.contact_id=l.contact_id and p.created_at>=l.created_at and p.status in ('published','accepted')) as proposals
+ (select count(*)::int from crm_proposal p where p.organization_id=l.organization_id and p.lead_id=l.id and p.contact_id=l.contact_id and p.created_at>=l.created_at and p.status in ('published','accepted')) as proposals
  from lead l
  join contact c on c.id=l.contact_id and c.organization_id=l.organization_id
  join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id

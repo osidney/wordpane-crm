@@ -51,7 +51,7 @@ async function runFunnel(org: string, event: Event, rule: InstagramRule, at: Dat
     identity: IG_PREFIX + event.person_id, channel: "instagram", phone: null, waUserId: null, profileName: event.person_name,
   });
   const [lead] = await sql<{ id: string; stage_id: string; removed: boolean }[]>`select id,stage_id,(removed_from_funnel_at is not null) removed
-    from lead where organization_id=${org} and contact_id=${contact.id}`;
+    from lead where is_primary and organization_id=${org} and contact_id=${contact.id}`;
   if (!lead) {
     if (continuation) return { lead: null, status: "stage_skipped" };
     const added = await getDb().transaction(tx => createLeadForContact({ organizationId: org, contactId: contact.id, stageId: target, at }, tx));

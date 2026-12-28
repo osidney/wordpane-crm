@@ -80,11 +80,11 @@ describe.runIf(process.env.FUNNEL_QUOTE_TEST === "1" && database.hostname === "1
     expect(concurrent.filter(result=>result.ok && result.changed)).toHaveLength(1);
     expect(await data.move()).toMatchObject({ok:true,changed:false});
     const records = await getSql()`
-      select x.evidence_id,x.product_id,p.total_cents,p.status,t.assignee_id,t.title,t.links
+      select x.evidence_id,x.product_id,p.lead_id,p.total_cents,p.status,t.assignee_id,t.title,t.links
       from funnel_quote_execution x join crm_proposal p on p.id=x.proposal_id
       join crm_task t on t.id=x.task_id where x.organization_id=${org} and x.lead_id=${data.lead}`;
     expect(records).toEqual([expect.objectContaining({
-      evidence_id:data.evidence, product_id:product,total_cents:8900,status:"draft",assignee_id:assignee,
+      evidence_id:data.evidence, product_id:product,lead_id:data.lead,total_cents:8900,status:"draft",assignee_id:assignee,
       title:"Preparar cotação",links:[{kind:"lead",id:data.lead},{kind:"message",id:data.evidence}],
     })]);
   });

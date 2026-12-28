@@ -2,7 +2,8 @@ import { conSesion } from "@/server/http/compartido";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
-import { getDb, schema } from "@/lib/db";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { getSql, getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
   getContactById,
@@ -24,8 +25,14 @@ export const GET = conSesion(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const contact = await getContactById(session.organizationId, id);
   if (!contact) return apiError(404, "not_found", "Contato não encontrado");
-  const [stageRow, anuncio] = await Promise.all([
-    getContactStage(session.organizationId, id),
+  const query = new URL(_req.url).searchParams;
+  const includeDeals = query.has("deals") && canUseModule(session, "pipeline") && canUseModule(session, "contacts");
+  const [stageRow, deals, anuncio] = await Promise.all([
+    getContactStage(session.organizationId, id, includeDeals ? query.get("leadId") : null),
+    includeDeals ? getSql()`select l.id, coalesce(l.deal_title, l.service_name, 'Negociação principal') as title, s.name stage
+      from lead l join pipeline_stage s on s.organization_id=l.organization_id and s.id=l.stage_id
+      where l.organization_id=${session.organizationId} and l.contact_id=${id} and l.removed_from_funnel_at is null
+      order by l.is_primary desc,l.created_at desc,l.id` : undefined,
     anuncioDelContacto(session.organizationId, id),
   ]);
   // 018 — Sin imagen todavía: se reintenta en segundo plano y llega por SSE.
@@ -33,6 +40,7 @@ export const GET = conSesion(async (session, _req: Request, ctx: Params) => {
     repararImagenSiFalta(session.organizationId, id);
   }
   return Response.json({
+    deals, canCreateDeal: includeDeals && canUseModule(session, "pipeline", true),
     contact: serializeContact(contact, null, null, cuentaComoAnuncio(anuncio)),
     // 018 — de qué anuncio llegó, o null si escribió por su cuenta.
     anuncio,

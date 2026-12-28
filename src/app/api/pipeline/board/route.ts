@@ -60,13 +60,13 @@ export const GET = withAuth(async (session) => {
         join pipeline_stage s on s.id=a.from_stage and s.organization_id=a.organization_id
         join pipeline_stage t on t.id=a.to_stage and t.organization_id=s.organization_id and t.funnel_id=s.funnel_id
         join sales_funnel f on f.id=s.funnel_id and f.organization_id=s.organization_id
-        where a.organization_id=${schema.lead.organizationId} and a.lead_id=${schema.lead.id} and a.from_stage=${schema.lead.stageId}
+        where a.organization_id=${schema.lead.organizationId} and a.lead_id=${schema.lead.id} and suggestion_chat.contact_id=${schema.lead.contactId} and a.from_stage=${schema.lead.stageId}
           and a.state='pending' and f.ai_mode='suggest' and s.kind='open' and t.kind='open' and t.position>s.position
           and f.ai_rules @> jsonb_build_array(jsonb_build_object('stageId',t.id)) ${scope ? sql`and ${scope}` : sql``}
       )`,
     })
     .from(schema.lead)
-    .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
+    .innerJoin(schema.contact, and(eq(schema.lead.contactId, schema.contact.id), eq(schema.lead.organizationId, schema.contact.organizationId)))
     .leftJoin(
       schema.conversation,
       and(
@@ -90,7 +90,7 @@ export const GET = withAuth(async (session) => {
   const names=new Map(team.members.map(m=>[m.id,m.name]));
   const owners = new Set<string>();
   for (const row of leads) {
-    const id = cardOwnerId({ nextOwner: row.lead.nextOwner, conversationOwner: row.conversationOwner });
+    const id = cardOwnerId({ dealOwnerId: row.lead.dealOwnerId, nextOwner: row.lead.nextOwner, conversationOwner: row.conversationOwner });
     if (id && names.has(id)) owners.add(id);
   }
   const actors = new Set(leads.flatMap(r => r.moves?.map(m => m.agent?.id).filter(Boolean) ?? []));
@@ -112,9 +112,18 @@ export const GET = withAuth(async (session) => {
       kind: s.kind,
     })),
     leads: leads.map((r) => ({
-      acquisition: origins.get(r.contact.id),
+      acquisition: r.lead.isPrimary ? origins.get(r.contact.id) : undefined,
       canReviewJourney: session.role==="owner" && canReviewJourney,
+      canSeeServices: canUseModule(session, "contacts"),
+      contactArchived: !!r.contact.archivedAt,
       id: r.lead.id,
+      dealTitle: r.lead.dealTitle,
+      serviceName: r.lead.serviceName,
+      dealCycle: r.lead.dealCycle,
+      dealOwnerId: r.lead.dealOwnerId,
+      dealOwnerName: names.get(r.lead.dealOwnerId ?? "") ?? null,
+      isPrimary: r.lead.isPrimary,
+      serviceState: r.lead.serviceState,
       additionalActions: r.additionalActions,
       allowAudio: !r.contact.waIdentity.startsWith("wame:") && r.contact.channel === "whatsapp" && capabilitiesFor(r.contact.channel).outboundMedia,
       uazapi: r.contact.channel === "whatsapp" && Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),

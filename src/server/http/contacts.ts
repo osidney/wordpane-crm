@@ -88,21 +88,24 @@ export const GET = conSesion(async (session, req: Request) => {
 
   const c = schema.contact, l = schema.lead, st = schema.pipelineStage;
   // Primeira etapa aberta de cada funil, com o mesmo desempate usado ao criar um lead.
-  const firstOpen = sql`${st.id} = (
+  const firstOpen = sql`s.id = (
     select entry.id from pipeline_stage entry where entry.organization_id = ${c.organizationId}
-      and entry.funnel_id = ${st.funnelId} and entry.kind = 'open' order by entry.position, entry.id limit 1)`;
-  const viewFilter = view === "customers" ? eq(st.kind, "won")
-    : view === "new" ? and(eq(st.kind, "open"), firstOpen)
-    : view === "negotiating" ? and(eq(st.kind, "open"), sql`not (${firstOpen})`)
-    : undefined;
+      and entry.funnel_id = s.funnel_id and entry.kind = 'open' order by entry.position, entry.id limit 1)`;
+  const viewCondition = view === "customers" ? sql`s.kind = 'won'`
+    : view === "new" ? sql`s.kind = 'open' and ${firstOpen}`
+    : view === "negotiating" ? sql`s.kind = 'open' and not (${firstOpen})` : undefined;
+  const viewFilter = viewCondition || stageId || stage ? sql`exists(
+    select 1 from lead d join pipeline_stage s on s.organization_id=d.organization_id and s.id=d.stage_id
+    where d.organization_id=${c.organizationId} and d.contact_id=${c.id} and d.removed_from_funnel_at is null
+      and ${viewCondition ?? sql`true`} and ${stageId ? sql`s.id=${stageId}` : stage ? sql`s.name=${stage}` : sql`true`})` : undefined;
   const sourceFilter = source === "desconocida" ? isNull(c.source) : isSourceValue(source) ? eq(c.source, source) : undefined;
-  const leadJoin = and(eq(l.contactId, c.id), eq(l.organizationId, c.organizationId));
+  const leadJoin = and(eq(l.isPrimary,true), eq(l.contactId, c.id), eq(l.organizationId, c.organizationId));
   const stageJoin = and(eq(st.id, l.stageId), eq(st.organizationId, c.organizationId), isNull(l.removedFromFunnelAt));
   const priority = sql<typeof l.$inferSelect.priority>`case when ${l.removedFromFunnelAt} is null then ${l.priority} end`;
   const hasConversation = sql<boolean>`exists(select 1 from ${schema.conversation} cv where cv.organization_id = ${c.organizationId} and cv.contact_id = ${c.id} and cv.is_test = false)`;
   const filter = scoped(c.organizationId, session.organizationId, search,contactLabelFilter(url), contactScope(session), viewFilter, sourceFilter,
     sql`(${c.channel} <> 'whatsapp' or ${c.waIdentity} not like '%@g.us')`,
-    includeArchived ? undefined : isNull(c.archivedAt), stageId ? eq(st.id, stageId) : stage ? eq(st.name, stage) : undefined);
+    includeArchived ? undefined : isNull(c.archivedAt));
   const result = await db.transaction(async tx => {
     const total = paginated ? (await tx.select({n:count()}).from(c)
       .leftJoin(l,leadJoin).leftJoin(st,stageJoin).where(filter))[0]!.n : 0;

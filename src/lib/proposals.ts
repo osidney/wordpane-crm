@@ -36,6 +36,7 @@ export const proposalInput = z
     agroPropertyId: z.uuid().optional(),
     title: z.string().trim().min(1).max(180),
     contactId: z.string().trim().min(1).max(150),
+    leadId: z.string().trim().min(1).max(150).optional(),
     billingType: z.enum(["PIX", "BOLETO", "CREDIT_CARD"]),
     validUntil: z.iso.date(),
     dueDate: z.iso.date(),
@@ -58,7 +59,22 @@ export const proposalInput = z
 export type Product = z.infer<typeof productInput> & { id: string };
 export type ProposalInput = z.infer<typeof proposalInput>;
 export type Item = z.infer<typeof proposalItem>;
-export type Summary = {
+export type ProposalDeal = {
+  id: string;
+  title: string;
+  service: string | null;
+  stage: string;
+  funnel: string;
+  amountCents: number | null;
+  currency: string | null;
+  cycle: "once" | "monthly";
+};
+export type ProposalLink = {
+  leadId?: string | null;
+  dealTitle?: string | null;
+  dealCycle?: ProposalDeal["cycle"] | null;
+};
+export type Summary = ProposalLink & {
   id: string;
   title: string;
   contactId: string;
@@ -69,7 +85,7 @@ export type Summary = {
   validUntil: string;
   updatedAt: string;
 };
-export type Document = Omit<ProposalInput, "contactId" | "visibleFields"> & {
+export type Document = Omit<ProposalInput, "contactId" | "visibleFields" | "leadId"> & {
   customer: { name: string } & Partial<Record<Field, string>>;
   id: string;
   status: Summary["status"];

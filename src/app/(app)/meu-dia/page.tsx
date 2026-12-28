@@ -1,3 +1,4 @@
+import { dealDescription, taskDealNames } from "@/server/tasks/task-deals";
 import { BannerWaves, Distribution, distribution } from "@/components/my-day/day-art";
 import { getBranding } from "@/server/branding";
 import { legacyResultsAccess } from "@/server/analytics/report-access";
@@ -52,7 +53,7 @@ import { DayList, PlanningMetric } from "@/components/my-day/plan-body";
 import { DayAvatar, Section } from "@/components/my-day/section";
 import { DayNotifications } from "@/components/my-day/notifications";
 import { redirect } from "next/navigation";
-import { and, asc, eq, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { followupEnabled } from "@/server/followup/access";
 import { followupDetails } from "@/server/followup/service";
 import { followupStates } from "@/lib/followup";
@@ -136,7 +137,7 @@ export default async function MyDay({
     );
   }
   const db = getDb();
-  const { lead, contact, conversation, asaasCharge: c } = schema;
+  const { lead, leadOpenAction: action, contact, conversation, asaasCharge: c } = schema;
   const [team, chats] = await Promise.all([
     teamDirectory(org, s.userId),
     canUseModule(s, "inbox") ? listConversations(org, undefined, now, undefined, s) : [],
@@ -163,23 +164,27 @@ export default async function MyDay({
     }) : null,
     canUseModule(s, "pipeline") ? db
       .select({
-        id: lead.id,
-        title: lead.nextAction,
-        due: lead.nextDue,
+        id: action.id,
+        leadId: lead.id,
+        deal: lead.dealTitle,
+        service: lead.serviceName,
+        title: action.nextAction,
+        due: action.nextDue,
         name: contact.name,
       })
-      .from(lead)
-      .innerJoin(contact, and(eq(contact.id, lead.contactId), eq(contact.organizationId, lead.organizationId)))
+      .from(action)
+      .innerJoin(lead, and(eq(lead.id, action.leadId), eq(lead.organizationId, action.organizationId)))
+      .innerJoin(contact, and(eq(contact.id, lead.contactId), eq(contact.organizationId, lead.organizationId),isNull(contact.archivedAt)))
       .where(
         scoped(
           lead.organizationId,
           org,
-          teamView ? undefined : eq(lead.nextOwner, team.current),
-          lt(lead.nextDue, cutoff),
+          teamView ? undefined : eq(action.nextOwner, team.current),
+          lt(action.nextDue, cutoff),
           contactScope(s),
         ),
       )
-      .orderBy(asc(lead.nextDue)) : [],
+      .orderBy(asc(action.nextDue)) : [],
     agenda
       ? agendaEntries(
           org,
@@ -268,14 +273,16 @@ export default async function MyDay({
     detail: string,
     due: Date,
     href: string,
+    leadId?: string,
   ) => {
     if (due >= cutoff) return;
     const overdue = due < now;
-    if (overdue) attention.push({ id: kind + id, priority: 2, title, detail: kind + " em atraso",
+    if (overdue) attention.push({ id: kind + id, priority: 2, title, detail: [kind + " em atraso", (leadId || (kind === taskKind && detail !== "Tarefas")) && detail].filter(Boolean).join(" · "),
       href, at: due.getTime() });
     if (!horizon || due >= start)
       planning.push({
         id,
+        leadId,
         kind,
         title,
         detail,
@@ -288,12 +295,12 @@ export default async function MyDay({
   const showTasks = canUseModule(s, "tasks") && await tasksEnabled(org);
   let doneInPeriod = 0;
   if (showTasks) {
-    const tasks = await sql`select id,title,due_at,status from crm_task t where organization_id=${org}
+    const tasks = await sql`select id,title,due_at,status,${taskDealNames(sql,s)} as deal_names from crm_task t where organization_id=${org}
       ${teamView ? sql`` : sql`and (assignee_id=${team.current} or t.coassignee_ids @> array[${team.current}::text])`} and (status='open' or (status='done' and due_at>=${start.toISOString()})) and due_at<${cutoff.toISOString()}
       ${taskVisibility(sql, s)} order by due_at`;
     for (const task of tasks) {
       if(task.status==="done") doneInPeriod++;
-      else addTimed(task.id,taskKind,task.title,"Tarefas",new Date(task.due_at),"/tarefas?tarefa="+task.id);
+      else addTimed(task.id,taskKind,task.title,task.deal_names || "Tarefas",new Date(task.due_at),"/tarefas?tarefa="+encodeURIComponent(task.id));
     }
   }
   for (const a of actions)
@@ -302,9 +309,10 @@ export default async function MyDay({
         a.id,
         actionKind,
         a.title || "Próxima ação",
-        a.name,
+        [a.name,dealDescription({title:a.deal,service:a.service})].filter(Boolean).join(" · "),
         a.due,
-        "/pipeline?oferta=" + encodeURIComponent(a.id),
+        "/pipeline?oferta=" + encodeURIComponent(a.leadId),
+        a.leadId,
       );
   for (const t of prospectTasks) {
     const href = "/prospeccao?empresa=" + encodeURIComponent(t.company);
@@ -541,7 +549,7 @@ export default async function MyDay({
         {!horizon && s.role==="owner" && canUseModule(s,"agent") && <MissionDay org={org} member={team.current}/>}
         {!horizon && <ManagementDay org={org} owner={s.role==="owner"} member={team.current} personal={showTasks} />}
         <aside className={styles.tracking} aria-label="Acompanhamento">
-          {!!portalPending.length&&<Section icon={PortalIcon} title="Pendências do portal" limit={3} rows={portalPending.map(r=>({id:r.id,title:r.title,detail:r.name+" · "+(r.assigneeId?"Em atendimento":"Sem responsável"),href:portalHref(r.id)}))}/>}
+          {!!portalPending.length&&<Section icon={PortalIcon} title="Pendências do portal" limit={3} rows={portalPending.map(r=>({id:r.id,title:r.title,detail:[r.name,r.serviceName].filter(Boolean).join(" · ")+" · "+(r.assigneeId?"Em atendimento":"Sem responsável"),href:portalHref(r.id)}))}/>}
           <DayList id="atencao" title="Prioridades" icon={<Target size={19}/>} notice={s.role === "owner" && <Link className={styles.more} href="/inteligencia?area=radar"><Sparkles size={16}/>Ver radar de oportunidades</Link>} empty="Nenhuma pendência urgente no momento.">
             {attention.map((row, index) => {
               const wait = waitingDetails.get(row.id);
@@ -563,7 +571,7 @@ export default async function MyDay({
           <DayNotifications timezone={timezone} />
           {showTasks && <Section limit={3} id="tarefas" title={teamView ? "Tarefas da equipe" : horizon ? "Minhas tarefas do período" : "Minhas tarefas de hoje"} icon={ListChecks}
             empty={horizon ? "Nenhuma tarefa pendente neste período." : "Nenhuma tarefa pendente para hoje."}
-            rows={taskRows.map(t=>({id:t.id,title:t.title,detail:horizon ? dayLabel(t.day) : "Hoje",time:t.time,href:t.href,overdue:t.overdue?"Atrasada":undefined}))}/>}
+            rows={taskRows.map(t=>({id:t.id,title:t.title,detail:[horizon ? dayLabel(t.day) : "Hoje", t.detail !== "Tarefas" && t.detail].filter(Boolean).join(" · "),time:t.time,href:t.href,overdue:t.overdue?"Atrasada":undefined}))}/>}
           {followups && <Section id="followup" title="Follow-ups" icon={MessagesSquare} limit={3}
             empty="Nenhum acompanhamento nesta fila."
             rows={followups.rows.map(row=>({id:row.id,title:row.title,detail:row.contact+" · "+followupStates[row.state],

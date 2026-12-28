@@ -1,6 +1,6 @@
 {
   "name": "wordpane-crm",
-  "version": "5.7.2",
+  "version": "6.0.0",
   "description": "WordPane CRM para atendimento multicanal, vendas, marketing, gestão e agentes de IA.",
   "license": "MIT",
   "type": "module",
