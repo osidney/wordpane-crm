@@ -7,7 +7,7 @@ import {
   profilesSchema,
   type DiscoveryItem,
 } from "./company-model";
-import { source } from "./apify-actors";
+import { enrichmentSource as source } from "./apify-actors";
 
 export const field = z.enum([
   "website",

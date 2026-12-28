@@ -1,5 +1,14 @@
 # Histórico do WordPane CRM
 
+## 6.6.0
+
+- A Prospecção reúne visão geral, extrator de leads, empresas, listas, radar, abordagens, cadências e resultados. A extração começa no modo de coleta, com limites por fonte e orçamento mensal.
+- A pesquisa reúne 18 fontes com filtros específicos e histórico por execução. Os ícones das redes e dos marketplaces identificam cada opção no seletor. Listas e etiquetas organizam os registros antes de importar. A exportação oferece Excel e CSV de acordo com a permissão do usuário.
+- A prévia de conversão identifica duplicatas e conflitos. O operador pode salvar contatos ou abrir uma negociação independente por serviço, distribuir novos cartões entre vendedores e programar o próximo passo.
+- O Radar identifica sinais por regra e permite revisão com IA. A abertura automática de negociações exige autorização, especialista, evidência, alta aderência e etapa válida. A coleta de dados não libera mensagens.
+- Os relatórios distinguem custos em dólar, negociações, vendas e recebimentos. Cada negociação conta uma vez, e a análise da coorte de empresas inclui vendas de serviços adicionais.
+- Antes de instalar, valide um backup e as migrações 0248 a 0250. Consulte [o roteiro de homologação](https://github.com/osidney/wordpane-crm/blob/v6.6.0/specs/230-prospecting/README.md).
+
 ## 6.0.0
 
 - Um contato pode ter várias negociações, com funil, etapa, título, serviço, responsável, histórico, cobrança pontual ou mensal e próxima ação independentes. A ficha Serviços e negócios reúne os dados e separa valores em negociação dos já contratados.

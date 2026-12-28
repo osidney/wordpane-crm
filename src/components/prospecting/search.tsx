@@ -1,15 +1,14 @@
 "use client";
-import {PageControls} from "@/components/ui/page-controls";
-import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
+import { PageControls } from "@/components/ui/page-controls";
+import { ChevronLeft as PageLeft, ChevronRight as PageRight } from "lucide-react";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { ChannelBadge } from "@/components/channel-badge";
+import { SearchDestination } from "./search-destination";
+import { SearchSources, readSourceFilters } from "./search-sources";
+import { sourceIssue } from "@/lib/prospect-source-options";
 import {
   ArrowRight,
-  Check,
   MapPin,
-  Globe,
   Building2,
   BriefcaseBusiness,
   Clock3,
@@ -38,25 +37,43 @@ import a from "./approach.module.css";
 import type { TeamDirectory } from "@/lib/work-queue";
 import type { SpecialistDirectory } from "./specialist-dialog";
 import v from "./search.module.css";
-function SourceIcon({ source }: { source: keyof typeof sources }) {
-  if (source === "website") return <Globe size={18} aria-hidden />;
-  if (source === "instagram" || source === "tiktok")
-    return (
-      <span aria-hidden="true">
-        <ChannelBadge channel={source} className="size-[18px] [&_svg]:size-3" />
-      </span>
-    );
+
+function SourceHistory({ item }: { item: Apify["searches"][number] }) {
+  if (!item.details?.length)
+    return <p className={s.meta}>{item.sources.map((k) => sources[k]).join(", ")}</p>;
+  const pending = item.details.some((d) => d.cost === null);
+  const amount = item.details.reduce((sum, d) => sum + (d.cost ?? d.cap), 0);
   return (
-    <Image
-      src={`/prospecting/${source}.svg`}
-      width={18}
-      height={18}
-      alt=""
-      unoptimized
-      className={v.sourceMark}
-    />
+    <details className={v.sourceHistory}>
+      <summary>
+        {item.sources.length === 1 ? sources[item.sources[0]!] : item.sources.length + " fontes"}
+        {" · "}
+        {pending ? "Até " : ""}
+        {formatCost(amount)}
+      </summary>
+      {item.details.map((row) => (
+        <div key={row.source}>
+          <span>{sources[row.source]}</span>
+          <span>
+            {row.status === "starting" ? "Iniciando" : searchStatuses[row.status]}
+            {row.status === "completed" &&
+              " · " + row.found + (row.found === 1 ? " resultado" : " resultados")}
+          </span>
+          <span>{row.cost === null ? "Até " + usd(row.cap) : formatCost(row.cost)}</span>
+          {row.error && <p>{row.error}</p>}
+        </div>
+      ))}
+      <small>Empresas repetidas entre fontes contam uma vez na lista final.</small>
+    </details>
   );
 }
+
+const formatCost = (value: number) =>
+  value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 6,
+  });
 
 export function SearchPanel({
   team,
@@ -77,8 +94,8 @@ export function SearchPanel({
   const [busy, setBusy] = useState(false);
   const [consented, setConsented] = useState(false);
   const specialists = useData<SpecialistDirectory>(manage ? "/api/prospecting/specialists" : null);
-  const [specialist,setSpecialist] = useState("");
-  const [mode, setMode] = useState<keyof typeof modes>("review");
+  const [specialist, setSpecialist] = useState("");
+  const [mode, setMode] = useState<keyof typeof modes | "collect">("collect");
   const [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const attempt = useRef<{ payload: string; id: string } | null>(null);
@@ -95,9 +112,10 @@ export function SearchPanel({
   const searches = filtered ? history.data?.items : data.searches.slice(0, 6);
   const hasMore = filtered ? history.data?.hasMore : data.searches.length > 6;
   const [enrich, setEnrich] = useState(false);
-  const enrichSites = !!specialist && mode !== "task" && enrich;
-  const requested = enrichSites && !selected.includes("website")
-    ? [...selected, "website" as const] : selected;
+  const assist = mode === "review" || mode === "auto";
+  const enrichSites = !!specialist && assist && enrich;
+  const requested =
+    enrichSites && !selected.includes("website") ? [...selected, "website" as const] : selected;
   const cost = data.maxChargeUsd * requested.length;
   const available = Math.max(0, data.monthlyBudgetUsd - data.reservedUsd);
   const overBudget = cost > available + 0.000001;
@@ -105,19 +123,40 @@ export function SearchPanel({
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
+    const filters = readSourceFilters(f);
+    const issue = sourceIssue(
+      requested,
+      String(f.get("query")),
+      String(f.get("location")),
+      filters,
+    );
+    if (issue) {
+      setNotice("");
+      setError(issue);
+      return;
+    }
     const payload = {
+      ...JSON.parse(String(f.get("destination") || "{}")),
       op: "search",
+      filters,
       approvedChargeUsd: data.maxChargeUsd,
       query: String(f.get("query")).trim(),
       location: String(f.get("location")).trim(),
       service: String(f.get("service")).trim(),
       sources: requested,
       limit: Number(f.get("limit")),
-      mode,
-      ...(mode !== "task" && specialist && {
-        ...(mode === "auto" && f.get("authorizeMission") === "on" && { authorizeMission:true }),
-        specialist: { enrichSites, id:specialist, revision:specialists.data?.revision, ownerId:f.get("ownerId") },
-      }),
+      mode: mode === "collect" ? "task" : mode,
+      collectOnly: mode === "collect",
+      ...(assist &&
+        specialist && {
+          ...(mode === "auto" && f.get("authorizeMission") === "on" && { authorizeMission: true }),
+          specialist: {
+            enrichSites,
+            id: specialist,
+            revision: specialists.data?.revision,
+            ownerId: f.get("ownerId"),
+          },
+        }),
       cadence: f.get("cadence"),
       consent: f.get("consent") === "on",
       urls: String(f.get("urls") || "")
@@ -137,9 +176,7 @@ export function SearchPanel({
       });
       attempt.current = null;
       setConsented(false);
-      setNotice(
-        "Busca adicionada à fila. Acompanhe os resultados no histórico.",
-      );
+      setNotice("Busca adicionada à fila. Acompanhe os resultados no histórico.");
       setTerm("");
       setPage(1);
       onChange();
@@ -177,11 +214,8 @@ export function SearchPanel({
             <Search size={20} />
           </span>
           <div>
-            <h2>Nova busca de empresas</h2>
-            <p>
-              Escolha o público, a região e o serviço que sua equipe vai
-              oferecer.
-            </p>
+            <h2>Extrator de leads</h2>
+            <p>Encontre empresas e sinais de interesse em fontes públicas.</p>
           </div>
         </header>
         <div className={a.body}>
@@ -208,6 +242,7 @@ export function SearchPanel({
             <Field label="Cidade ou região">
               <input
                 name="location"
+                required={selected.includes("ifood")}
                 maxLength={160}
                 placeholder="Ex.: Porto Alegre, RS"
               />
@@ -222,44 +257,16 @@ export function SearchPanel({
               placeholder="Ex.: criação de site"
             />
           </Field>
-          <fieldset className={`${a.sources} ${v.sourceField}`}>
-            <legend className={s.legend}>Fontes da pesquisa</legend>
-            <div className={v.sources}>
-              {Object.entries(sources).map(([key, label]) => {
-                const k = key as keyof typeof sources;
-                return (
-                  <button
-                    type="button"
-                    key={k}
-                    disabled={enrichSites && k === "website"}
-                    aria-pressed={requested.includes(k)}
-                    onClick={() => {
-                      setConsented(false);
-                      setSelected((old) =>
-                        old.includes(k)
-                          ? old.filter((x) => x !== k)
-                          : [...old, k],
-                      );
-                    }}
-                  >
-                    <SourceIcon source={k} />
-                    <span>{label}</span>
-                    {requested.includes(k) && (
-                      <Check className={v.check} size={14} aria-hidden />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-          <details className={a.fold}>
-            <summary className="cursor-pointer text-sm text-brand-ink">
-              Pesquisar URLs específicas
-            </summary>
-            <Field label="URLs públicas, uma por linha">
-              <textarea name="urls" rows={2} placeholder="https://…" />
-            </Field>
-          </details>
+          <SearchSources
+            selected={requested}
+            enrichSites={enrichSites}
+            toggle={(key) => {
+              setConsented(false);
+              setSelected((old) =>
+                old.includes(key) ? old.filter((k) => k !== key) : [...old, key],
+              );
+            }}
+          />
           <h3 className={a.sectionTitle}>
             <SlidersHorizontal size={16} /> Configuração da busca
           </h3>
@@ -284,11 +291,16 @@ export function SearchPanel({
               </select>
             </Field>
           </div>
-          <Field label="Como abordar as empresas encontradas?">
+          <Field label="O que fazer após a extração?">
             <select
               value={mode}
-              onChange={(e) => { setConsented(false); setEnrich(false); setMode(e.target.value as keyof typeof modes); }}
+              onChange={(e) => {
+                setConsented(false);
+                setEnrich(false);
+                setMode(e.target.value as typeof mode);
+              }}
             >
+              <option value="collect">Apenas extrair · sem tarefas ou mensagens</option>
               {Object.entries(modes).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -296,48 +308,113 @@ export function SearchPanel({
               ))}
             </select>
           </Field>
-          {mode !== "task" && !!specialists.data?.agents.length && (
+          {assist && !!specialists.data?.agents.length && (
             <>
               <div className={s.grid}>
                 <Field label="Agente de qualificação">
-                  <select value={specialist} onChange={e=>{setConsented(false);setEnrich(false);setSpecialist(e.target.value)}}>
+                  <select
+                    value={specialist}
+                    onChange={(e) => {
+                      setConsented(false);
+                      setEnrich(false);
+                      setSpecialist(e.target.value);
+                    }}
+                  >
                     <option value="">Análise padrão</option>
-                    {specialists.data.agents.map(a=><option key={a.id} value={a.id}>{a.name} · {a.role}</option>)}
+                    {specialists.data.agents.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} · {a.role}
+                      </option>
+                    ))}
                   </select>
                 </Field>
-                {specialist && <Field label="Vendedor para novas empresas">
-                  <select required name="ownerId" defaultValue={team.current}>
-                    {team.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
-                  </select>
-                </Field>}
+                {specialist && (
+                  <Field label="Vendedor para novas empresas">
+                    <select required name="ownerId" defaultValue={team.current}>
+                      {team.members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
               </div>
-              {specialist && <label className="flex items-start gap-2 rounded-xl border p-3 text-sm">
-                <input type="checkbox" checked={enrich} className="mt-1"
-                  onChange={e=>{setConsented(false);setEnrich(e.target.checked)}} />
-                <span><strong className="block">Enriquecer pelos sites antes de qualificar</strong>
-                  <span className={s.meta}>Inclui a fonte Sites uma vez no orçamento. Consulta os sites identificados na busca, até o limite por fonte. Escolha ao menos uma outra fonte e remova URLs de sites manuais. Se faltar um site ou a coleta falhar, o agente usa os dados disponíveis.</span>
-                </span>
-              </label>}
-              {enrichSites && requested.length < 2 && <Notice error message="Selecione outra fonte além de Sites." />}
-              {specialist && <p className={s.meta}>Novas abordagens usam o perfil publicado e consomem créditos de IA. {mode === "review" && "Revise os rascunhos em Abordagens antes de enviar."} Uma mudança de versão da equipe exige nova seleção.</p>}
+              {specialist && (
+                <label className="flex items-start gap-2 rounded-xl border p-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={enrich}
+                    className="mt-1"
+                    onChange={(e) => {
+                      setConsented(false);
+                      setEnrich(e.target.checked);
+                    }}
+                  />
+                  <span>
+                    <strong className="block">Enriquecer pelos sites antes de qualificar</strong>
+                    <span className={s.meta}>
+                      Inclui a fonte Sites uma vez no orçamento. Consulta os sites identificados na
+                      busca, até o limite por fonte. Escolha ao menos uma outra fonte e remova URLs
+                      de sites manuais. Se faltar um site ou a coleta falhar, o agente usa os dados
+                      disponíveis.
+                    </span>
+                  </span>
+                </label>
+              )}
+              {enrichSites && requested.length < 2 && (
+                <Notice error message="Selecione outra fonte além de Sites." />
+              )}
+              {specialist && (
+                <p className={s.meta}>
+                  Novas abordagens usam o perfil publicado e consomem créditos de IA.{" "}
+                  {mode === "review" && "Revise os rascunhos em Abordagens antes de enviar."} Uma
+                  mudança de versão da equipe exige nova seleção.
+                </p>
+              )}
             </>
           )}
           {mode === "auto" && (
             <div className="grid gap-2 rounded-xl border border-brand-ink/20 bg-brand-ink/5 p-4 text-sm">
               <strong>{specialist ? "Missão de prospecção" : "Abordagem automática"}</strong>
-              <p>O CRM pesquisa as fontes escolhidas a cada execução e analisa novas empresas. Cada fonte usa uma ação de pesquisa. {specialist && "Apenas empresas com alta aderência e evidências seguem para envio."}</p>
-              <p>A primeira abordagem exige autorização registrada para o WhatsApp, sem recusa, conversa anterior ou oportunidade aberta. Na API oficial, o modelo aprovado substitui o texto da IA.</p>
-              <p>Confira as empresas bloqueadas em Abordagens. Acompanhe as respostas na Caixa de entrada e interrompa a recorrência pelo histórico de buscas.</p>
-              {manage && <div className="flex flex-wrap gap-3">
-                <Link href="/settings/modules/prospecting" className={s.link}>Configurar envio</Link>
-                <Link href="/agent/autonomia?area=prospecting" className={s.link}>Revisar limites de autonomia</Link>
-              </div>}
-              {specialist && <label className="flex items-start gap-2 font-medium" key={specialist}>
-                <input type="checkbox" required name="authorizeMission" className="mt-1" />
-                Autorizo o especialista a qualificar e encaminhar abordagens sem aprovação individual nesta missão.
-              </label>}
+              <p>
+                O CRM pesquisa as fontes escolhidas a cada execução e analisa novas empresas. Cada
+                fonte usa uma ação de pesquisa.{" "}
+                {specialist && "Apenas empresas com alta aderência e evidências seguem para envio."}
+              </p>
+              <p>
+                A primeira abordagem exige autorização registrada para o WhatsApp, sem recusa,
+                conversa anterior ou oportunidade aberta. Na API oficial, o modelo aprovado
+                substitui o texto da IA.
+              </p>
+              <p>
+                Confira as empresas bloqueadas em Abordagens. Acompanhe as respostas na Caixa de
+                entrada e interrompa a recorrência pelo histórico de buscas.
+              </p>
+              {manage && (
+                <div className="flex flex-wrap gap-3">
+                  <Link href="/settings/modules/prospecting" className={s.link}>
+                    Configurar envio
+                  </Link>
+                  <Link href="/agent/autonomia?area=prospecting" className={s.link}>
+                    Revisar limites de autonomia
+                  </Link>
+                </div>
+              )}
+              {specialist && (
+                <label className="flex items-start gap-2 font-medium" key={specialist}>
+                  <input type="checkbox" required name="authorizeMission" className="mt-1" />
+                  Autorizo o especialista a qualificar e encaminhar abordagens sem aprovação
+                  individual nesta missão.
+                </label>
+              )}
             </div>
           )}
+          <SearchDestination
+            manage={manage}
+            team={team}
+            automatic={mode === "review" && !!specialist}
+          />
           <div className={a.budget}>
             <h3>
               <Wallet size={16} /> Orçamento da busca
@@ -356,12 +433,26 @@ export function SearchPanel({
                 <dd>{usd(data.monthlyBudgetUsd)}</dd>
               </div>
             </dl>
+            <progress
+              className={v.progress}
+              aria-label="Orçamento mensal reservado após esta busca"
+              max={Math.max(0.01, data.monthlyBudgetUsd)}
+              value={Math.min(data.monthlyBudgetUsd, data.reservedUsd + cost)}
+            />
+            <p className={s.meta}>
+              {requested.length} {requested.length === 1 ? "fonte" : "fontes"} ×{" "}
+              {usd(data.maxChargeUsd)} de limite por fonte. A cobrança depende dos resultados e do
+              modelo de cada fonte.
+            </p>
             {overBudget && (
               <Notice
                 error
                 message="O custo máximo da busca excede o saldo do mês. Reduza as fontes ou ajuste o orçamento do módulo."
               />
             )}
+            <p className={s.meta}>
+              Use apenas dados públicos permitidos. A extração não autoriza o envio de mensagens.
+            </p>
             <label className="flex items-start gap-2 text-sm">
               <input
                 className="mt-1"
@@ -373,8 +464,7 @@ export function SearchPanel({
               />
               <span>
                 Autorizo a pesquisa nas fontes selecionadas, com custo máximo de{" "}
-                <strong>{usd(cost)}</strong> por
-                execução.
+                <strong>{usd(cost)}</strong> por execução.
               </span>
             </label>
           </div>
@@ -383,11 +473,19 @@ export function SearchPanel({
           <div>
             <Button
               disabled={
-                busy || !selected.length || (enrichSites && requested.length < 2) || !data.configured || overBudget
+                busy ||
+                !selected.length ||
+                (enrichSites && requested.length < 2) ||
+                !data.configured ||
+                overBudget
               }
             >
               <Search size={16} />
-              {busy ? "Aguarde…" : mode === "auto" && specialist ? "Iniciar missão" : "Iniciar busca"}
+              {busy
+                ? "Aguarde…"
+                : mode === "auto" && specialist
+                  ? "Iniciar missão"
+                  : "Iniciar busca"}
             </Button>
           </div>
         </div>
@@ -422,9 +520,7 @@ export function SearchPanel({
           )}
           {searches?.length === 0 && (
             <p className={s.empty}>
-              {term
-                ? "Nenhuma busca encontrada com esse filtro."
-                : "Nenhuma busca nesta página."}
+              {term ? "Nenhuma busca encontrada com esse filtro." : "Nenhuma busca nesta página."}
             </p>
           )}
           {searches?.map((item) => (
@@ -459,19 +555,28 @@ export function SearchPanel({
                   {item.service}
                 </span>
               </div>
+              {item.collectOnly && <Badge variant="secondary">Somente extração</Badge>}
               {item.specialistName && (
-                <p className={s.meta}>{item.mode === "auto" ? "Missão automática" : "Qualificação"} · {item.specialistName} · Equipe v{item.specialistRevision}{item.enrichSites && " · Enriquecimento por sites antes da análise"}</p>
+                <p className={s.meta}>
+                  {item.mode === "auto" ? "Missão automática" : "Qualificação"} ·{" "}
+                  {item.specialistName} · Equipe v{item.specialistRevision}
+                  {item.enrichSites && " · Enriquecimento por sites antes da análise"}
+                </p>
               )}
-              {item.active && item.specialistName && specialists.data && specialists.data.revision !== item.specialistRevision && (
-                <Notice error message="A equipe mudou. Interrompa a recorrência e crie uma nova busca com o perfil atualizado." />
-              )}
+              {item.active &&
+                item.specialistName &&
+                specialists.data &&
+                specialists.data.revision !== item.specialistRevision && (
+                  <Notice
+                    error
+                    message="A equipe mudou. Interrompa a recorrência e crie uma nova busca com o perfil atualizado."
+                  />
+                )}
               <p className={a.metadata}>
                 <Clock3 size={13} />
                 {when(item.createdAt)}
               </p>
-              <p className={s.meta}>
-                {item.sources.map((k) => sources[k]).join(", ")}
-              </p>
+              <SourceHistory item={item} />
               {item.cadence !== "once" && (
                 <p className={s.meta}>
                   {cadences[item.cadence]}
@@ -488,14 +593,11 @@ export function SearchPanel({
                   onClick={() =>
                     onOpen(
                       item.id,
-                      [item.query, item.location, item.service]
-                        .filter(Boolean)
-                        .join(" · "),
+                      [item.query, item.location, item.service].filter(Boolean).join(" · "),
                     )
                   }
                 >
-                  <Building2 size={14} /> Ver empresas ({item.found}){" "}
-                  <ArrowRight size={14} />
+                  <Building2 size={14} /> Ver empresas ({item.found}) <ArrowRight size={14} />
                 </button>
                 {item.cadence !== "once" && item.active && (
                   <Button
@@ -512,21 +614,33 @@ export function SearchPanel({
           ))}
           {(page > 1 || hasMore) && (
             <nav className={v.pagination} aria-label="Páginas do histórico">
-              <PageControls page={page}
-                previous={<Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page === 1}
-                onClick={() => setPage(page - 1)}
-              ><PageLeft aria-hidden/><span>Anterior</span></Button>}
-                next={<Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!hasMore}
-                onClick={() => setPage(page + 1)}
-              ><span>Próxima</span><PageRight aria-hidden/></Button>} />
+              <PageControls
+                page={page}
+                previous={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={page === 1}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    <PageLeft aria-hidden />
+                    <span>Anterior</span>
+                  </Button>
+                }
+                next={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!hasMore}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    <span>Próxima</span>
+                    <PageRight aria-hidden />
+                  </Button>
+                }
+              />
             </nav>
           )}
         </div>

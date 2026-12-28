@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, ChartNoAxesCombined, ListFilter, Radar } from "lucide-react";
 import type { CommercialRecord, ProposalResultsDto, ProspectingResultsDto } from "@/server/analytics/results-commercial";
 import { cn } from "@/lib/utils";
+import { sources } from "@/lib/prospect-source-options";
 import { RateCard, StatCard } from "./stat-card";
 import { ReportPanel, Section } from "./section";
 import { TimeBars } from "./time-bars";
@@ -20,8 +21,9 @@ const prospectHref = (id: string) => "/prospeccao?empresa=" + encodeURIComponent
 const proposalHref = (id: string) => "/propostas?id=" + encodeURIComponent(id);
 
 const sourceLabels: Record<string, string> = {
-  maps: "Google Maps", linkedin: "LinkedIn", instagram: "Instagram", facebook: "Facebook",
-  tiktok: "TikTok", youtube: "YouTube", website: "Sites", multiple: "Busca multicanal", unknown: "Fonte sem identificação",
+  ...sources,
+  multiple: "Busca multicanal",
+  unknown: "Fonte sem identificação",
 };
 const groupLabels = {service: "Serviço",source: "Fonte",search: "Busca"} as const;
 

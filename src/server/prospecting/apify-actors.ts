@@ -1,7 +1,16 @@
-import { isIP } from "node:net";
 import { z } from "zod";
+import {
+  brazilLocation,
+  sourceFilters,
+  sourceIssue,
+  type SourceFilters,
+} from "@/lib/prospect-source-options";
+import { destinationFields } from "./destination-schema";
+import { web, platform, profileUrl } from "./apify-public-urls";
+export { normalizeDiscovery } from "./apify-discovery";
 
-export const source = z.enum([
+// Enrichment matches previously identified companies and has its own narrower list.
+export const enrichmentSource = z.enum([
   "maps",
   "linkedin",
   "instagram",
@@ -10,8 +19,37 @@ export const source = z.enum([
   "youtube",
   "website",
 ]);
+export const source = z.enum([
+  ...enrichmentSource.options,
+  "cnpj",
+  "bing",
+  "ifood",
+  "mercadolivre",
+  "olx",
+  "threads",
+  "x",
+  "pinterest",
+  "reddit",
+  "meta_ads",
+  "linkedin_jobs",
+]);
+const filters = z
+  .record(z.string().max(32), z.string().min(1).max(40))
+  .refine((values) =>
+    Object.entries(values).every(([key, value]) => {
+      if (key === "cnae") return /^\d{2,7}$/.test(value);
+      return (
+        Object.hasOwn(sourceFilters, key) &&
+        Object.hasOwn(sourceFilters[key as keyof typeof sourceFilters][2], value)
+      );
+    }),
+  )
+  .transform((values) => values as SourceFilters);
 export type Source = z.infer<typeof source>;
 export const searchSpec = z.object({
+  ...destinationFields,
+  filters: filters.optional(),
+  collectOnly: z.boolean().optional(),
   requestId: z.uuid(),
   approvedChargeUsd: z.number().min(0.5).max(10).optional(),
   query: z.string().trim().min(2).max(160),
@@ -20,88 +58,62 @@ export const searchSpec = z.object({
   sources: z
     .array(source)
     .min(1)
-    .max(7)
+    .max(source.options.length)
     .transform((a) => [...new Set(a)]),
   urls: z.array(z.url().max(700)).max(100).default([]),
   limit: z.number().int().min(1).max(100),
-  specialist: z.object({
-    id: z.string().trim().min(1).max(160),
-    revision: z.number().int().positive(),
-    enrichSites: z.boolean().optional(),
-    ownerId: z.string().trim().min(1).max(160),
-  }).optional(),
+  specialist: z
+    .object({
+      id: z.string().trim().min(1).max(160),
+      revision: z.number().int().positive(),
+      enrichSites: z.boolean().optional(),
+      ownerId: z.string().trim().min(1).max(160),
+    })
+    .optional(),
   mode: z.enum(["task", "review", "auto"]).default("task"),
   cadence: z.enum(["once", "weekly", "monthly"]).default("once"),
   consent: z.literal(true),
   authorizeMission: z.literal(true).optional(),
 });
 export type SearchSpec = z.infer<typeof searchSpec>;
-const domains: Record<string, string> = {
-  instagram: "instagram.com",
-  linkedin: "linkedin.com",
-  facebook: "facebook.com",
-  tiktok: "tiktok.com",
-  youtube: "youtube.com",
-};
-
-function web(raw: unknown): string | undefined {
-  if (typeof raw !== "string" || !raw || raw.length > 1000) return;
-  try {
-    const u = new URL(raw);
-    const h = u.hostname.toLowerCase();
-    if (
-      !["https:", "http:"].includes(u.protocol) ||
-      u.username ||
-      u.password ||
-      u.port ||
-      isIP(h.replace(/^\[|\]$/g, "")) ||
-      !h.includes(".") ||
-      /\.(local|internal|localhost|test|invalid|example|onion)$/.test(h)
-    )
-      return;
-    u.hash = "";
-    for (const k of [...u.searchParams.keys()])
-      if (/^(utm_|fbclid$|gclid$)/i.test(k)) u.searchParams.delete(k);
-    return u.toString();
-  } catch {
+// Only public post/video permalinks are accepted for comment collection.
+// Rebuild the URL to avoid forwarding tracking strings to the provider.
+function target(kind: Source, link: string, spec: SearchSpec) {
+  const u = new URL(link);
+  const f = spec.filters;
+  if (kind === "website") return !platform(link) ? link : undefined;
+  if (platform(link) !== kind) return;
+  if (kind === "instagram" && f?.instagram === "comments") {
+    const code = u.pathname.match(/^\/(p|reel)\/([\w-]+)\/?$/);
+    if (code) return "https://www.instagram.com/" + code[1] + "/" + code[2] + "/";
     return;
   }
-}
-function platform(url: string) {
-  const h = new URL(url).hostname;
-  return Object.keys(domains).find(
-    (k) => h === domains[k] || h.endsWith("." + domains[k]),
-  );
-}
-function profileUrl(source: Source, url: string) {
-  if (platform(url) !== source) return false;
-  const path = new URL(url).pathname;
-  switch (source) {
-    case "linkedin":
-      return /^\/company\/[\w%-]+\/?$/i.test(path);
-    case "instagram":
-      return (
-        /^\/[\w.]+\/?$/.test(path) &&
-        !/^\/(p|reel|explore|stories|accounts)\/?$/i.test(path)
-      );
-    case "facebook":
-      return (
-        /^\/(?:[\w.%-]+\/?|people\/[\w.%-]+\/\d+\/?)$/.test(path) &&
-        !/^\/(?:watch|groups|reels|share|marketplace|events)\/?$/i.test(path)
-      );
-    case "tiktok":
-      return /^\/@[\w.%-]+\/?$/.test(path);
-    case "youtube":
-      return /^\/(?:@[\w.%-]+|(?:channel|user|c)\/[\w.%-]+)\/?$/.test(path);
-    default:
-      return false;
+  if (kind === "youtube" && f?.youtube === "comments") {
+    const code =
+      u.hostname === "youtu.be"
+        ? u.pathname.slice(1)
+        : u.pathname === "/watch"
+          ? u.searchParams.get("v")
+          : u.pathname.match(/^\/shorts\/([\w-]+)\/?$/)?.[1];
+    if (code && /^[\w-]{11}$/.test(code)) return "https://www.youtube.com/watch?v=" + code;
+    return;
   }
+  if (
+    (kind === "instagram" && f?.instagram) ||
+    (kind === "facebook" && f?.facebook) ||
+    (kind === "tiktok" && f?.tiktok) ||
+    (kind === "linkedin" && f?.linkedinSize)
+  )
+    return;
+  return enrichmentSource.safeParse(kind).success && profileUrl(kind, link) ? link : undefined;
 }
+
 export function buildActor(kind: Source, spec: SearchSpec) {
+  const { query, location, limit, filters: f = {} } = spec;
   const valid = spec.urls.map(web).filter((u): u is string => !!u);
-  const urls = valid
-    .filter((u) => (kind === "website" ? !platform(u) : profileUrl(kind, u)))
-    .slice(0, spec.limit);
+  const urls = [
+    ...new Set(valid.map((link) => target(kind, link, spec)).filter((u): u is string => !!u)),
+  ].slice(0, spec.limit);
   const startUrls = urls.map((url) => ({ url }));
   const term = [spec.query, spec.location].filter(Boolean).join(" ");
   switch (kind) {
@@ -113,6 +125,8 @@ export function buildActor(kind: Source, spec: SearchSpec) {
           ...(spec.location ? { locationQuery: spec.location } : {}),
           language: "pt-BR",
           maxCrawledPlacesPerSearch: spec.limit,
+          ...(f.mapsSite && { website: f.mapsSite }),
+          ...(f.mapsStars && { placeMinimumStars: f.mapsStars }),
           maxReviews: 0,
           maxImages: 0,
         },
@@ -124,11 +138,26 @@ export function buildActor(kind: Source, spec: SearchSpec) {
             actor: "harvestapi~linkedin-company-search",
             input: {
               searchQuery: spec.query,
+              ...(f.linkedinSize && { companySize: [f.linkedinSize] }),
               ...(spec.location ? { locations: [spec.location] } : {}),
               maxItems: spec.limit,
             },
           };
     case "instagram":
+      if (f.instagram === "comments")
+        return {
+          actor: "apify~instagram-comment-scraper",
+          input: { directUrls: urls, resultsLimit: limit, includeNestedComments: false },
+        };
+      if (f.instagram)
+        return {
+          actor: "apify~instagram-hashtag-scraper",
+          input: {
+            hashtags: [query.replace(/^#/, "")],
+            resultsType: f.instagram,
+            resultsLimit: limit,
+          },
+        };
       return urls.length
         ? {
             actor: "apify~instagram-profile-scraper",
@@ -152,11 +181,16 @@ export function buildActor(kind: Source, spec: SearchSpec) {
             input: {
               categories: [spec.query],
               ...(spec.location ? { locations: [spec.location] } : {}),
-              searchType: "pages",
+              searchType: f.facebook ?? "pages",
               resultsLimit: spec.limit,
             },
           };
     case "youtube":
+      if (f.youtube === "comments")
+        return {
+          actor: "streamers~youtube-comments-scraper",
+          input: { startUrls, maxComments: limit, sortCommentsBy: "NEWEST_FIRST" },
+        };
       return {
         actor: "streamers~youtube-scraper",
         input: {
@@ -172,17 +206,140 @@ export function buildActor(kind: Source, spec: SearchSpec) {
         input: {
           ...(urls.length
             ? {
-                profiles: urls.map((u) =>
-                  new URL(u).pathname.split("/")[1]!.slice(1),
-                ),
+                profiles: urls.map((u) => new URL(u).pathname.split("/")[1]!.slice(1)),
               }
-            : {
-                searchQueries: [term],
-                searchSection: "/user",
-                maxProfilesPerQuery: spec.limit,
-              }),
+            : f.tiktok === "hashtags"
+              ? { hashtags: [query.replace(/^#/, "")] }
+              : {
+                  searchQueries: [term],
+                  searchSection: f.tiktok === "videos" ? "/video" : "/user",
+                  maxProfilesPerQuery: spec.limit,
+                }),
           resultsPerPage: urls.length ? 1 : spec.limit,
           shouldDownloadVideos: false,
+        },
+      };
+    case "cnpj": {
+      const region = brazilLocation(location);
+      const code = f.cnae ?? (/^[0-9./-]+$/.test(query) ? query.replace(/\D/g, "") : "");
+      return {
+        actor: "gazidev~brazil-cnpj-leads",
+        input: {
+          ...(/^\d{2,7}$/.test(code) ? { cnaeCodes: [code] } : { cnaeSearch: query }),
+          ...(region?.city
+            ? { municipalities: [region.city + "/" + region.uf] }
+            : region
+              ? { states: [region.uf] }
+              : {}),
+          ...(f.cnpjDate && { openedAfter: f.cnpjDate }),
+          ...(f.cnpjSize && { porte: [f.cnpjSize] }),
+          status: ["ATIVA"],
+          includePartners: false,
+          maxItems: limit,
+        },
+      };
+    }
+    case "bing":
+      return { actor: "piotrv1001~bing-maps-scraper", input: { search: term, maxResults: limit } };
+    case "ifood":
+      return {
+        actor: "themineworks~ifood-scraper",
+        input: {
+          locations: [location],
+          searchQueries: [query],
+          maxRestaurantsPerSearch: limit,
+          includeMenu: false,
+          restaurantsOnly: true,
+          openOnly: f.ifoodOpen === "open",
+        },
+      };
+    case "mercadolivre":
+      return {
+        actor: "karamelo~mercadolivre-scraper-brasil-portugues",
+        input: {
+          keyword: query,
+          maxPages: Math.ceil(limit / 50),
+          sort: f.mercadoSort ?? "relevance",
+          promoted: false,
+        },
+      };
+    case "olx": {
+      const state = brazilLocation(location)?.uf;
+      return {
+        actor: "dadocerto~olx-brasil-scraper",
+        input: {
+          searchQueries: [query],
+          sellerType: "business",
+          enrichDetails: true,
+          ...(state && { state }),
+          ...(f.olxAge && { publishedWithinDays: f.olxAge === "week" ? 7 : 30 }),
+          maxResults: limit,
+        },
+      };
+    }
+    case "threads":
+      return {
+        actor: "nexuscortex~threads-search-scraper",
+        input: {
+          searchQueries: [term],
+          sort: "recent",
+          maxItems: limit,
+          maxPostsPerQuery: limit,
+          enrichProfiles: false,
+          extractContacts: false,
+          broadenEmptyQueries: false,
+          onlyRequests: f.threadsRequests === "requests",
+        },
+      };
+    case "x":
+      return {
+        actor: "apidojo~tweet-scraper",
+        input: {
+          searchTerms: [term],
+          sort: "Latest",
+          maxItems: limit,
+          ...(f.xLang && { tweetLanguage: f.xLang }),
+        },
+      };
+    case "pinterest":
+      return {
+        actor: "scrapefy~pinterest-scraper",
+        input: { searchQueries: [term], maxItems: limit },
+      };
+    case "reddit":
+      return {
+        actor: "shelfscan~reddit-search-scraper",
+        input: {
+          queries: [term],
+          sort: "new",
+          timeframe: f.redditAge ?? "all",
+          maxPostsPerQuery: limit,
+          includeText: true,
+        },
+      };
+    case "meta_ads":
+      return {
+        actor: "socialscrapers~facebook-ads-library-scraper",
+        input: {
+          searchTerms: [query],
+          activeStatus: "active",
+          country: "BR",
+          mediaType: f.adsMedia ?? "all",
+          maxAds: limit,
+          includeAdDetails: false,
+        },
+      };
+    case "linkedin_jobs":
+      return {
+        actor: "tagadanar~linkedin-jobs-scraper",
+        input: {
+          keywords: [query],
+          ...(location && { location: [location] }),
+          postedSince: f.jobAge ?? "any",
+          workType: f.workType ?? "any",
+          sortBy: "recent",
+          maxResults: limit,
+          scrapeDetails: false,
         },
       };
     case "website":
@@ -209,200 +366,33 @@ export function buildActor(kind: Source, spec: SearchSpec) {
   }
 }
 export function invalidTarget(spec: SearchSpec) {
+  if (spec.collectOnly && (spec.mode !== "task" || spec.specialist || spec.autoDeal)) return true;
+  if (sourceIssue(spec.sources, spec.query, spec.location, spec.filters ?? {})) return true;
+  for (const network of ["instagram", "youtube"] as const) {
+    if (
+      spec.filters?.[network] === "comments" &&
+      spec.sources.includes(network) &&
+      !spec.urls.some((raw) => {
+        const link = web(raw);
+        return link && target(network, link, spec);
+      })
+    )
+      return true;
+  }
   if (spec.mode === "auto" && spec.specialist && !spec.authorizeMission) return true;
   // Enrichment accepts only sites discovered by the other sources.
-  if (spec.specialist?.enrichSites && (!spec.sources.includes("website") ||
-      spec.sources.length < 2 || spec.mode === "task")) return true;
+  if (
+    spec.specialist?.enrichSites &&
+    (!spec.sources.includes("website") || spec.sources.length < 2 || spec.mode === "task")
+  )
+    return true;
   return spec.urls.some((raw) => {
     const url = web(raw);
     return (
       !url ||
-      !spec.sources.some((s) =>
-        s === "website" ? !spec.specialist?.enrichSites && !platform(url) : profileUrl(s, url),
+      !spec.sources.some(
+        (s) => (s !== "website" || !spec.specialist?.enrichSites) && !!target(s, url, spec),
       )
     );
   });
-}
-
-type Obj = Record<string, unknown>;
-const obj = (x: unknown): Obj =>
-  x && typeof x === "object" && !Array.isArray(x) ? (x as Obj) : {};
-function first(...xs: unknown[]): string | undefined {
-  for (const x of xs)
-    if (typeof x === "string" && x.trim()) return x.trim().slice(0, 700);
-}
-function strings(value: unknown): string[] {
-  return (Array.isArray(value) ? value : [value])
-    .map((v) => first(v, obj(v).url, obj(v).value))
-    .filter((s): s is string => !!s);
-}
-
-export function normalizeDiscovery(
-  kind: Source,
-  rows: unknown[],
-  limit: number,
-) {
-  const results = [];
-  const seen = new Set<string>();
-  for (const raw of rows) {
-    const row = obj(raw);
-    const subrows =
-      kind === "website" && Array.isArray(row.organicResults)
-        ? row.organicResults
-        : [row];
-    for (const item of subrows) {
-      const r = obj(item),
-        author = obj(r.authorMeta),
-        business = obj(r.businessAddress),
-        headquarters = obj(r.headquarters);
-      const username = first(r.username, r.userName, author.name);
-      const candidate = first(
-        r.linkedinUrl,
-        r.facebookUrl,
-        r.channelUrl,
-        r.channelURL,
-        author.profileUrl,
-        r.profileUrl,
-        r.url,
-        r.pageUrl,
-        r.inputUrl,
-        r.originalStartUrl,
-        r.startUrl,
-        r.domainUrl,
-        r.website,
-      );
-      const youtubeChannel =
-        kind === "youtube" &&
-        typeof r.channelId === "string" &&
-        /^[\w-]{1,100}$/.test(r.channelId)
-          ? "https://www.youtube.com/channel/" + r.channelId
-          : undefined;
-      const inferred =
-        username && (kind === "instagram" || kind === "tiktok")
-          ? "https://www." +
-            domains[kind] +
-            "/" +
-            (kind === "tiktok" ? "@" : "") +
-            encodeURIComponent(username)
-          : undefined;
-      const proof =
-        kind === "maps"
-          ? web(r.url) || web(r.website)
-          : web(inferred) || web(youtubeChannel) || web(candidate);
-      const profiles: { platform: string; url: string }[] = [];
-      function addProfile(value: unknown) {
-        const url = web(value);
-        if (!url) return;
-        const site = platform(url);
-        if (
-          site &&
-          profileUrl(site as Source, url) &&
-          !profiles.some((p) => p.url === url)
-        )
-          profiles.push({ platform: site, url });
-      }
-      [
-        proof,
-        r.instagram,
-        r.facebook,
-        r.linkedin,
-        r.tiktok,
-        r.youtube,
-        ...strings(r.instagrams),
-        ...strings(r.facebooks),
-        ...strings(r.linkedIns),
-        ...strings(r.tiktoks),
-        ...strings(r.youtubes),
-      ].forEach(addProfile);
-      const rawWebsite = first(
-        r.website,
-        r.websiteUrl,
-        r.companyWebsite,
-        r.externalUrl,
-        r.external_url,
-        ...strings(r.websites),
-        ...(Array.isArray(r.externalUrls)
-          ? r.externalUrls.map((v) => obj(v).url)
-          : []),
-        kind === "website" ? proof : undefined,
-      );
-      const website = web(rawWebsite);
-      const addr = first(
-        r.address,
-        r.street,
-        r.fullAddress,
-        business.street,
-        headquarters.line1,
-      );
-      const name = first(
-        kind === "youtube" ? r.channelName : undefined,
-        author.nickName,
-        r.fullName,
-        r.companyName,
-        r.pageName,
-        r.name,
-        kind !== "youtube" && kind !== "tiktok" ? r.title : undefined,
-        username,
-        kind === "website" && website ? new URL(website).hostname : undefined,
-      );
-      if (!name || (!proof && !website && !profiles.length)) continue;
-      const email = strings(r.emails)
-        .concat(strings(r.email), strings(r.businessEmail))
-        .find((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s));
-      const phone = first(
-        r.phoneUnformatted,
-        r.phone,
-        r.phoneNumber,
-        ...strings(r.phonesUncertain),
-        ...strings(r.phones),
-      );
-      const externalId = first(
-        r.placeId,
-        r.companyId,
-        kind === "youtube" ? r.channelId : undefined,
-        r.pageId,
-      );
-      const id = externalId || profiles[0]?.url || proof || website;
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      results.push({
-        name,
-        externalId: kind + ":" + id,
-        website: website && !platform(website) ? website : undefined,
-        address: addr,
-        city: first(r.city, business.city, headquarters.city),
-        state: first(r.state, business.state, headquarters.geographicArea),
-        category: first(r.categoryName, r.industry),
-        email,
-        phone,
-        profiles,
-        evidence: proof
-          ? [
-              {
-                url: proof,
-                label: [
-                  kind === "maps"
-                    ? "Google Maps"
-                    : kind === "website"
-                      ? "Site"
-                      : kind,
-                  first(
-                    r.description,
-                    r.biography,
-                    r.about,
-                    r.subtitle,
-                    obj(r.authorMeta).signature,
-                  ),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-                  .slice(0, 500),
-              },
-            ]
-          : [],
-      });
-      if (results.length >= limit) return results;
-    }
-  }
-  return results;
 }

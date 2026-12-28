@@ -1,3 +1,5 @@
+import { CompanyError } from "./company-model";
+import { checkDestination } from "./destinations";
 import { validateResearch } from "./mission";
 import { specialistFor } from "./specialist";
 import { OutreachError } from "./recipient";
@@ -82,6 +84,10 @@ async function insertSearch(
   const [existing] =
     await tx`select id from prospect_search where organization_id=${org} and request_id=${spec.requestId}::uuid`;
   if (existing) return String(existing.id);
+  try {await checkDestination(tx,org,owner,spec)} catch(e){
+    if(e instanceof CompanyError)throw new ProspectError(e.status,e.message);
+    throw e;
+  }
   let savedSpec: SearchSpec = spec;
   if (parentId || spec.cadence !== "once" || spec.mode === "auto") {
     try {
@@ -199,6 +205,10 @@ export async function searchHistory(
       (select count(*)::int from prospect_discovery d where d.search_id=s.id and d.organization_id=s.organization_id and d.removed_at is null) found,
       case when bool_and(j.status='queued') then 'queued' when bool_or(j.status in ('queued','starting','running')) then 'running'
         when bool_and(j.status='completed') then 'completed' when bool_and(j.status='failed') then 'failed' else 'partial' end status,
+      jsonb_agg(jsonb_build_object(
+        'source',j.source,'status',j.status,'found',j.found,'error',j.error,
+        'cost',j.cost_usd,'cap',j.max_charge_usd
+      ) order by j.source) as details,
       string_agg(distinct j.error,' · ') filter(where j.error is not null) error
       from page_ids join prospect_search s using(id) join prospect_search_source j on j.search_id=s.id
       group by s.id order by s.enabled desc,s.created_at desc,s.id desc`;
@@ -211,6 +221,8 @@ export async function searchHistory(
       service: r.spec.service,
       sources: r.spec.sources,
       mode: r.spec.mode,
+      collectOnly: r.spec.collectOnly,
+      details: r.details,
       enrichSites: r.spec.specialist?.enrichSites,
       specialistName: r.spec.specialist?.name,
       specialistRevision: r.spec.specialist?.revision,

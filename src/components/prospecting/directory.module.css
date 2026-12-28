@@ -30,7 +30,7 @@
   padding:0 14px;
 }
 .masthead a, .directoryHeading > button {background:var(--bg-raised)}
-.navigation {gap:0 28px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.navigation {gap:0 clamp(14px,1.85cqi,28px);overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;scrollbar-width:thin;border-bottom:1px solid var(--border);margin-bottom:8px}
 .navigation button {
   min-height:49px;
   border-bottom:3px solid transparent;

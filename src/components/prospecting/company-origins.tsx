@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
-import { api, when, type Company, type SearchOrigin } from "./common";
+import { api, sources, when, type Company, type SearchOrigin } from "./common";
 import { Button } from "@/components/ui/button";
 import s from "./origins.module.css";
 
@@ -68,6 +68,9 @@ export function CompanyOrigins({
           </small>
           <strong>{title(primary)}</strong>
           <small>
+            {primary.sources?.length
+              ? primary.sources.map((x) => sources[x] || x).join(", ") + " · "
+              : ""}
             {primary.service} · {when(primary.foundAt)}
           </small>
         </span>
@@ -83,6 +86,10 @@ export function CompanyOrigins({
               <div>
                 <strong>{title(origin)}</strong>
                 <p>
+                  {origin.sources?.length
+                    ? origin.sources.map((x) => sources[x] || x).join(", ") +
+                      " · "
+                    : ""}
                   {origin.service} · {when(origin.foundAt)}
                 </p>
               </div>

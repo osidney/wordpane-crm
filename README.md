@@ -84,7 +84,7 @@ Em **Caixa de entrada → Equipe**, os usuários podem trocar mensagens privadas
 |---|---|
 | [![Negociações separadas por etapa, com valor, prioridade e próxima ação](docs/imagens/funil.png)](docs/imagens/funil.png) | [![Painel de propostas comerciais do WordPane CRM](docs/imagens/propostas.png)](docs/imagens/propostas.png) |
 
-**Prospecção.** Pesquise empresas, salve oportunidades, qualifique os contatos e planeje abordagens. Registre quem fará o próximo contato e em qual data.
+**Prospecção.** Pesquise leads em 18 fontes, organize listas com etiquetas e revise duplicatas antes de importar. Use o Radar para identificar oportunidades e abra uma negociação por serviço, com responsável e próxima ação. A coleta por si só não envia mensagens. [Veja como testar o fluxo](specs/230-prospecting/README.md).
 
 **Funis.** Personalize etapas e acompanhe valor, prioridade, responsável, origem, etiquetas, última interação e próxima ação. Abra a conversa pela oportunidade para retomar o atendimento.
 

@@ -66,6 +66,7 @@ export async function ingestDiscovery(
   searchId: string,
   service: string,
   items: DiscoveryItem[],
+  origin?: string,
 ) {
   const sql = getSql();
   return sql.begin(async (tx) => {
@@ -202,6 +203,9 @@ export async function ingestDiscovery(
         returning removed_at`;
       if (!link!.removed_at) ids.add(id);
     }
+    if (origin && ids.size)
+      await tx`update prospect_discovery set sources=array_append(sources,${origin}::text)
+      where organization_id=${org} and search_id=${searchId} and company_id in ${tx([...ids])} and not (${origin}=any(sources))`;
     return {
       found: ids.size,
       created,
@@ -228,6 +232,10 @@ export async function listCompanies(
     dueToday?: boolean;
     missing?: "phone" | "email" | "website" | "instagram" | "whatsapp";
     searchId?: string;
+    listId?: string;
+    source?: string;
+    first?: boolean;
+    labelId?: string;
     removed?: boolean;
     service?: string;
     page: number;
@@ -239,10 +247,7 @@ export async function listCompanies(
   const today = dayIsoInTz(new Date(), zone);
   const dueToday = sql`c.next_due >= (${today}::date::timestamp at time zone ${zone})
     and c.next_due < (${addDaysISO(today, 1)}::date::timestamp at time zone ${zone})`;
-  const day =
-    query.foundOn === "today"
-      ? today
-      : query.foundOn;
+  const day = query.foundOn === "today" ? today : query.foundOn;
   const found =
     zone && day
       ? sql`and d.found_at >= (${day}::date::timestamp at time zone ${zone})
@@ -257,15 +262,18 @@ export async function listCompanies(
   };
   const where = sql`c.organization_id=${org}
     ${query.q ? sql`and concat_ws(' ',c.name,c.unit,c.city,c.email,c.category,c.cnpj,c.phone,c.whatsapp) ilike ${"%" + query.q.replace(/[\\%_]/g, "\\$&") + "%"}` : sql``}
-    ${query.segment?sql`and crm_in_label_segment(c.organization_id,c.contact_id,${query.segment}::uuid)`:sql``}
+    ${query.listId ? sql`and exists(select 1 from prospect_list_item i join prospect_list l on l.organization_id=i.organization_id and l.id=i.list_id where i.organization_id=c.organization_id and i.company_id=c.id and i.list_id=${query.listId} and not l.archived)` : sql``}
+    ${query.labelId ? sql`and exists(select 1 from crm_record_label r join crm_label l on l.organization_id=r.organization_id and l.id=r.label_id where r.organization_id=c.organization_id and r.record_kind='prospect' and r.record_id=c.id::text and r.label_id=${query.labelId} and not l.archived)` : sql``}
+    ${query.segment ? sql`and crm_in_label_segment(c.organization_id,c.contact_id,${query.segment}::uuid)` : sql``}
     ${query.missing ? missing[query.missing] : sql``}
 
     ${
-      query.searchId || query.service || day || query.removed
+      query.searchId || query.source || query.service || day || query.removed
         ? sql`and exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id and ${query.removed ? sql`d.removed_at is not null` : sql`d.removed_at is null`} ${found}
+      ${query.source ? sql`and ${query.source}=${query.first ? sql`d.sources[1]` : sql`any(d.sources)`}` : sql``}
       ${query.searchId ? sql`and d.search_id=${query.searchId}` : sql``}
       ${query.service ? sql`and lower(d.service)=lower(${query.service})` : sql``})`
-        : sql`and (not exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id) or exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id and d.removed_at is null))`
+        : sql`and (not exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id) or exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id and d.removed_at is null) or ${!!query.listId})`
     }`;
   // Keep the KPI denominator stable when a metric is selected.
   const focus = sql`${query.status ? sql`and c.status=${query.status}` : sql``}
@@ -274,7 +282,7 @@ export async function listCompanies(
     sql`select ${projection(sql)}, coalesce((${dueToday}),false) as "dueToday",
       coalesce((select jsonb_agg(jsonb_build_object(
         'searchId',d.search_id,'query',s.spec->>'query','location',s.spec->>'location',
-        'service',d.service,'foundAt',d.found_at,'removedAt',d.removed_at)
+        'service',d.service,'sources',d.sources,'foundAt',d.found_at,'removedAt',d.removed_at)
         order by d.found_at desc,d.search_id)
         from prospect_discovery d join prospect_search s on s.organization_id=d.organization_id and s.id=d.search_id
         where d.organization_id=c.organization_id and d.company_id=c.id
@@ -290,7 +298,12 @@ export async function listCompanies(
   return {
     items,
     total: counts.reduce((sum, row) => sum + Number(row.total), 0),
-    metrics: counts.map(({ age, saved, qualified, due }) => ({ age, saved, qualified, due })),
+    metrics: counts.map(({ age, saved, qualified, due }) => ({
+      age,
+      saved,
+      qualified,
+      due,
+    })),
     page: query.page,
     pageSize,
   };
@@ -335,7 +348,7 @@ export async function companyDetails(org: string, id: string) {
     where organization_id=${org} and phone=${companyPhone(row.whatsapp || row.phone)}`;
   const discoveries =
     await sql`select d.search_id as "searchId",s.spec->>'query' as query,s.spec->>'location' as location,
-    d.service,d.observations,d.found_at as "foundAt",d.removed_at as "removedAt" from prospect_discovery d
+    d.service,d.sources,d.observations,d.found_at as "foundAt",d.removed_at as "removedAt" from prospect_discovery d
     join prospect_search s on s.organization_id=d.organization_id and s.id=d.search_id
     where d.organization_id=${org} and d.company_id=${id} order by d.found_at desc,d.search_id`;
   const units =

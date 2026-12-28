@@ -1,3 +1,4 @@
+import { highFitDestination } from "./destinations";
 import { verifySend, verifyMissionActive, needsReview } from "./mission";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -429,8 +430,10 @@ export async function qualifyOne() {
       .filter((i) => i < facts.length)
       .map((i) => facts[i]!).filter(Boolean);
     const review = item.mode === "auto" ? needsReview(evidence, answer.data.fit, !!specialist) : "";
-    await sql`update prospect_outreach set summary=${answer.data.summary},fit=${evidence.length ? answer.data.fit : null},fit_reason=${answer.data.fitReason},draft=${answer.data.draft},evidence=${JSON.stringify(evidence)}::text::jsonb,state=${review ? "blocked" : "ready"},reason=${review},updated_at=now()
-      where id=${item.id} and revision=${item.revision} and state='generating'`;
+    const saved=await sql`update prospect_outreach set summary=${answer.data.summary},fit=${evidence.length ? answer.data.fit : null},fit_reason=${answer.data.fitReason},draft=${answer.data.draft},evidence=${JSON.stringify(evidence)}::text::jsonb,state=${review ? "blocked" : "ready"},reason=${review},updated_at=now()
+      where id=${item.id} and revision=${item.revision} and state='generating' returning id`;
+    if(saved.length && item.search_id && evidence.length && !review && answer.data.fit==="high")
+      await highFitDestination(item.organization_id,item.search_id,item.company_id,item.id);
   } catch (error) {
     await sql`update prospect_outreach set state='failed',reason=${error instanceof OutreachError ? error.message : interruptedQualification(phase)},updated_at=now() where id=${item.id} and revision=${item.revision} and state='generating'`;
   }

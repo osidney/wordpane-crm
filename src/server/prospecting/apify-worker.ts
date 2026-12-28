@@ -1,4 +1,11 @@
-import { researchAction, validateResearch, verifyMissionActive } from "./mission";
+import { applyDestination, checkDestination } from "./destinations";
+import { CompanyError } from "./company-model";
+
+import {
+  researchAction,
+  validateResearch,
+  verifyMissionActive,
+} from "./mission";
 import { OutreachError } from "./recipient";
 import { reserveAutonomy, finishAutonomy } from "@/server/autonomy/gate";
 import { randomUUID } from "node:crypto";
@@ -116,6 +123,22 @@ export async function processApifyJob() {
   try {
     const token = decryptSecret(job.secret);
     if (phase === "queued") {
+      if (
+        job.spec.listId ||
+        job.spec.autoDeal ||
+        job.spec.rules?.length ||
+        job.spec.labelIds?.length ||
+        job.spec.collectOnly
+      )
+        try {
+          await getSql().begin((tx) =>
+            checkDestination(tx, job.organization_id, job.owner_id, job.spec),
+          );
+        } catch (error) {
+          if (error instanceof CompanyError)
+            throw new OutreachError(error.message);
+          throw error;
+        }
       const linkedSites =
         job.source === "website" ? await seedWebsites(job) : [];
       const spec = linkedSites.length
@@ -130,16 +153,27 @@ export async function processApifyJob() {
           }
         : job.spec;
       const { actor, input } = buildActor(job.source, spec);
-      if (job.source === "website" && job.spec.specialist?.enrichSites &&
-          actor !== "vdrmota~contact-info-scraper") {
+      if (
+        job.source === "website" &&
+        job.spec.specialist?.enrichSites &&
+        actor !== "vdrmota~contact-info-scraper"
+      ) {
         // Never fall back to a paid web search when no domain could be linked.
         await update(job, "completed", { cost: 0, found: 0 });
         return true;
       }
-      const autonomous = job.spec.cadence !== "once" || job.spec.mode === "auto";
+      const autonomous =
+        job.spec.cadence !== "once" || job.spec.mode === "auto";
       if (autonomous) {
         await verifyMissionActive(job.organization_id, job.search_id);
-        await validateResearch(job.organization_id, job.owner_id, job.spec, job.id, undefined, true);
+        await validateResearch(
+          job.organization_id,
+          job.owner_id,
+          job.spec,
+          job.id,
+          undefined,
+          true,
+        );
       }
       const terms = await apifyRequest<{ data: { pricingInfos?: Pricing[] } }>(
         "acts/" + encodeURIComponent(actor),
@@ -156,7 +190,9 @@ export async function processApifyJob() {
       }
       if (autonomous) {
         await verifyMissionActive(job.organization_id, job.search_id);
-        const result = await reserveAutonomy(researchAction(job.organization_id, job.spec, job.id));
+        const result = await reserveAutonomy(
+          researchAction(job.organization_id, job.spec, job.id),
+        );
         if (!result.allowed) throw new OutreachError(result.reason);
         ticket = result.ticket;
       }
@@ -177,7 +213,12 @@ export async function processApifyJob() {
       );
       if (!run.id) throw Error("Resposta incompleta.");
       await update(job, "running", { run: run.id });
-      if (ticket) await finishAutonomy(ticket, "done").catch(() => console.error("[prospecção] Falha ao encerrar registro de autonomia."));
+      if (ticket)
+        await finishAutonomy(ticket, "done").catch(() =>
+          console.error(
+            "[prospecção] Falha ao encerrar registro de autonomia.",
+          ),
+        );
       return true;
     }
     if (!job.actor_run_id) {
@@ -238,22 +279,41 @@ export async function processApifyJob() {
       job.search_id,
       job.spec.service,
       job.source === "website" && job.spec.specialist?.enrichSites
-        ? enriched.filter(company => !!company.matchedCompanyId)
+        ? enriched.filter((company) => !!company.matchedCompanyId)
         : enriched,
+      job.source,
     );
-    for (const id of companyIds)
-      await queueProspect(
-        job.organization_id,
-        id,
-        job.spec.service,
-        job.spec.mode,
-        job.search_id,
-        job.spec.specialist?.ownerId ?? job.owner_id,
-        job.spec.specialist,
-      );
+    if (companyIds.length) {
+      try {
+        await applyDestination(job.organization_id, job.search_id, companyIds);
+      } catch (e) {
+        if (!(e instanceof CompanyError || e instanceof OutreachError)) throw e;
+        const sql = getSql();
+        await sql`update prospect_discovery set automation_note=${e.message} where organization_id=${job.organization_id} and search_id=${job.search_id} and company_id in ${sql(companyIds)}`;
+      }
+      const { monitorProspects } = await import("./radar");
+      await monitorProspects(job.organization_id, companyIds, job.search_id);
+    }
+    if (!job.spec.collectOnly)
+      for (const id of companyIds)
+        await queueProspect(
+          job.organization_id,
+          id,
+          job.spec.service,
+          job.spec.mode,
+          job.search_id,
+          job.spec.specialist?.ownerId ?? job.owner_id,
+          job.spec.specialist,
+        );
     await update(job, "completed", { found: companyIds.length, cost });
   } catch (e) {
-    if (ticket) await finishAutonomy(ticket, phase === "starting" && !(e instanceof ApifyHttpError && e.status < 500) ? "review" : "failed");
+    if (ticket)
+      await finishAutonomy(
+        ticket,
+        phase === "starting" && !(e instanceof ApifyHttpError && e.status < 500)
+          ? "review"
+          : "failed",
+      );
     if (e instanceof OutreachError && phase === "queued") {
       await update(job, "failed", { cost: 0, error: e.message });
       return true;
@@ -305,7 +365,11 @@ export function startProspectingApify() {
           processEnrichmentJob(),
           processResearchJob(),
         ]);
-        if (search.status === "rejected" || enrichment.status === "rejected" || research.status === "rejected") {
+        if (
+          search.status === "rejected" ||
+          enrichment.status === "rejected" ||
+          research.status === "rejected"
+        ) {
           console.error("[prospecção] Falha ao processar uma fila Apify.");
           break;
         }

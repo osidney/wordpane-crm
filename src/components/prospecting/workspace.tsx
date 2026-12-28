@@ -1,10 +1,32 @@
 "use client";
+import {
+  LayoutDashboard,
+  FolderOpen,
+  Radar,
+  FolderInput,
+  Plus,
+  ArrowRight,
+} from "lucide-react";
+import { ProspectRadar } from "./radar";
+import { CommercialBatch } from "./commercial-batch";
+import { ProspectExport } from "./prospect-export";
+import { ProspectOverview } from "./prospect-overview";
+import {
+  ProspectLists,
+  Organize,
+  listUrl,
+  type Catalog,
+} from "./prospect-lists";
+import { sources } from "./common";
 import { AcquisitionBadge } from "@/components/acquisition-badge";
 import { RecordChips } from "@/components/record-labels";
-import {SegmentSelector} from "@/components/label-segments"
+import { SegmentSelector } from "@/components/label-segments";
 
-import {PageControls} from "@/components/ui/page-controls";
-import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
+import { PageControls } from "@/components/ui/page-controls";
+import {
+  ChevronLeft as PageLeft,
+  ChevronRight as PageRight,
+} from "lucide-react";
 import { SectionPicker } from "@/components/ui/section-picker";
 import { formatPhone } from "@/lib/utils";
 import Link from "next/link";
@@ -69,8 +91,11 @@ import s from "./prospecting.module.css";
 import v from "./directory.module.css";
 
 const tabs = [
-  { key: "search", label: "Buscar empresas", icon: Search },
+  { key: "overview", label: "Visão geral", icon: LayoutDashboard },
+  { key: "search", label: "Extrator de leads", icon: Search },
   { key: "companies", label: "Empresas", icon: Building2 },
+  { key: "lists", label: "Listas", icon: FolderOpen },
+  { key: "radar", label: "Radar", icon: Radar },
   { key: "outreach", label: "Abordagens", icon: ListChecks },
   { key: "cadences", label: "Cadências", icon: CalendarClock },
   { key: "report", label: "Resultados", icon: ChartNoAxesCombined },
@@ -101,7 +126,10 @@ export function ProspectingWorkspace({
   team,
   initialCompany,
   initialReports,
-  hasCompanies,
+  initialArea,
+  write,
+  commercial,
+  canExport,
 }: {
   manage: boolean;
   mailbox?: boolean;
@@ -111,20 +139,38 @@ export function ProspectingWorkspace({
   team: TeamDirectory;
   initialCompany: string;
   initialReports: boolean;
-  hasCompanies: boolean;
+  initialArea?: string;
+  write: boolean;
+  commercial: boolean;
+  canExport: boolean;
 }) {
+  const sections: Record<string, Tab> = {
+    empresas: "companies",
+    buscar: "search",
+    extrator: "search",
+    radar: "radar",
+    listas: "lists",
+    abordagens: "outreach",
+    cadencias: "cadences",
+    resultados: "report",
+  };
   const [tab, setTab] = useState<Tab>(
       initialCompany
         ? "companies"
         : initialReports
           ? "report"
-          : hasCompanies
-            ? "companies"
-            : "search",
+          : initialArea && Object.hasOwn(sections, initialArea)
+            ? sections[initialArea]!
+            : "overview",
     ),
     [version, setVersion] = useState(0),
     [id, setId] = useState(initialCompany),
     [searchId, setSearchId] = useState("");
+  const [listId, chooseList] = useState(""),
+    [source, chooseSource] = useState(""),
+    [labelId, chooseLabel] = useState(""),
+    [primary, byPrimary] = useState(false);
+  const [action, act] = useState<"organize" | "commercial" | null>(null);
   const [fromCadences, setFromCadences] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [originNotice, setOriginNotice] = useState("");
@@ -140,9 +186,12 @@ export function ProspectingWorkspace({
   const [list, setList] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [expanded, setExpanded] = useState("");
-  const [segment,setSegment]=useState("");
+  const [segment, setSegment] = useState("");
   const [dueToday, setDueToday] = useState(false);
   const extraCount = [
+    listId,
+    source,
+    labelId,
     foundMode,
     missing,
     segment,
@@ -162,7 +211,7 @@ export function ProspectingWorkspace({
       top: tab === "companies" && !id ? listPosition.current : 0,
     });
   }, [tab, id]);
-  const selectionLimit = campaigns ? 100 : 25;
+  const selectionLimit = 100;
   const [selected, setSelected] = useState<SelectedCompany[]>([]);
   const [qualify, setQualify] = useState<SelectedCompany[] | null>(null);
   const [enrich, setEnrich] = useState<SelectedCompany[] | null>(null);
@@ -174,6 +223,16 @@ export function ProspectingWorkspace({
   } | null>(null);
   const apify = useData<Apify>("/api/prospecting/apify", version);
   const params = new URLSearchParams({ page: String(page) });
+  const catalog = useData<Catalog>(
+    tab === "companies" && !id ? listUrl : null,
+    version,
+  );
+  if (listId) params.set("listId", listId);
+  if (source) {
+    params.set("source", source);
+    if (primary) params.set("first", "true");
+  }
+  if (labelId) params.set("labelId", labelId);
   if (dueToday) params.set("dueToday", "true");
   if (q) params.set("q", q);
   if (status) params.set("status", status);
@@ -181,7 +240,7 @@ export function ProspectingWorkspace({
   if (removed) params.set("removed", "true");
   if (foundMode === "today") params.set("foundOn", "today");
   if (foundMode === "date" && foundDay) params.set("foundOn", foundDay);
-  if (segment) params.set("segment",segment);
+  if (segment) params.set("segment", segment);
   if (missing) params.set("missing", missing);
   if (service) params.set("service", service);
   const companies = useData<Page>(
@@ -215,7 +274,7 @@ export function ProspectingWorkspace({
   );
   const refresh = () => setVersion((v) => v + 1);
   const pending =
-    (tab === "search" &&
+    ((tab === "search" || tab === "overview") &&
       apify.data?.searches.some((x) =>
         ["queued", "running"].includes(x.status),
       )) ||
@@ -245,7 +304,12 @@ export function ProspectingWorkspace({
     listPosition.current = 0;
     setSearchId(v);
     setFoundMode("");
-    setMissing("");setSegment("");
+    setMissing("");
+    setSegment("");
+    chooseList("");
+    chooseSource("");
+    chooseLabel("");
+    byPrimary(false);
     setStatus("");
     setQ("");
     setService("");
@@ -254,7 +318,7 @@ export function ProspectingWorkspace({
     setTab("companies");
   };
   const current =
-    tab === "search"
+    tab === "search" || tab === "overview"
       ? apify
       : tab === "companies"
         ? id
@@ -266,6 +330,10 @@ export function ProspectingWorkspace({
   function changeArea(next: Tab) {
     setFromCadences(false);
     setTab(next);
+    setSelecting(false);
+    setSelected([]);
+    if (next === "overview" || next === "companies" || next === "search")
+      refresh();
     setQueueCompany(null);
     setId("");
   }
@@ -284,7 +352,14 @@ export function ProspectingWorkspace({
       ) ??
       items?.find((x) => x.status === "new" && !x.outreachState && !x.leadId))
     : undefined;
-  const allowSelection = campaigns || manage;
+  const allowSelection = write;
+  const showState = !["cadences", "lists", "radar"].includes(tab);
+  const finish = () => {
+    refresh();
+    act(null);
+    setSelected([]);
+    setSelecting(false);
+  };
   const showSelection = selecting || selected.length > 0;
   return (
     <div className={s.page} ref={viewport}>
@@ -293,7 +368,10 @@ export function ProspectingWorkspace({
           <header className={v.masthead}>
             <div>
               <h1>Prospecção</h1>
-              <p>Encontre empresas e acompanhe cada abordagem.</p>
+              <p>
+                Encontre empresas, qualifique oportunidades e acompanhe as
+                negociações.
+              </p>
             </div>
             <div className={s.actions}>
               {manage && (
@@ -305,7 +383,7 @@ export function ProspectingWorkspace({
                 </Link>
               )}
               <Button onClick={() => changeArea("search")}>
-                <Search size={18} /> Buscar empresas
+                <Plus size={18} /> Nova extração
               </Button>
             </div>
           </header>
@@ -343,7 +421,7 @@ export function ProspectingWorkspace({
           open={open}
           active={tab === "cadences"}
         />
-        {tab !== "cadences" && current.error && (
+        {showState && current.error && (
           <div className={s.actions}>
             <Notice message={current.error} error />
             <Button variant="outline" size="sm" onClick={refresh}>
@@ -351,8 +429,57 @@ export function ProspectingWorkspace({
             </Button>
           </div>
         )}
-        {tab !== "cadences" && !current.error && !current.data && (
+        {showState && !current.error && !current.data && (
           <p className={s.meta}>Carregando…</p>
+        )}
+        {tab === "overview" && apify.data && (
+          <ProspectOverview
+            data={apify.data}
+            version={version}
+            go={changeArea}
+            openSearch={openSearch}
+            open={open}
+            filter={(state, origin) => {
+              openSearch("");
+              setStatus(state);
+              chooseSource(origin ?? "");
+            }}
+          />
+        )}
+        {tab === "lists" && (
+          <ProspectLists
+            write={write}
+            canExport={canExport}
+            version={version}
+            refresh={refresh}
+            onSearch={() => changeArea("search")}
+            onOpen={(key) => {
+              openSearch("");
+              chooseList(key);
+            }}
+          />
+        )}
+        {tab === "radar" && (
+          <ProspectRadar
+            manage={manage}
+            onSearch={() => changeArea("search")}
+            onCompany={open}
+          />
+        )}
+        {action === "organize" && (
+          <Organize
+            ids={selected.map((c) => c.id)}
+            current={listId}
+            onClose={() => act(null)}
+            onDone={finish}
+          />
+        )}
+        {action === "commercial" && (
+          <CommercialBatch
+            ids={selected.map((c) => c.id)}
+            onDone={finish}
+            onClose={() => act(null)}
+          />
         )}
         {tab === "search" && apify.data && (
           <SearchPanel
@@ -366,6 +493,40 @@ export function ProspectingWorkspace({
         )}
         {tab === "companies" && !id && (
           <section className={v.directory}>
+            {(listId || source || labelId) && (
+              <div className={s.actions}>
+                {listId && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => changeArea("lists")}
+                  >
+                    <FolderOpen size={15} />
+                    {catalog.data?.lists.find((l) => l.id === listId)?.name ||
+                      "Lista selecionada"}
+                  </Button>
+                )}
+                {source && (
+                  <span className={s.meta}>
+                    {primary ? "Fonte de origem" : "Fonte"} ·{" "}
+                    {sources[source as keyof typeof sources]}
+                  </span>
+                )}
+                {labelId && (
+                  <span className={s.meta}>
+                    Etiqueta ·{" "}
+                    {catalog.data?.labels.find((l) => l.id === labelId)?.name}
+                  </span>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => openSearch("")}
+                >
+                  Ver todas as empresas
+                </Button>
+              </div>
+            )}
             <DirectoryMetrics
               rows={companies.data?.metrics}
               removed={removed}
@@ -555,7 +716,11 @@ export function ProspectingWorkspace({
                     service ||
                     status ||
                     foundMode ||
-                    segment || missing) && (
+                    segment ||
+                    listId ||
+                    source ||
+                    labelId ||
+                    missing) && (
                     <Button
                       type="button"
                       size="sm"
@@ -570,7 +735,12 @@ export function ProspectingWorkspace({
                         setSelectedSearchLabel("");
                         setFoundMode("");
                         setFoundDay("");
-                        setMissing("");setSegment("");
+                        setMissing("");
+                        setSegment("");
+                        chooseList("");
+                        chooseSource("");
+                        chooseLabel("");
+                        byPrimary(false);
                         setPage(1);
                         setSelected([]);
                       }}
@@ -579,6 +749,62 @@ export function ProspectingWorkspace({
                     </Button>
                   )}
                 </div>
+              </div>
+              <div className={v.filters}>
+                <Field label="Lista">
+                  <select
+                    value={listId}
+                    onChange={(e) => {
+                      chooseList(e.target.value);
+                      setPage(1);
+                      setSelected([]);
+                    }}
+                  >
+                    <option value="">Todas as listas</option>
+                    {catalog.data?.lists
+                      .filter((l) => !l.archived)
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+                <Field label={primary ? "Fonte de origem" : "Fonte"}>
+                  <select
+                    value={source}
+                    onChange={(e) => {
+                      chooseSource(e.target.value);
+                      byPrimary(false);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">Todas as fontes</option>
+                    {Object.entries(sources).map(([k, t]) => (
+                      <option key={k} value={k}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {!!catalog.data?.labels.length && (
+                  <Field label="Etiqueta de prospecção">
+                    <select
+                      value={labelId}
+                      onChange={(e) => {
+                        chooseLabel(e.target.value);
+                        setPage(1);
+                      }}
+                    >
+                      <option value="">Todas as etiquetas</option>
+                      {catalog.data.labels.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
               </div>
               <div className={v.filters}>
                 <Field label="Data da descoberta">
@@ -607,7 +833,15 @@ export function ProspectingWorkspace({
                   </Field>
                 )}
                 <Field label="Segmento do contato vinculado">
-                  <SegmentSelector unrestricted value={segment} onChange={id=>{setPage(1);setSelected([]);setSegment(id)}}/>
+                  <SegmentSelector
+                    unrestricted
+                    value={segment}
+                    onChange={(id) => {
+                      setPage(1);
+                      setSelected([]);
+                      setSegment(id);
+                    }}
+                  />
                 </Field>
                 <Field label="Dado ausente">
                   <select
@@ -640,7 +874,7 @@ export function ProspectingWorkspace({
             {showSelection &&
               (!!companies.data?.items.length || selected.length > 0) && (
                 <div className={v.batch}>
-                  {(campaigns || manage) && (
+                  {allowSelection && (
                     <label className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"
@@ -671,6 +905,28 @@ export function ProspectingWorkspace({
                     </label>
                   )}
                   <div className={s.actions}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!selected.length}
+                      onClick={() => act("organize")}
+                    >
+                      <FolderInput size={15} />
+                      Organizar
+                    </Button>
+                    {canExport && (
+                      <ProspectExport ids={selected.map((x) => x.id)} />
+                    )}
+                    {commercial && (
+                      <Button
+                        size="sm"
+                        disabled={!selected.length}
+                        onClick={() => act("commercial")}
+                      >
+                        Levar ao CRM
+                        <ArrowRight size={14} />
+                      </Button>
+                    )}
                     {selected.length > 0 && (
                       <>
                         <span className={s.meta}>
@@ -771,8 +1027,8 @@ export function ProspectingWorkspace({
                           >
                             {x.name}
                           </button>
-                          <AcquisitionBadge origin={x.acquisition}/>
-                          <RecordChips kind="prospect" id={x.id}/>
+                          <AcquisitionBadge origin={x.acquisition} />
+                          <RecordChips kind="prospect" id={x.id} />
                           <div className={v.companyMeta}>
                             {" "}
                             <span>
@@ -994,21 +1250,33 @@ export function ProspectingWorkspace({
             {companies.data &&
               companies.data.total > companies.data.pageSize && (
                 <nav aria-label="Paginação de empresas" className={s.actions}>
-                  <PageControls page={page}
-                    previous={<Button
-                    size="sm"
-                    variant="outline"
-                    disabled={page <= 1}
-                    onClick={() => setPage((n) => n - 1)}
-                  ><PageLeft aria-hidden/><span>Anterior</span></Button>}
-                    next={<Button
-                    size="sm"
-                    variant="outline"
-                    disabled={
-                      page * companies.data.pageSize >= companies.data.total
+                  <PageControls
+                    page={page}
+                    previous={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={page <= 1}
+                        onClick={() => setPage((n) => n - 1)}
+                      >
+                        <PageLeft aria-hidden />
+                        <span>Anterior</span>
+                      </Button>
                     }
-                    onClick={() => setPage((n) => n + 1)}
-                  ><span>Próxima</span><PageRight aria-hidden/></Button>} />
+                    next={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          page * companies.data.pageSize >= companies.data.total
+                        }
+                        onClick={() => setPage((n) => n + 1)}
+                      >
+                        <span>Próxima</span>
+                        <PageRight aria-hidden />
+                      </Button>
+                    }
+                  />
                 </nav>
               )}
           </section>
@@ -1098,7 +1366,10 @@ export function ProspectingWorkspace({
                   .filter(Boolean)
                   .join(" · "),
               );
-              if (!row.searchId) setService(row.service);
+              if (row.source) {
+                chooseSource(row.source);
+                byPrimary(true);
+              } else if (!row.searchId) setService(row.service);
               setStatus(status || "");
             }}
           />

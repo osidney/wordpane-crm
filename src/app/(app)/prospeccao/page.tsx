@@ -1,8 +1,8 @@
-import { canUseModule } from "@/lib/auth/crm-access";
+import { canUseModule, hasPermission } from "@/lib/auth/crm-access";
 import { mailboxEnabled } from "@/server/mailbox/access";
 import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
-import { getSql } from "@/lib/db";
+
 import { canConfigure } from "@/lib/auth/roles";
 import { prospectingEnabled } from "@/server/prospecting/access";
 import { enabled as campaignsEnabled } from "@/server/campaigns/service";
@@ -29,16 +29,25 @@ export default async function Page({
     /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(empresa)
       ? empresa
       : "";
-  const [inventory] =
-    await getSql()`select exists(select 1 from prospect_company where organization_id=${session.organizationId}) as populated`;
+  const write = canUseModule(session, "prospecting", true);
   return (
     <ProspectingWorkspace
       key={company || aba || "search"}
       initialCompany={company}
-      hasCompanies={inventory?.populated && aba !== "buscar"}
+      initialArea={aba}
+      write={write}
+      commercial={write && canUseModule(session, "contacts", true)}
+      canExport={
+        write &&
+        canUseModule(session, "contacts") &&
+        hasPermission(session, "exportContacts")
+      }
       initialReports={aba === "resultados"}
       manage={manage}
-      mailbox={canUseModule(session,"mailbox",true) && await mailboxEnabled(session.organizationId)}
+      mailbox={
+        canUseModule(session, "mailbox", true) &&
+        (await mailboxEnabled(session.organizationId))
+      }
       campaigns={manage && (await campaignsEnabled(session.organizationId))}
       billing={manage && asaasEnabled()}
       agenda={agendaEnabled()}

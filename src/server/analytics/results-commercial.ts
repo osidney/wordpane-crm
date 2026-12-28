@@ -138,7 +138,7 @@ export async function prospectingResults(
     services: Group[]; sources: Group[]; searches: Group[];
   }[]>`
     with first_touches as (
-      select distinct on(d.company_id) d.company_id,d.search_id,d.service,d.found_at
+      select distinct on(d.company_id) d.company_id,d.search_id,d.service,d.found_at,d.sources[1] as origin
       from prospect_discovery d
       where d.organization_id=${org} and d.found_at>=${period.previousStart.toISOString()}::timestamptz and d.found_at<least(${period.end.toISOString()}::timestamptz,now())
         and not exists(select 1 from prospect_discovery older where older.organization_id=d.organization_id and older.company_id=d.company_id and older.found_at<${period.previousStart.toISOString()}::timestamptz)
@@ -147,7 +147,8 @@ export async function prospectingResults(
       select c.id,c.name as label,t.search_id,t.found_at,
         coalesce(nullif(btrim(t.service),''),'Sem serviço') as service,
         coalesce(nullif(btrim(s.spec->>'query'),''),'Busca sem termo') as query,
-        case when jsonb_typeof(s.spec->'sources')='array' then
+        case when nullif(btrim(t.origin),'') is not null then btrim(t.origin)
+          when jsonb_typeof(s.spec->'sources')='array' then
           case when jsonb_array_length(s.spec->'sources')=1 then coalesce(s.spec->'sources'->>0,'unknown')
             when jsonb_array_length(s.spec->'sources')>1 then 'multiple' else 'unknown' end
           else 'unknown' end as source,
@@ -158,13 +159,28 @@ export async function prospectingResults(
       join prospect_company c on c.organization_id=${org} and c.id=t.company_id
       join prospect_search s on s.organization_id=c.organization_id and s.id=t.search_id
     ), tracked as (
-      select c.*,
-        ${showLeadOutcomes ? sql`c.lead_id is not null and c.converted_at>=c.found_at and c.converted_at<c.cutoff` : sql`false`} as linked,
-        ${showLeadOutcomes ? sql`c.converted_at>=c.found_at and c.converted_at<c.cutoff and exists(
-          select 1 from lead_stage_event e where e.organization_id=${org} and e.lead_id=c.lead_id
-            and not e.approximate and e.to_stage_kind='won'
-            and (e.occurred_at at time zone 'UTC')>=c.converted_at and (e.occurred_at at time zone 'UTC')<c.cutoff)` : sql`false`} as won
-      from cohort c
+      -- A coorte continua sendo de empresas. Agregar os resultados antes de agrupar
+      -- por origem evita contar várias vendas ou serviços da mesma empresa em dobro.
+      select c.*,outcome.linked,outcome.won
+      from cohort c cross join lateral (
+        ${showLeadOutcomes ? sql`
+          select count(*)>0 as linked,
+            coalesce(bool_or(exists(
+              select 1 from lead_stage_event e where e.organization_id=${org} and e.lead_id=deal.lead_id
+                and not e.approximate and e.to_stage_kind='won'
+                and (e.occurred_at at time zone 'UTC')>=deal.converted_at
+                and (e.occurred_at at time zone 'UTC')<c.cutoff
+            )),false) as won
+          from (
+            select d.lead_id,d.converted_at from prospect_deal d
+              where d.organization_id=${org} and d.company_id=c.id
+            union all
+            select c.lead_id,c.converted_at where c.lead_id is not null and not exists(
+              select 1 from prospect_deal d where d.organization_id=${org} and d.company_id=c.id and d.lead_id=c.lead_id
+            )
+          ) deal where deal.converted_at>=c.found_at and deal.converted_at<c.cutoff`
+          : sql`select false as linked,false as won`}
+      ) outcome
     ), dimensions as (
       select 'service' as kind, lower(service) as key, service as group_label, tracked.* from tracked where current
       union all select 'source',source,source,tracked.* from tracked where current

@@ -2,6 +2,7 @@
 import { RecordLabels } from "@/components/record-labels";
 
 import {ContactLabels} from "@/components/contact-labels"
+import { CommercialBatch } from "./commercial-batch";
 import { CadencePanel } from "./cadence";
 import { WhatsApp } from "@/components/channel-icons";
 import { MaskedInput } from "@/components/ui/masked-input";
@@ -94,6 +95,7 @@ export function CompanyDetail({
   const [active, setActive] = useState<"human" | "ai" | "funnel" | "campaign" | null>(
     initialAction ?? null,
   );
+  const [commercialOpened, setCommercialOpened] = useState(false);
   const [campaignOpened, setCampaignOpened] = useState(false);
   const dataSection = useRef<HTMLDetailsElement>(null);
   const permissionSection = useRef<HTMLDetailsElement>(null);
@@ -211,6 +213,12 @@ export function CompanyDetail({
   )?.name;
   return (
     <section className={s.companyProfile} aria-label="Ficha da empresa">
+      {commercialOpened && <CommercialBatch
+        ids={[company.id]}
+        initialService={company.leadId ? "" : company.services[0] || ""}
+        onClose={() => setCommercialOpened(false)}
+        onDone={() => { setActive(null); onRefresh(); }}
+      />}
       <header className={`${s.companyProfileHeader} wp-metric`}>
         <div className={s.companyProfileTop}>
           <span>
@@ -355,6 +363,18 @@ export function CompanyDetail({
             <BriefcaseBusiness aria-hidden size={19} />
             Adicionar ao funil de vendas
           </button>
+        )}
+        {company.status !== "discarded" && (
+          <button type="button" data-action="lead" className={`${s.companyAction} wp-metric`}
+            onClick={() => setCommercialOpened(true)}>
+            <BriefcaseBusiness aria-hidden size={19} />
+            {company.leadId ? "Novo serviço" : "Negociação por serviço"}
+          </button>
+        )}
+        {company.contactId && company.leadId && (
+          <Link className={`${s.companyAction} wp-metric`} href={"/contatos/servicos?contato=" + encodeURIComponent(company.contactId)}>
+            <ListChecks aria-hidden size={19} /> Serviços e negócios
+          </Link>
         )}
         {agenda && conversationLink && (
           <Link className={`${s.companyAction} wp-metric`} href={conversationLink + "&acao=agendar"}>
@@ -572,8 +592,10 @@ export function CompanyDetail({
               )}
             {existing?.leadId && (
               <p className={s.meta}>
-                O contato já possui uma negociação. A conversão usará a etapa
-                atual.
+                O contato já possui uma negociação. Para manter o cartão atual e vender outro serviço, use{" "}
+                <button type="button" className={s.link} onClick={() => setCommercialOpened(true)}>
+                  Negociação por serviço
+                </button>.
               </p>
             )}
             <Notice message={pipeline.error} error />

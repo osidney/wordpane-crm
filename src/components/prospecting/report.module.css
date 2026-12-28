@@ -321,3 +321,35 @@
   .switch { width: 100%; }
   .switch button { flex: 1; min-height: 2.25rem; }
 }
+
+.rate {
+  display:flex;
+  gap:.65rem;
+  align-items:center;
+  font-size:.77rem;
+  color:var(--text-2);
+  padding:0 1rem 1rem;
+}
+.rate > div {
+  flex:1;
+  background:var(--border);
+  border-radius:1rem;
+  height:.35rem;
+  overflow:hidden;
+}
+.rate i {display:block;height:100%;background:var(--accent);border-radius:1rem;}
+.rate strong {font-variant-numeric:tabular-nums;color:var(--accent-ink);}
+.outcomes[data-finance=false] {grid-template-columns:repeat(3,minmax(0,1fr));}
+.sort {
+  background:var(--bg);
+  color:var(--text);
+  font-size:.82rem;
+  border:1px solid var(--border);
+  border-radius:.65rem;
+  padding:.5rem .7rem;
+  min-width:0;
+  margin-left:auto;
+}
+@media(max-width:560px){
+  .sort {width:100%;}
+}

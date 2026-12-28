@@ -1,0 +1,132 @@
+.radar {
+  container: radar / inline-size;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+  min-width:0;
+  font-size:13px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.hero, .head, .line, .actions, .tabs, .check, .item a, .head h3, .hero strong, .advice strong {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.hero, .head, .line, .actions {flex-wrap:wrap}
+.hero, .head {justify-content:space-between}
+.hero {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  color:white;
+  border-radius:17px;
+  background:var(--wp-advisor-bg);
+  padding:23px 26px;
+  gap:16px;
+}
+.hero::before {
+  position:absolute;
+  content:"";
+  inset:0;
+  z-index:-1;
+  background:repeating-radial-gradient(circle at 70% 95%,transparent 0 34px, #ffffff17 35px 36px, transparent 37px 48px);
+  mask-image:linear-gradient(90deg,transparent 25%,#000 70%,transparent 99%);
+}
+.hero strong {font-size:12px;font-weight:640}
+.hero h2 {font-size:clamp(21px,2.2vw,25px);line-height:1.25;letter-spacing:-.8px;font-weight:730;margin:8px 0 5px}
+.column {min-width:0}
+.layout {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(275px,29%);
+  align-items:start;
+  gap:16px;
+}
+.panel {
+  min-width:0;
+  background:var(--bg-raised);
+  border:1px solid var(--border);
+  border-radius:17px;
+  box-shadow:0 2px 4px #16294405;
+}
+.head {padding:17px 20px 12px;min-height:60px}
+.head h3 {font-size:16px;font-weight:690;letter-spacing:-.4px}
+.head svg, .advice strong, .item a, .empty svg {color:var(--accent-text)}
+.tabs {
+  margin:0 20px;
+  border-bottom:1px solid var(--border);
+  gap:20px;
+  overflow:auto;
+}
+.tabs button {
+  white-space:nowrap;
+  color:var(--text-2);
+  font-size:13px;
+  font-weight:610;
+  min-height:42px;
+  border-bottom:3px solid transparent;
+}
+.tabs button[aria-pressed=true] {color:var(--accent-text);border-color:currentColor}
+.tabs button:hover {color:var(--accent-text)}
+.filters {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:10px;
+  padding:15px 20px;
+}
+.filters select {
+  border:1px solid var(--border-strong);
+  border-radius:10px;
+  min-height:38px;
+  background:var(--bg-raised);
+  color:var(--text);
+  min-width:0;
+  padding:7px 10px;
+  text-overflow:ellipsis;
+}
+.filters select:focus-visible {outline:2px solid var(--ring);outline-offset:1px}
+.item, .rule, .form, .empty, .advice {display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.item, .rule, .explain, .empty {border-top:1px solid var(--border);padding:20px}
+.item .actions {margin-top:5px}
+.item h4 {font-size:16px;font-weight:685;letter-spacing:-.3px}
+.item h4 span {font-weight:540;color:var(--text-2)}
+.item blockquote {
+  background:var(--bg-subtle);
+  padding:11px 14px;
+  border-left:3px solid var(--border-strong);
+  border-radius:0 9px 9px 0;
+}
+.line .meta:last-child {margin-left:auto}
+.item a {gap:5px;font-weight:645;font-size:12px}
+.item a:hover {text-decoration:underline}
+.score {font-size:12px;font-weight:630;font-variant-numeric:tabular-nums}
+.meta, .tip, .explain {color:var(--text-2);font-size:12.5px}
+.tip {padding:0 20px 16px}
+.tag, .term {font-size:12px;line-height:1.4;padding:4px 9px;background:var(--accent-tint);color:var(--accent-text);border-radius:9px;font-weight:620}
+.tag[data-request=false] {color:var(--wp-blue);background:color-mix(in srgb,var(--wp-blue) 9%, transparent)}
+.term {background:var(--bg-subtle);color:var(--text-2);font-weight:550}
+.advice {background:var(--accent-tint);border-radius:12px;padding:12px;gap:4px}
+.rule {gap:6px}
+.rule strong {font-size:14px;font-weight:640}
+.rule .actions {margin-top:6px}
+.explain summary {font-weight:630;color:var(--accent-text);cursor:pointer}
+.explain p {margin-top:8px}
+.empty {min-height:245px;place-content:center;justify-items:center;text-align:center;color:var(--text-2)}
+.empty strong {font-size:16px;color:var(--text)}
+.empty p {max-width:48ch}
+.pages {padding:14px 20px;border-top:1px solid var(--border)}
+.form {gap:14px}
+.check {font-size:13px}
+.check input {width:16px;height:16px;flex:none;accent-color:var(--accent-text)}
+@container radar (max-width:850px) {
+  .layout {grid-template-columns:minmax(0,1fr)}
+}
+@container radar (max-width:520px) {
+  .hero, .head, .item, .rule, .explain, .filters {padding:15px}
+  .hero .actions {gap:6px}
+  .hero button {padding-inline:10px}
+  .tabs {margin:0 15px;gap:14px}
+  .tabs button {font-size:12px}
+  .filters {grid-template-columns:minmax(0,1fr)}
+  .item .line .meta:last-child {margin-left:0;flex-basis:100%}
+}

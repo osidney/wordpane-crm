@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import type postgres from "postgres";
 import { getSql } from "@/lib/db";
 import { monthSpend } from "./apify";
-import { source } from "./apify-actors";
+import { enrichmentSource as source } from "./apify-actors";
 import { CompanyError, discoveryKeys } from "./company-model";
 import {
   field,

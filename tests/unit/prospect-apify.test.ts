@@ -59,6 +59,17 @@ describe("Coleta de oportunidades com Apify", () => {
       "clockworks~tiktok-scraper",
       "streamers~youtube-scraper",
       "apify~google-search-scraper",
+      "gazidev~brazil-cnpj-leads",
+      "piotrv1001~bing-maps-scraper",
+      "themineworks~ifood-scraper",
+      "karamelo~mercadolivre-scraper-brasil-portugues",
+      "dadocerto~olx-brasil-scraper",
+      "nexuscortex~threads-search-scraper",
+      "apidojo~tweet-scraper",
+      "scrapefy~pinterest-scraper",
+      "shelfscan~reddit-search-scraper",
+      "socialscrapers~facebook-ads-library-scraper",
+      "tagadanar~linkedin-jobs-scraper",
     ]);
     expect(
       buildActor("instagram", {

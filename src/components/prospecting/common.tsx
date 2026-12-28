@@ -1,16 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import { sources } from "@/lib/prospect-source-options";
 import styles from "./prospecting.module.css";
 
-export const sources = {
-  maps: "Google Maps",
-  website: "Sites",
-  linkedin: "LinkedIn",
-  instagram: "Instagram",
-  facebook: "Facebook",
-  tiktok: "TikTok",
-  youtube: "YouTube",
-};
+export { sources };
 export const modes = {
   task: "Contato humano · criar tarefa",
   review: "IA · preparar mensagem para revisão",
@@ -34,6 +27,15 @@ export const companyStatuses = {
   discarded: "Descartada",
 };
 export type Search = {
+  collectOnly?: boolean;
+  details?: {
+    source: keyof typeof sources;
+    status: keyof typeof searchStatuses | "starting";
+    found: number;
+    error: string | null;
+    cost: number | null;
+    cap: number;
+  }[];
   enrichSites?: boolean;
   specialistName?: string;
   specialistRevision?: number;
@@ -87,6 +89,7 @@ export type Match = {
   lastInteraction: string | null;
 };
 export type SearchOrigin = {
+  sources?:(keyof typeof sources)[];
   searchId: string;
   query: string | null;
   location: string | null;

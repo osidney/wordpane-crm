@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseBody } from "@/lib/api";
 import { convertSchema } from "@/server/prospecting/company-model";
+import { checkCommercialAccess } from "@/server/prospecting/commercial-batch";
 import { convertCompany } from "@/server/prospecting/company-conversion";
 import {
   companyRoute,
@@ -10,6 +11,7 @@ import {
 
 export const POST = companyRoute(
   async (session, req, { params }: CompanyParams) => {
+    checkCommercialAccess(session, true);
     const { id } = await params;
     if (!z.uuid().safeParse(id).success) return invalidId();
     const body = await parseBody(req, convertSchema);

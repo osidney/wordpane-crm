@@ -1,4 +1,5 @@
 "use client";
+import { sources, type ProspectSource } from "@/lib/prospect-source-options";
 import { channels } from "@/lib/prospect-cadence";
 import { objections, type AttemptMetric } from "@/lib/attempt-review";
 import { Metric, MetricGrid } from "@/components/ui/metric";
@@ -13,12 +14,15 @@ import {
   Building2,
   Search,
   Target,
+  CircleCheckBig,
+  Network,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usd, when } from "./common";
 import s from "./report.module.css";
 
-type ReportRow = {
+export type ReportRow = {
+  source?: ProspectSource | null;
   searchId: string | null;
   service: string;
   query: string | null;
@@ -33,7 +37,7 @@ type ReportRow = {
   converted: number;
   meetings: number;
   won: number;
-  revenueCents: number;
+  revenueCents: number | null;
   costUsd: number | null;
   costPerCompanyUsd: number | null;
   costPerQualifiedUsd: number | null;
@@ -55,6 +59,7 @@ export type ReportData = {
   total: ReportRow;
   bySearch: ReportRow[];
   byService: ReportRow[];
+  bySource?: ReportRow[];
 };
 type Status = "new" | "qualified" | "discarded";
 type Open = (row: ReportRow, status?: Status) => void;
@@ -87,7 +92,18 @@ function ResultCard({ row, onOpen }: { row: ReportRow; onOpen: Open }) {
     <article className={s.card}>
       <header className={s.cardHead}>
         <div>
-          <h3>{row.searchId ? row.query : row.service}</h3>
+          <h3 className={s.metricTitle}>
+            {row.source ? (
+              <>
+                <Network size={17} aria-hidden />
+                {sources[row.source] ?? row.source}
+              </>
+            ) : row.searchId ? (
+              row.query
+            ) : (
+              row.service
+            )}
+          </h3>
           <p>
             {row.searchId
               ? [row.service, row.location].filter(Boolean).join(" · ")
@@ -144,7 +160,7 @@ function ResultCard({ row, onOpen }: { row: ReportRow; onOpen: Open }) {
           </div>
         </div>
       </div>
-      <dl className={s.outcomes}>
+      <dl className={s.outcomes} data-finance={row.revenueCents !== null}>
         <div>
           <dt>Negociações</dt>
           <dd>{row.converted}</dd>
@@ -157,11 +173,27 @@ function ResultCard({ row, onOpen }: { row: ReportRow; onOpen: Open }) {
           <dt>Vendas</dt>
           <dd>{row.won}</dd>
         </div>
-        <div>
-          <dt>Receita recebida</dt>
-          <dd>{money.format(row.revenueCents / 100)}</dd>
-        </div>
+        {row.revenueCents !== null && (
+          <div>
+            <dt>Receita recebida</dt>
+            <dd>{money.format(row.revenueCents / 100)}</dd>
+          </div>
+        )}
       </dl>
+      <div className={s.rate}>
+        <span>Conversão em vendas</span>
+        <div aria-hidden>
+          <i
+            style={{
+              width:
+                (row.converted ? (100 * row.won) / row.converted : 0) + "%",
+            }}
+          />
+        </div>
+        <strong>
+          {row.converted ? percent.format(row.won / row.converted) : "—"}
+        </strong>
+      </div>
       <details className={s.detail}>
         <summary>Custos e indicadores</summary>
         <dl>
@@ -177,12 +209,6 @@ function ResultCard({ row, onOpen }: { row: ReportRow; onOpen: Open }) {
             <dt>Qualificadas na lista</dt>
             <dd>
               {row.listed ? percent.format(row.qualified / row.listed) : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt>Vendas por negociação</dt>
-            <dd>
-              {row.converted ? percent.format(row.won / row.converted) : "—"}
             </dd>
           </div>
           <div>
@@ -217,16 +243,45 @@ export function ProspectReport({
   data: ReportData;
   onOpen: Open;
 }) {
-  const [mode, setMode] = useState<"service" | "search">("service");
+  const [mode, setMode] = useState<"service" | "search" | "source">("service");
   const [service, setService] = useState("");
+  const [source, setSource] = useState("");
+  const [sort, setSort] = useState("listed");
   const [limit, setLimit] = useState(10);
-  const selected = data.byService.find((r) => r.service === service);
+  const bySource = data.bySource ?? [];
+  const selected =
+    mode === "source"
+      ? bySource.find((r) => r.source === source)
+      : data.byService.find((r) => r.service === service);
   const total = selected || data.total;
-  const rows = (mode === "search" ? data.bySearch : data.byService).filter(
-    (r) =>
-      !selected ||
-      r.service.toLocaleLowerCase("pt-BR") ===
-        selected.service.toLocaleLowerCase("pt-BR"),
+  const rows = (
+    mode === "source"
+      ? bySource
+      : mode === "search"
+        ? data.bySearch
+        : data.byService
+  )
+    .filter(
+      (r) =>
+        !selected ||
+        (mode === "source"
+          ? r.source === selected.source
+          : r.service.toLocaleLowerCase("pt-BR") ===
+            selected.service.toLocaleLowerCase("pt-BR")),
+    )
+    .sort((a, b) => {
+      if (sort === "revenue")
+        return (b.revenueCents ?? 0) - (a.revenueCents ?? 0);
+      if (sort === "won") return b.won - a.won;
+      if (sort === "cost")
+        return (
+          (a.costPerCompanyUsd ?? Infinity) - (b.costPerCompanyUsd ?? Infinity)
+        );
+      return b.listed - a.listed;
+    });
+  const unattributed = Math.max(
+    0,
+    data.total.converted - bySource.reduce((n, r) => n + r.converted, 0),
   );
   return (
     <section className={s.report} aria-label="Resultados da prospecção">
@@ -235,27 +290,54 @@ export function ProspectReport({
           <h2>Resultados da prospecção</h2>
           <p>
             {searches(total.searchCount)} ·{" "}
-            {selected ? selected.service : "Todos os serviços"}
+            {selected?.source
+              ? sources[selected.source]
+              : selected?.service ||
+                (mode === "source" ? "Todas as fontes" : "Todos os serviços")}
           </p>
         </div>
-        <label>
-          Serviço
-          <select
-            aria-label="Serviço"
-            value={selected?.service || ""}
-            onChange={(e) => {
-              setService(e.target.value);
-              setLimit(10);
-            }}
-          >
-            <option value="">Todos os serviços</option>
-            {data.byService.map((r) => (
-              <option key={r.service} value={r.service}>
-                {r.service}
-              </option>
-            ))}
-          </select>
-        </label>
+        {mode === "source" ? (
+          <label>
+            Fonte
+            <select
+              aria-label="Fonte"
+              value={selected?.source || ""}
+              onChange={(e) => {
+                setSource(e.target.value);
+                setLimit(10);
+              }}
+            >
+              <option value="">Todas as fontes</option>
+              {bySource.map(
+                (r) =>
+                  r.source && (
+                    <option key={r.source} value={r.source}>
+                      {sources[r.source] ?? r.source}
+                    </option>
+                  ),
+              )}
+            </select>
+          </label>
+        ) : (
+          <label>
+            Serviço
+            <select
+              aria-label="Serviço"
+              value={selected?.service || ""}
+              onChange={(e) => {
+                setService(e.target.value);
+                setLimit(10);
+              }}
+            >
+              <option value="">Todos os serviços</option>
+              {data.byService.map((r) => (
+                <option key={r.service} value={r.service}>
+                  {r.service}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <MetricGrid>
         {[
@@ -272,12 +354,17 @@ export function ProspectReport({
             value: total.converted,
             Icon: BriefcaseBusiness,
           },
-          {
-            label: "Receita recebida",
-            tone: "revenue",
-            value: money.format(total.revenueCents / 100),
-            Icon: Banknote,
-          },
+          { label: "Vendas", value: total.won, Icon: CircleCheckBig },
+          ...(total.revenueCents !== null
+            ? [
+                {
+                  label: "Receita recebida",
+                  tone: "revenue",
+                  value: money.format(total.revenueCents / 100),
+                  Icon: Banknote,
+                },
+              ]
+            : []),
         ].map(({ Icon, label, tone, value }) => (
           <Metric
             key={label}
@@ -294,16 +381,32 @@ export function ProspectReport({
           />
         ))}
       </MetricGrid>
-      {!!data.attempts?.length && <AttemptSummary rows={data.attempts} />}
-      {!!data.cadence?.length && <CadenceOverview rows={data.cadence} />}
       <div className={s.sectionHead}>
         <h3>
-          {mode === "service"
-            ? "Resultados por serviço"
-            : "Resultados por busca"}
+          {mode === "source"
+            ? "Resultados por fonte"
+            : mode === "service"
+              ? "Resultados por serviço"
+              : "Resultados por busca"}
         </h3>
+        <select
+          className={s.sort}
+          aria-label="Ordenar resultados"
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value);
+            setLimit(10);
+          }}
+        >
+          <option value="listed">Mais empresas</option>
+          <option value="won">Mais vendas</option>
+          {total.revenueCents !== null && (
+            <option value="revenue">Maior receita</option>
+          )}
+          <option value="cost">Menor custo por empresa</option>
+        </select>
         <div className={s.switch} aria-label="Agrupar resultados">
-          {(["service", "search"] as const).map((k) => (
+          {(["service", "source", "search"] as const).map((k) => (
             <button
               type="button"
               key={k}
@@ -313,7 +416,11 @@ export function ProspectReport({
                 setLimit(10);
               }}
             >
-              {k === "service" ? "Por serviço" : "Por busca"}
+              {k === "source"
+                ? "Por fonte"
+                : k === "service"
+                  ? "Por serviço"
+                  : "Por busca"}
             </button>
           ))}
         </div>
@@ -323,7 +430,7 @@ export function ProspectReport({
           <div className={s.cards}>
             {rows.slice(0, limit).map((row) => (
               <ResultCard
-                key={row.searchId || row.service}
+                key={row.source || row.searchId || row.service}
                 row={row}
                 onOpen={onOpen}
               />
@@ -338,19 +445,37 @@ export function ProspectReport({
       ) : (
         <div className={s.empty}>
           <Search size={22} />
-          <strong>Nenhuma busca para analisar</strong>
-          <p>Os resultados aparecerão depois da primeira busca de empresas.</p>
+          <strong>
+            {mode === "source"
+              ? "Nenhuma fonte identificada"
+              : "Nenhuma busca para analisar"}
+          </strong>
+          <p>
+            {mode === "source"
+              ? "Buscas antigas com várias fontes podem não ter uma origem registrada."
+              : "Os resultados aparecerão depois da primeira busca de empresas."}
+          </p>
         </div>
       )}
-      {rows.length > 0 && (
-        <p className={s.note}>
-          Cada empresa conta uma vez por serviço e uma vez no total.
-          Negociações, reuniões, vendas e recebimentos ficam com a primeira
-          busca que encontrou a empresa, inclusive após sua retirada da lista. O
-          custo considera as buscas com valor informado pela Apify e aparece
-          quando todas as fontes informam o valor.
+      <div className={s.note}>
+        <p>
+          Cada empresa conta uma vez em cada grupo e no total. Cada negociação
+          pertence a um serviço e à busca que a originou, mesmo após a retirada
+          da lista.
         </p>
-      )}
+        {mode === "source" && (
+          <p>
+            Usamos a primeira fonte registrada em cada descoberta. Negociações
+            sem fonte identificada no total geral · {unattributed}.
+          </p>
+        )}
+        <p>
+          O custo aparece quando todas as execuções do grupo informam o valor à
+          Apify.
+        </p>
+      </div>
+      {!!data.attempts?.length && <AttemptSummary rows={data.attempts} />}
+      {!!data.cadence?.length && <CadenceOverview rows={data.cadence} />}
     </section>
   );
 }

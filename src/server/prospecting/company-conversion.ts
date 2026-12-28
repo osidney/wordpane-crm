@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { notLabContact } from "@/server/analytics/shared";
 import { publish } from "@/server/events/bus";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { companyPhone, CompanyError, type Conversion } from "./company-model";
@@ -15,10 +16,22 @@ export async function convertCompany(
 ) {
   const db = getDb();
   const result = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${org + ":prospect-commercial"},0))`,
+    );
+    const [actor] = await tx.execute(
+      sql`select id from member where organization_id=${org} and user_id=${userId} and not team_invitation_pending for share`,
+    );
+    if (!actor) throw new CompanyError(403, "Acesso indisponível.");
     const [p] = await tx.execute(
       sql`select * from prospect_company where organization_id=${org} and id=${id} for update`,
     );
     if (!p) throw new CompanyError(404, "Empresa não encontrada.");
+    if (input.contactId && p.contact_id && p.contact_id !== input.contactId)
+      throw new CompanyError(
+        409,
+        "Revise o contato que já está vinculado à empresa.",
+      );
     if (p.lead_id && p.contact_id)
       return {
         leadId: String(p.lead_id),
@@ -39,11 +52,13 @@ export async function convertCompany(
       throw new CompanyError(422, "Selecione uma etapa aberta do funil.");
     const selectedOwner = input.ownerId ?? p.owner_id ?? null;
     const [owner] =
-      await tx.execute(sql`select id from member where organization_id=${org} and
+      await tx.execute(sql`select id from member where organization_id=${org} and not team_invitation_pending and
       (id=${selectedOwner} or (${selectedOwner}::text is null and user_id=${userId})) limit 1`);
     if (!owner)
       throw new CompanyError(422, "Selecione um responsável da equipe.");
-    const phone = companyPhone((p.whatsapp || p.phone) as string | null),
+    const phone =
+        companyPhone(p.whatsapp as string | null) ??
+        companyPhone(p.phone as string | null),
       email = String(p.email ?? "")
         .trim()
         .toLowerCase();
@@ -51,7 +66,7 @@ export async function convertCompany(
     let contactId: string;
     if (selected) {
       const [contact] = await tx.execute(
-        sql`select id from contact where organization_id=${org} and id=${selected} and archived_at is null for update`,
+        sql`select id from contact where organization_id=${org} and id=${selected} and archived_at is null and wa_identity not like '%@g.us' and ${notLabContact(schema.contact.id)} for update`,
       );
       if (!contact) throw new CompanyError(422, "Contato indisponível.");
       contactId = selected;
@@ -66,7 +81,7 @@ export async function convertCompany(
         sql`select pg_advisory_xact_lock(hashtextextended(${org + ":prospect-contact:" + identity},0))`,
       );
       const matches =
-        await tx.execute(sql`select id from contact where organization_id=${org} and archived_at is null and
+        await tx.execute(sql`select id from contact where organization_id=${org} and archived_at is null and wa_identity not like '%@g.us' and ${notLabContact(schema.contact.id)} and
         ((${phone}::text is not null and regexp_replace(phone,'[^0-9]','','g')=${phone}) or
         (${email}<>'' and lower(coalesce(ficha->>'E-mail',ficha->>'email',ficha->>'Email'))=${email})) order by id limit 2 for update`);
       if (matches.length > 1)
@@ -97,7 +112,7 @@ export async function convertCompany(
         const [existing] = inserted
           ? [inserted]
           : await tx.execute(sql`select id from contact where organization_id=${org} and
-          channel='whatsapp' and wa_identity=${identity} and archived_at is null for update`);
+          channel='whatsapp' and wa_identity=${identity} and archived_at is null and wa_identity not like '%@g.us' and ${notLabContact(schema.contact.id)} for update`);
         if (!existing)
           throw new CompanyError(
             409,
@@ -113,7 +128,8 @@ export async function convertCompany(
         scoped(
           schema.lead.organizationId,
           org,
-          eq(schema.lead.isPrimary, true), eq(schema.lead.contactId, contactId),
+          eq(schema.lead.isPrimary, true),
+          eq(schema.lead.contactId, contactId),
         ),
       )
       .for("update");
@@ -147,7 +163,8 @@ export async function convertCompany(
         "O contato acabou de receber uma negociação. Atualize e tente novamente.",
       );
     const [other] = await tx.execute(
-      sql`select id from prospect_company where organization_id=${org} and lead_id=${leadId} and id<>${id}`,
+      sql`select id from prospect_company where organization_id=${org} and lead_id=${leadId} and id<>${id}
+        union all select company_id from prospect_deal where organization_id=${org} and lead_id=${leadId} and company_id<>${id}`,
     );
     if (other)
       throw new CompanyError(
@@ -155,8 +172,29 @@ export async function convertCompany(
         "Essa negociação já está vinculada a outra empresa ou unidade.",
       );
     const [origin] = await tx.execute(
-      sql`select service from prospect_discovery where organization_id=${org} and company_id=${id} and removed_at is null order by found_at,search_id limit 1`,
+      sql`select service,search_id from prospect_discovery where organization_id=${org} and company_id=${id} and removed_at is null order by found_at,search_id limit 1`,
     );
+    const service =
+      String(
+        origin?.service || existing?.serviceName || "Negociação principal",
+      ).trim() || "Negociação principal";
+    if (
+      existing?.serviceName &&
+      existing.serviceName.trim().toLowerCase() !== service.toLowerCase()
+    )
+      throw new CompanyError(
+        409,
+        "O cartão principal trata de outro serviço. Use Negociação por serviço para manter os dois separados.",
+      );
+    const [attribution] =
+      await tx.execute(sql`insert into prospect_deal(organization_id,company_id,contact_id,lead_id,search_id,service,actor_id)
+      values (${org},${id},${contactId},${leadId},${origin?.search_id ?? null},${service},${userId})
+      on conflict do nothing returning lead_id`);
+    if (!attribution)
+      throw new CompanyError(
+        409,
+        "Já existe uma negociação vinculada para esse serviço.",
+      );
     const title = String(
       input.nextAction ??
         p.next_action ??
@@ -170,6 +208,13 @@ export async function convertCompany(
       await tx
         .update(schema.lead)
         .set({
+          ...(created
+            ? {
+                dealTitle: service,
+                serviceName: service,
+                dealOwnerId: nextOwner,
+              }
+            : {}),
           nextAction: title,
           nextDue: due,
           nextOwner,
@@ -179,28 +224,24 @@ export async function convertCompany(
         .where(
           scoped(schema.lead.organizationId, org, eq(schema.lead.id, leadId)),
         );
-      await tx
-        .insert(schema.leadActivity)
-        .values({
-          id: randomUUID(),
-          leadId,
-          actorId: userId,
-          kind: "scheduled",
-          body: title,
-          due,
-        });
-    }
-    await tx
-      .insert(schema.leadActivity)
-      .values({
+      await tx.insert(schema.leadActivity).values({
         id: randomUUID(),
         leadId,
         actorId: userId,
-        kind: "note",
-        body: ["Prospecção · " + p.name, origin?.service, p.notes]
-          .filter(Boolean)
-          .join("\n"),
+        kind: "scheduled",
+        body: title,
+        due,
       });
+    }
+    await tx.insert(schema.leadActivity).values({
+      id: randomUUID(),
+      leadId,
+      actorId: userId,
+      kind: "note",
+      body: ["Prospecção · " + p.name, origin?.service, p.notes]
+        .filter(Boolean)
+        .join("\n"),
+    });
     await tx.execute(sql`update prospect_company set contact_id=${contactId},lead_id=${leadId},converted_at=now(),status='qualified',
       owner_id=${existing?.nextOwner ?? nextOwner},next_action=${existing?.nextAction ?? title},
       next_due=${existing?.nextDue?.toISOString() ?? due.toISOString()},updated_at=now() where organization_id=${org} and id=${id}`);
