@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 6.6.1
+
+- O GitHub Actions publica imagens Linux AMD64 do CRM e do agente Elo no GHCR. Os perfis Dokploy usam as imagens prontas, sem compilar o código em cada servidor.
+- A distribuição pela Área de Clientes recebe os identificadores imutáveis das duas imagens após as verificações da versão. O modo manual pode validar o Elo sem iniciar a distribuição.
+- Para atualizar, confirme a permissão de leitura dos dois pacotes no servidor. A compilação local segue disponível para desenvolvimento. Esta versão não altera o banco do CRM.
+
 ## 6.6.0
 
 - A Prospecção reúne visão geral, extrator de leads, empresas, listas, radar, abordagens, cadências e resultados. A extração começa no modo de coleta, com limites por fonte e orçamento mensal.

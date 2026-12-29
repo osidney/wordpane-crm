@@ -1,4 +1,4 @@
-# Perfil de atualização por imagem publicada. O CRM vem do GHCR e a Elo continua sendo compilada.
+# Distribuição da plataforma com as imagens publicadas do CRM e do Elo.
 services:
   app:
     extends:

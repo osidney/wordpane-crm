@@ -10,6 +10,7 @@ As versões [4.0.0](../CHANGELOG.md#400) e [4.7.0](../CHANGELOG.md#470) estão i
 
 | Publicação | Destaque | Notas por versão |
 |---|---|---|
+| [6.6.1](https://github.com/osidney/wordpane-crm/releases/tag/v6.6.1) | Imagens do CRM e do Elo prontas para distribuição pelo Dokploy | [6.6.1](../CHANGELOG.md#661) |
 | [6.6.0](https://github.com/osidney/wordpane-crm/releases/tag/v6.6.0) | Extrator com 18 fontes, listas, Radar de oportunidades e conversão por serviço | [6.6.0](../CHANGELOG.md#660) |
 | [6.0.0](https://github.com/osidney/wordpane-crm/releases/tag/v6.0.0) | Vários serviços e negociações por contato, conversas em grupo e painel de negócios | [6.0.0](../CHANGELOG.md#600) · [5.7.2](../CHANGELOG.md#572) · [5.7.1](../CHANGELOG.md#571) · [5.7.0](../CHANGELOG.md#570) · [5.6.0](../CHANGELOG.md#560) · [5.5.4](../CHANGELOG.md#554) · [5.5.3](../CHANGELOG.md#553) · [5.5.2](../CHANGELOG.md#552) · [5.5.1](../CHANGELOG.md#551) · [5.5.0](../CHANGELOG.md#550) · [5.4.0](../CHANGELOG.md#540) · [5.3.1](../CHANGELOG.md#531) · [5.3.0](../CHANGELOG.md#530) · [5.2.0](../CHANGELOG.md#520) |
 

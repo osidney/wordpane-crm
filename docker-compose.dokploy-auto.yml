@@ -20,22 +20,22 @@ services:
       - ./src/server/doctor/init-env.ts:/run/wordpane-init-env.ts:ro
   app:
     extends:
-      file: docker-compose.yml
-      service: app
-    entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "app", "wordpanecrm-entrypoint.sh"]
+      file: docker-compose.crm-runtime.yml
+      service: app-dokploy
+    image: ${WORDPANE_CRM_IMAGE:-ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-6.6.1}}}
+    pull_policy: ${WORDPANE_PULL_POLICY:-always}
     environment:
       AGENDA: ${AGENDA:-on}
       ASAAS: ${ASAAS:-on}
       UAZAPI_ENABLED: ${UAZAPI_ENABLED:-true}
       CHANNELS: ${CHANNELS:-whatsapp,instagram,messenger,tiktok}
-    command: ["sh", "-c", "node migrate.mjs && node server.js"]
-    volumes:
-      - vocero_secrets:/run/wordpane-secrets:ro
-      - ./docker/dokploy/load-secrets.sh:/run/wordpane-load-secrets.sh:ro
   nea:
     extends:
-      file: docker-compose.yml
+      file: docker-compose.crm-runtime.yml
       service: nea
+    # Compatibilidade com releases anteriores ao envio do digest do Elo.
+    image: ${WORDPANE_ELO_IMAGE:-ghcr.io/osidney/wordpane-elo@sha256:c20f0ea69bb7927b53323a5161f8cd1c60d7d741b989bec87a6ee9acf86d4af0}
+    pull_policy: ${WORDPANE_ELO_PULL_POLICY:-always}
     entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "nea"]
     command: ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
     volumes:

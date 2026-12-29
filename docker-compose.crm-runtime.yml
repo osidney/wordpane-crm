@@ -80,3 +80,19 @@ services:
     volumes:
       - vocero_secrets:/run/wordpane-secrets:ro
       - ./docker/dokploy/load-secrets.sh:/run/wordpane-load-secrets.sh:ro
+  nea:
+    restart: unless-stopped
+    environment:
+      CRM_BASE_URL: http://app:3000
+      CRM_BOT_API_KEY: ${BOT_API_KEY:-}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/vocero
+      DATABASE_SCHEMA: nea
+      # 036 — Sin LLM_API_KEY: Nea piensa por el CRM (/api/bot/llm) con la
+      # llave de Ajustes → IA y el modelo que elegiste ahí. Este es solo el
+      # de respaldo, si el CRM todavía no tiene modelo.
+      LLM_MODEL: ${OPENROUTER_MODEL:-z-ai/glm-5.3-flash}
+      # Mientras pruebas: tu número. Vacía = Nea le contesta a todos.
+      ALLOWED_WA_IDS: ${ALLOWED_WA_IDS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy

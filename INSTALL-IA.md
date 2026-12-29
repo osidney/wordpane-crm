@@ -1,6 +1,6 @@
 # Instalação do WordPane CRM
 
-Use o [guia de teste local](docs/teste-local.md) para experimentar a interface no computador. Para uma implantação no Dokploy, escolha entre usar a imagem de uma versão e compilar o código do repositório.
+Use o [guia de teste local](docs/teste-local.md) para experimentar a interface no computador. Os perfis do Dokploy usam imagens já publicadas do CRM e do Elo. A compilação local continua disponível para desenvolvimento.
 
 ## Compatibilidade de instalações existentes
 
@@ -10,7 +10,7 @@ Na versão 5.1.6, o processo da aplicação usa o usuário interno `wordpanecrm`
 
 ## Imagem versionada no Dokploy
 
-1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Para a versão `6.6.0`, confirme a disponibilidade da imagem `ghcr.io/osidney/wordpane-crm:6.6.0` antes de usar o registro. Na implantação por compilação local, use a referência exata da imagem validada no servidor.
+1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Para a versão `6.6.1`, confirme a disponibilidade da imagem `ghcr.io/osidney/wordpane-crm:6.6.1` antes de usar o registro. Na implantação por compilação local, use a referência exata da imagem validada no servidor.
 2. Para baixar o pacote privado, cadastre no registro do Dokploy o host `ghcr.io`, o usuário autorizado no GitHub e uma credencial com acesso de leitura ao pacote. [Autenticação no GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 3. Em um projeto existente, use a imagem escolhida no serviço `app` do Compose, com acesso ao PostgreSQL e ao volume persistente de `/data`. Mantenha o roteamento do domínio para a porta interna 3000. Configure a política de download para permitir que o Docker obtenha a versão escolhida.
 4. Em uma instalação nova, crie também o PostgreSQL 16 com volume no diretório de dados. A agente opcional Elo usa o mesmo banco, no esquema `nea`. O [Compose do projeto](docker-compose.yml) mostra as referências entre os serviços. Quando o Dokploy cuidar do domínio, use seu proxy para o serviço `app`. O serviço Caddy do Compose se destina ao modo de hospedagem com domínio próprio fora do Dokploy.
@@ -19,7 +19,7 @@ Na versão 5.1.6, o processo da aplicação usa o usuário interno `wordpanecrm`
 
 ## Compilação do repositório
 
-Autorize o Dokploy a ler o repositório privado `osidney/wordpane-crm`. Para construir o aplicativo diretamente do código, use o Dockerfile da raiz e o contexto `.`. No modo Compose, a compilação do serviço `app` utiliza esse mesmo Dockerfile. A aplicação resultante usa a porta 3000, o volume `/data` e o PostgreSQL como na instalação por imagem.
+Para construir o aplicativo localmente, use o Dockerfile da raiz e o contexto `.`. No Compose de desenvolvimento (`docker-compose.yml`), a compilação do serviço `app` utiliza esse mesmo Dockerfile. A aplicação resultante usa a porta 3000, o volume `/data` e o PostgreSQL como na instalação por imagem.
 
 O argumento de build `SOURCE_COMMIT` recebe o SHA do commit compilado. Com isso, `/api/health` permite conferir se a aplicação corresponde ao código escolhido. O comando a seguir compila a imagem manualmente em uma cópia do repositório.
 
@@ -27,9 +27,13 @@ O argumento de build `SOURCE_COMMIT` recebe o SHA do commit compilado. Com isso,
 docker build --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" -t wordpane-crm:teste .
 ```
 
-## Autodeploy com segredos por instalação
+## Distribuição com imagens do GHCR
 
-No Dokploy, vincule o repositório à branch desejada e configure `./docker-compose.dokploy-auto.yml` como caminho do Compose. Use o comando padrão do Dokploy. Publique apenas `app` na porta 3000 com Traefik e configure `APP_BASE_URL` com a origem HTTPS. Ative **Create Environment File** e **Autodeploy**.
+O GitHub Actions publica `ghcr.io/osidney/wordpane-crm` e `ghcr.io/osidney/wordpane-elo` para Linux AMD64. A Área de Clientes usa `./docker-compose.dokploy-release.yml`, recebe os dois digests e configura `WORDPANE_CRM_IMAGE` e `WORDPANE_ELO_IMAGE` no formato `ghcr.io/osidney/pacote@sha256:…`. Autorize a leitura no executor do Dokploy e no serviço de migração de cada destino. Mantenha o deploy por push desligado para evitar uma atualização paralela à do piloto. Preserve os volumes e segredos existentes. Em instalações antigas sem o segundo digest, o Compose usa uma imagem de compatibilidade do Elo.
+
+## Instalação independente com segredos por instalação
+
+No Dokploy, vincule o repositório à branch desejada e configure `./docker-compose.dokploy-auto.yml` como caminho do Compose. Use o comando padrão do Dokploy. Publique apenas `app` na porta 3000 com Traefik e configure `APP_BASE_URL` com a origem HTTPS. Ative **Create Environment File** e indique as duas imagens já publicadas antes de solicitar o deploy.
 
 Na primeira implantação, o serviço `secrets` gera os valores aleatórios faltantes. Os próximos deploys reutilizam os valores do volume `vocero_secrets`. Em um CRM existente, mantenha o mesmo nome de projeto e os volumes atuais, e forneça todos os segredos originais no primeiro deploy com esse Compose. Um banco existente sem os valores originais impede o início para preservar o acesso aos dados.
 
