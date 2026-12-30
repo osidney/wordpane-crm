@@ -17,6 +17,8 @@ import type { SessionContext } from "@/lib/auth/session";
 import { readCrmAccess, canReadConversation } from "@/server/access/scope";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { createTask } from "@/server/tasks/service";
+import { TaskError } from "@/server/tasks/model";
+import { ActionRefusal, stageRefusal } from "./action-refusal";
 import { upsertFicha } from "@/server/bot/ficha";
 import { moverEtapaPorElCerebro } from "@/server/bot/stage";
 import { publish } from "@/server/events/bus";
@@ -110,11 +112,18 @@ export async function execute(
       title: detail.trim().slice(0, 140) || "Retornar contato",
       steps: [{ mode: "review", hours: a.policy?.hours ?? 24 }],
     });
-  if (action === "task" && canUseModule(s, "tasks", true) && (await tasksEnabled(org)))
-    return createTask(s, {
-      title: detail.slice(0, 140) || "Retornar contato",
-      links: [{ kind: "conversation", id: thread }],
-    });
+  if (action === "task" && canUseModule(s, "tasks", true) && (await tasksEnabled(org))) {
+    try {
+      return await createTask(s, {
+        title: detail.slice(0, 140) || "Retornar contato",
+        links: [{ kind: "conversation", id: thread }],
+      });
+    } catch (error) {
+      if (error instanceof TaskError && error.status === 422)
+        throw new ActionRefusal({ action: "task", code: "task_invalid", message: "Confira os dados obrigatórios da tarefa." });
+      throw error;
+    }
+  }
   if (
     action === "qualify" &&
     canUseModule(s, "contacts", true) &&
@@ -133,11 +142,10 @@ export async function execute(
       stage: detail,
       agentSnapshot: { id: a.id, name: a.name, template: a.policy?.hidePortrait ? undefined : a.policy?.template },
     });
-    if (result.ok) {
-      publish(org, { type: "pipeline.updated", data: {} });
-      if (result.changed) publish(org, { type: "conversation.updated", data: { conversation: { id: thread } } });
-      return;
-    }
+    if (!result.ok) throw stageRefusal(result);
+    publish(org, { type: "pipeline.updated", data: {} });
+    if (result.changed) publish(org, { type: "conversation.updated", data: { conversation: { id: thread } } });
+    return { stageChanged: result.changed, suggested: result.suggested };
   }
   throw Error("action");
 }
@@ -198,7 +206,7 @@ async function preflight(
       const rows =
         await getSql()`select dest.id from lead l join pipeline_stage current_stage on current_stage.id=l.stage_id and current_stage.organization_id=l.organization_id
  join pipeline_stage dest on dest.organization_id=l.organization_id and dest.funnel_id=current_stage.funnel_id
- where l.organization_id=${org} and l.contact_id=${contact} and current_stage.kind='open' and dest.kind='open' and dest.position>current_stage.position and (dest.id=${detail} or lower(dest.name)=lower(${detail})) limit 2`;
+ where l.organization_id=${org} and l.contact_id=${contact} and l.removed_from_funnel_at is null and current_stage.kind='open' and dest.kind='open' and dest.position>current_stage.position and (dest.id=${detail} or lower(dest.name)=lower(${detail})) limit 2`;
       if (rows.length !== 1) throw Error("stage");
     }
   }
@@ -263,16 +271,21 @@ export async function executePlan(
     const [done] =
       await pg`update agent_turn set updated_at=now(),result=result||${JSON.stringify({ ...followup, completed: i + 1, executed: i + 1 === plan.length })}::text::jsonb where organization_id=${org} and id=${turn} and state=${state} and (result->>'started')::int=${i + 1} returning id`;
     if (!done) throw Error("stale");
+    // The output schema only permits stage as the last step.
+    if (step.action === "stage") return effect;
   }
 }
 
-export async function failureReason(org: string, id: string) {
+export async function failureReason(org: string, id: string, cause?: unknown) {
+  const extra = cause instanceof ActionRefusal ? { actionIssue: cause.issue } : {};
   const [r] =
     await getSql()`update agent_turn set state='failed',
- result=case when result?'graphRun' then result||jsonb_build_object('failurePhase',state,'failedAt',now()) else result end,
- reason=case when result?'plan' then
- 'Sequência com '||coalesce(result->>'completed','0')||' de '||jsonb_array_length(result->'plan')||' ações confirmadas. Confira o histórico antes de continuar.'
- else 'Falha no processamento. Revise a conversa.' end,updated_at=now()
+ result=(case when result?'graphRun' then result||jsonb_build_object('failurePhase',state,'failedAt',now()) else result end)||${JSON.stringify(extra)}::text::jsonb,
+ reason=case when result?'actionIssue' then reason||' Envio não confirmado. Confira a conversa.'
+ when result?'plan' then
+ 'Sequência com '||coalesce(result->>'completed','0')||' de '||jsonb_array_length(result->'plan')||' ações confirmadas. '||
+ coalesce(${extra.actionIssue?.message ?? null}::text,'Confira o histórico antes de continuar.')
+ else coalesce(${extra.actionIssue?.message ?? null}::text,'Falha no processamento. Revise a conversa.') end,updated_at=now()
  where organization_id=${org} and id=${id} and state in ('applying','thinking','sending') returning reason`;
   return (
     r?.reason ??

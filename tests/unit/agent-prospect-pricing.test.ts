@@ -57,8 +57,8 @@ const stuck = [
   { direction: "out", message: fallback },
 ];
 
-function conversation(prior: typeof stuck = []) {
-  const history = [{ direction: "out", message: outreach }, ...prior];
+function conversation(prior: typeof stuck = [], opening = outreach) {
+  const history = [{ direction: "out", message: opening }, ...prior];
   return async (text: string, reply: string, channel: "wa" | "test" = "wa") => {
     if (channel === "wa") history.push({ direction: "in", message: text });
     mocks.sql.mockImplementation(async (parts: TemplateStringsArray, ...params: unknown[]) => {
@@ -183,4 +183,44 @@ it("permite que o cliente escolha o pacote pelo nome depois de pedir preços", a
   const chosen = await send("Qual o valor do Pacote Sol?", fallback);
   expect(chosen.reply?.replaceAll("\u00a0", " ")).toBe("Pacote Sol custa R$ 450,00.");
   expect(chosen.evidence?.resolution).toBe("catalog_price");
+});
+
+const hesitant = "Depende.. qual o valor?";
+const pitch = "Nosso CRM organiza os pedidos de orçamento e ajuda nas respostas. " +
+  "Topa um bate-papo online de 30 min para conhecer a solução?";
+
+it.each([
+  ["Pacote Aurora custa R$ 300,00. Na reunião de 30 minutos te mostramos tudo.", "condition"],
+  ["Pacote Aurora custa R$ 300,00. A conversa é gratuita.", "price"],
+  ["Qual condição você gostaria de confirmar?", "ambiguous"],
+])("esclarece o preço após o convite sem prometer gratuidade (%s)", async (draft, reason) => {
+  const send = conversation([], pitch);
+  const result = await send(hesitant, draft);
+  expect(result.evidence).toMatchObject({ reason, resolution: "clarification" });
+  expect(result.reply).toBe("Você quer saber o preço da solução ou se a conversa tem custo?");
+});
+
+it("usa o preço atual do único pacote apresentado pelo agente sem repetir condições indevidas", async () => {
+  const send = conversation([{ direction: "out", message: "Conheça o Pacote Aurora." }]);
+  const result = await send(hesitant, "Pacote Aurora custa R$ 300 com desconto de 20%.");
+  expect(result.evidence).toMatchObject({ outcome: "blocked", reason: "condition", resolution: "catalog_price" });
+  expect(result.reply?.replaceAll("\u00a0", " ")).toBe("Pacote Aurora custa R$ 300,00.");
+});
+
+it("não resgata um pacote após mudança de assunto nem repete a pergunta sobre condições", async () => {
+  const send = conversation([{ direction: "in", message: "Agora quero conhecer o suporte." }]);
+  const result = await send(hesitant, "Pacote Aurora custa R$ 300 com desconto de 20%.\nPacote Sol custa R$ 450.");
+  expect(result.evidence?.resolution).toBe("clarification");
+  expect(result.reply).toBe("De qual produto ou serviço você quer saber o preço?");
+});
+
+it.each([
+  ["Não trabalhamos mais com o Pacote Aurora.", hesitant],
+  ["O Pacote Aurora está indisponível.", hesitant],
+  ["Temos o Pacote Aurora ou o Pacote Ouro.", hesitant],
+  ["Conheça o Pacote Aurora.", "Qual o valor dos dois?"],
+])("evita escolher uma oferta sem confirmação após '%s'", async (opening, question) => {
+  const result = await conversation([], opening)(question, "Pacote Aurora custa R$ 999.");
+  expect(result.evidence?.resolution).toBe("clarification");
+  expect(result.reply).not.toMatch(/R\$|\d/);
 });

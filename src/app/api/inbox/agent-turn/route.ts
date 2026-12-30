@@ -193,8 +193,8 @@ export const POST = withAuth(async (s, req: Request) => {
       ).catch(() => false);
     }
     return Response.json({ ok: true, learning });
-  } catch {
-    const reason = await failureReason(org, id);
+  } catch (error) {
+    const reason = await failureReason(org, id, error);
     notify(org, thread);
     return apiError(409, "failed", reason);
   }

@@ -1,8 +1,10 @@
 import { finishAutonomy, reserveAutonomy } from "@/server/autonomy/gate";
 
+type Outcome = Parameters<typeof finishAutonomy>[1];
+
 // Authorize the whole batch before any tool can write, even in a multi-step plan.
 export function turnAutonomy(org: string, channel: string, turn: string) {
-  const tickets: string[] = [];
+  const tickets: { action: string; ticket: string }[] = [];
   return {
     async reserve(agent: string, actions: string[]) {
       for (const [i, action] of actions.entries()) {
@@ -19,13 +21,13 @@ export function turnAutonomy(org: string, channel: string, turn: string) {
             reason: reservation.reason || "Ação automática indisponível",
             status: "status" in reservation ? reservation.status : "blocked",
           };
-        if (reservation.ticket) tickets.push(reservation.ticket);
+        if (reservation.ticket) tickets.push({ action, ticket: reservation.ticket });
       }
       return null;
     },
-    async finish(state: "done" | "failed" | "review") {
+    async finish(state: Outcome, actions: Partial<Record<string, Outcome>> = {}) {
       const results = await Promise.allSettled(
-        tickets.map((ticket) => finishAutonomy(ticket, state)),
+        tickets.map(({ action, ticket }) => finishAutonomy(ticket, actions[action] ?? state)),
       );
       if (results.some((r) => r.status === "rejected"))
         console.error(

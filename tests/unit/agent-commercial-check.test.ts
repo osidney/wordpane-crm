@@ -141,6 +141,18 @@ it("não cria preços a partir do texto das descrições", () => {
   ).not.toBe("verified");
 });
 
+it.each(["Depende.. qual o valor?", "Depende, quanto custa?", "Depende… e o preço?"])(
+  "mantém a referência ao pacote em %s, sem trocar o produto ou aceitar preço antigo",
+  (text) => {
+    const history = ["Conheça o Plano Aurora por R$ 199,00."];
+    expect(check(text, "Custa R$ 300.", undefined, history)).toMatchObject({
+      outcome: "verified", matched: [aurora.name],
+    });
+    expect(check(text, "Custa R$ 199.", undefined, history).outcome).toBe("blocked");
+    expect(check(text, "Plano Sol custa R$ 450.", undefined, history).outcome).toBe("blocked");
+  },
+);
+
 it("compara os itens citados mesmo em ordem inversa e sem reaproveitar os preços antigos", () => {
   const history = ["Plano Aurora por R$ 199,00 ou Plano Sol por R$ 299,00?"];
   const valid = check("Qual o valor?", "Plano Sol R$ 450,00\nPlano Aurora R$ 300,00", undefined, history);

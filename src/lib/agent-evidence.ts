@@ -96,16 +96,19 @@ function recentMentions(history: string[], find: ReturnType<typeof itemFinder>) 
   return [];
 }
 
-// Para refazer uma comparação usamos somente a apresentação imediatamente
+// Para recuperar os preços usamos somente a apresentação imediatamente
 // anterior. Não procurar um pacote antigo quando o cliente mudou de assunto.
 export function catalogSelection(entries: CommercialItem[], message: string) {
   const topic = fold(message);
-  if (asksAboutDocument(message) || /\b(?:proposta|meu|minha|desconto|parcelas?|oferta|promocao|orcamento|negociad[oa]|especial|vencid[oa]|anterior|antig[oa])\b|%|https?:/u.test(topic))
+  if (asksAboutDocument(message) || /\b(?:proposta|meu|minha|desconto|parcelas?|oferta|promocao|orcamento|negociad[oa]|especial|vencid[oa]|anterior|antig[oa]|nao|indisponive(?:l|is)|esgotad[oa]s?|descontinuad[oa]s?)\b|%|https?:/u.test(topic))
     return [];
   const mentions = itemFinder(entries)(topic);
   if (mentions.some((m) => m.candidates.length !== 1 || m.candidates[0]!.kind !== "catalog"))
     return [];
-  return [...new Set(mentions.map((m) => m.candidates[0]!))];
+  const items = [...new Set(mentions.map((m) => m.candidates[0]!))];
+  // Uma segunda opção pode ter saído do catálogo desde a apresentação.
+  if (items.length === 1 && /\bou\b/.test(topic)) return [];
+  return items;
 }
 
 type Claim = {
@@ -113,6 +116,18 @@ type Claim = {
   kind: "money" | "term" | "invalid";
   value: string;
 };
+export function meetingInvitation(text: string) {
+  const context = fold(text);
+  return (
+    /\b(?:reuniao|bate[- ]papo|conversar(?:mos)?|conversa|agendar|marcar|horario|demonstracao|chamada|ligacao|call|podemos falar|pode ser as)\b/.test(
+      context,
+    ) &&
+    /\b(?:topa|que tal|quer|gostaria|aceita|podemos|posso|pode|vamos|tem|tenho|temos|disponivel|marcar|agendar|agendamos|convido)\b/.test(
+      context,
+    )
+  );
+}
+
 // Só dispensamos o dado de agenda ou diagnóstico. Um preço ou uma condição
 // na mesma frase continua sujeito à conferência no item correspondente.
 function conversationalNumber(
@@ -149,12 +164,7 @@ function conversationalNumber(
   // “O plano inclui uma reunião de 30 minutos por mês”.
   return (
     /^(?:date|time|minutos|horas?)$/.test(key) &&
-    /\b(?:reuniao|bate[- ]papo|conversar(?:mos)?|conversa|agendar|marcar|horario|demonstracao|chamada|ligacao|call|podemos falar|pode ser as)\b/.test(
-      context,
-    ) &&
-    /\b(?:topa|que tal|quer|gostaria|aceita|podemos|posso|pode|vamos|tem|tenho|temos|disponivel|marcar|agendar|agendamos|convido)\b/.test(
-      context,
-    ) &&
+    meetingInvitation(context) &&
     !/\b(?:por mes|por semana|mensais|mensal|respondere\w*|retornare\w*|fechar|envi\w*)\b/.test(
       after,
     )
@@ -287,7 +297,18 @@ const commercial =
   /r\$|brl\b|\b(?:reais|real)\b|preco|valor|entreg\w*|proposta|oferta|prazo|cust[ao]|quanto|promocao|desconto|pagamento|por mes|mensal|parcela|orcamento|fidelidade|investimento|inclui|%|\d[.,]\d{2}\b|\bpor\s+\d/;
 const followUp =
   /^(?:e|o|a|os|as|de|do|da|quanto|que|qual|custa|fica|preco|valor|dele|dela|desse|dessa|este|esse|isso|mesmo|mesma|plano|pacote|servico|produto|investimento|prazo|mensal|por|favor|seria|sai|me|diga|informe|pode|informar|obrigado|certo|legal|ok)$/;
+// Remova apenas a ressalva inicial. O restante ainda precisa identificar
+// uma pergunta de preço, sem descartar possíveis mudanças de assunto.
+export function withoutPricePreface(text: string) {
+  return text.trim().replace(/^depende[\s.,!?…:–—-]+/iu, "");
+}
+export function generalPriceQuestion(text: string) {
+  return /^(?:e )?(?:(?:qual (?:e )?o |quais (?:sao )?os |os? )?(?:precos?|valor|valores|investimento)|quanto (?:custam?|e|fica|sai))(?: (?:dos (?:dois|pacotes|planos)|de cada um))?[?.!]*$/.test(
+    fold(clean(withoutPricePreface(text))),
+  );
+}
 function continuation(question: string) {
+  if (generalPriceQuestion(question)) return true;
   const tokens = words(question);
   return (
     tokens.length <= 14 &&
@@ -373,7 +394,12 @@ export function assessEvidence(input: Check): CommercialEvidence {
     )
   )
     return block("currency");
-  if (legacyCatalogQuestion(reply)) return clarify();
+  if (
+    legacyCatalogQuestion(reply) ||
+    (generalPriceQuestion(question) &&
+      /^qual condicao voce gostaria de confirmar[?.!]*$/.test(clean(answer)))
+  )
+    return clarify();
   if (!/\d/.test(answer) && !free.test(answer) && !wordCount.test(answer))
     return base;
 

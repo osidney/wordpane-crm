@@ -2,7 +2,10 @@ import {
   assessEvidence,
   asksAboutDocument,
   catalogSelection,
+  generalPriceQuestion,
   legacyCatalogQuestion,
+  meetingInvitation,
+  withoutPricePreface,
   type CommercialEvidence,
   type CommercialItem,
 } from "./agent-evidence";
@@ -14,12 +17,13 @@ type Recovery = {
   result: Output;
 };
 
-const generalPrice = /^(?:e\s+)?(?:(?:qual (?:é )?o |quais (?:são )?os |os? )?(?:preços?|valor|valores|investimento)|quanto (?:custam?|é|fica|sai))(?: (?:dos (?:dois|pacotes|planos)|de cada um))?[?.!]*$/iu;
 const questions = {
   other: "Pode me contar um pouco mais sobre o que você precisa?",
   proposal: "Qual proposta você quer consultar?",
   product: "Qual é o produto e a variação que você procura?",
   condition: "Qual condição você gostaria de confirmar?",
+  price: "De qual produto ou serviço você quer saber o preço?",
+  meeting: "Você quer saber o preço da solução ou se a conversa tem custo?",
   unavailable: "Não consegui confirmar o valor. Qual item e condição você deseja consultar?",
   item: "Qual serviço ou pacote te interessa?",
   short: "Pode detalhar o que deseja consultar?",
@@ -51,7 +55,7 @@ function priceLines(input: Input, items: CommercialItem[], limit: number) {
 function catalogReply(input: Input, limit: number) {
   if (input.catalog !== "loaded" || input.shopLink != null) return;
   const normalize = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
-  const subject = normalize(input.text).match(
+  const subject = normalize(withoutPricePreface(input.text)).match(
     /^(?:por favor,? )?(?:quanto (?:custa|é|fica)|(?:qual (?:é )?o )?(?:preço|preco|valor) (?:de|d[oa])) (?:[oa] )?(.+?)[?.!]*$/u,
   )?.[1];
   if (!subject) return;
@@ -80,16 +84,23 @@ export function recoverCommercial(
       },
     };
   }
-  const general = generalPrice.test(original.trim());
-  const canCompare = general && evidence.reason === "ambiguous" &&
+  const general = generalPriceQuestion(original);
+  const lastPresentation = previousReply && previousReply === input.history?.at(-1) ? previousReply : undefined;
+  const rejected = evidence.reason === "price" || evidence.reason === "condition";
+  const canCompare = general && (evidence.reason === "ambiguous" || (rejected && !!lastPresentation)) &&
     input.catalog === "loaded" && input.shopLink == null;
-  const context = canCompare && input.history?.slice(-4).reverse().find(line => !generalPrice.test(line.trim()));
+  const context = canCompare && (rejected ? lastPresentation :
+    input.history?.slice(-4).reverse().find(line => !generalPriceQuestion(line)));
   const options = context ? catalogSelection(input.entries, context) : [];
-  const namedRequest = evidence.reason === "price" || evidence.reason === "condition" ||
-    (!general && evidence.reason === "ambiguous" && legacyCatalogQuestion(input.reply));
+  const namedRequest = !general && (rejected ||
+    (evidence.reason === "ambiguous" && legacyCatalogQuestion(input.reply)));
+  // Para um item avulso, só valem os nomes da última apresentação do agente.
+  // Nem um rascunho rejeitado nem uma mensagem antiga podem escolher o item.
+  const single = options.length === 1 && context === lastPresentation &&
+    !/\b(?:dois|cada um|pacotes|planos|valores|pre[cç]os)\b/i.test(original);
   const reply = namedRequest
     ? catalogReply(input, limit)
-    : options.length > 1
+    : single || options.length > 1
       ? priceLines(input, options, limit)
       : undefined;
   if (reply) return {
@@ -108,14 +119,13 @@ export function recoverCommercial(
     new Set(names.map(name => name.toLowerCase())).size === names.length;
   function clarification() {
     if (!commercialQuestion) return questions.other;
-    switch (evidence.reason) {
-      case "proposal": return questions.proposal;
-      case "product": return questions.product;
-      case "condition": return questions.condition;
-      case "no_catalog":
-      case "currency": return questions.unavailable;
-      default: return canList ? choice + names.join(" ou ") + "?" : questions.item;
-    }
+    if (evidence.reason === "proposal") return questions.proposal;
+    if (evidence.reason === "product") return questions.product;
+    if (general && lastPresentation && meetingInvitation(lastPresentation)) return questions.meeting;
+    if (evidence.reason === "no_catalog" || evidence.reason === "currency") return questions.unavailable;
+    if (canList) return choice + names.join(" ou ") + "?";
+    if (general || /\b(?:pre[cç]os?|valor(?:es)?|quanto|mensalidade|investimento)\b/i.test(original)) return questions.price;
+    return evidence.reason === "condition" ? questions.condition : questions.item;
   }
   const ask = clarification();
   const question = ask.length <= limit ? ask : questions.short;

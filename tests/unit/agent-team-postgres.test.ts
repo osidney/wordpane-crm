@@ -23,6 +23,8 @@ import {
   incidentNotices,
 } from "@/server/ai/supervisor-alerts";
 import { handleTeam, valid } from "@/server/ai/team-engine";
+import { upsertFicha } from "@/server/bot/ficha";
+import { moverEtapaPorElCerebro } from "@/server/bot/stage";
 import type { EventoDespacho } from "@/server/brains/contract";
 import {
   GET as waitList,
@@ -68,6 +70,8 @@ const reply = vi.hoisted(() =>
   })),
 );
 vi.mock("@/server/inbox/send", () => ({ sendText: sent }));
+vi.mock("@/server/bot/ficha", { spy: true });
+vi.mock("@/server/bot/stage", { spy: true });
 vi.mock("@/server/ai/voice-reply", () => ({ replyWithConfiguredVoice: sent }));
 vi.mock("@/lib/ai", () => ({ chatJson: reply }));
 vi.mock("@/server/events/bus", () => ({ publish: vi.fn() }));
@@ -80,7 +84,23 @@ const url = process.env.AGENT_TEST_DB;
 // Drizzle mantém o cliente em cache durante toda a suíte.
 let shared: ReturnType<typeof postgres> | undefined;
 afterAll(async () => { await shared?.end(); });
-it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático", "erro do provedor", "menção em agendamento", "reserva direta", "recuperação comercial", "preço de catálogo e revisão", "comparação de pacotes em uma prospecção em andamento"])(
+it.skipIf(!url).each([
+  "publicação, modos, concorrência e intervenção humana",
+  "avanço automático",
+  "avanço direto",
+  "avanço após qualificação",
+  "avanço em funil manual",
+  "avanço sem o campo Nicho",
+  "avanço recusado seguido de nova mensagem",
+  "avanço recusado com promessa",
+  "avanço sob revisão",
+  "erro do provedor",
+  "menção em agendamento",
+  "reserva direta",
+  "recuperação comercial",
+  "preço de catálogo e revisão",
+  "comparação de pacotes em uma prospecção em andamento",
+])(
   "%s com PostgreSQL isolado",
   async (scenario) => {
     vi.clearAllMocks();
@@ -139,7 +159,7 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
       let n = 0;
       async function dispatch(
         mode: "human" | "auto" | "observe" | "copilot",
-        expected: string,
+        expected: string | string[],
         text = "Olá",
       ) {
         team.channels[c!.channel] = mode;
@@ -148,7 +168,7 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
         n++;
         return receive(expected, text);
       }
-      async function receive(expected: string, text: string) {
+      async function receive(expected: string | string[], text: string) {
         const mid = crypto.randomUUID();
         await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in',${text})`;
         const e = {
@@ -164,7 +184,8 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
         ]);
         const [row] =
           await pg`select state from agent_turn where organization_id=${org} and id=${mid}`;
-        expect(row?.state).toBe(expected);
+        if (Array.isArray(expected)) expect(expected).toContain(row?.state);
+        else expect(row?.state).toBe(expected);
         return mid;
       }
       if (scenario === "comparação de pacotes em uma prospecção em andamento") {
@@ -292,24 +313,105 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
         expect(sent).toHaveBeenCalledTimes(1);
         return;
       }
-      if (scenario === "avanço automático") {
+      if (scenario.startsWith("avanço ")) {
         const next = crypto.randomUUID();
+        const direct = scenario === "avanço direto";
+        const sequence = !direct && scenario !== "avanço automático";
+        const manual = scenario === "avanço em funil manual";
+        const promise = scenario === "avanço recusado com promessa";
+        const superseded = scenario === "avanço recusado seguido de nova mensagem";
+        const missing = scenario === "avanço sem o campo Nicho" || promise || superseded;
+        const review = scenario === "avanço sob revisão";
+        const fields = missing ? ["Nicho"] : ["interesse"];
+        const incoming = "Depende da demanda, podemos responder em 15 min ou em uma hora.";
+        const answer = promise
+          ? "Movi sua negociação para a próxima etapa."
+          : "Entendi. Um CRM com IA pode responder a quem pede orçamento e acompanhar o retorno. Topa um bate-papo de 30 min para conhecer a solução?";
+        const interest = "CRM com IA para atender quem pediu orçamento";
         await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
         await pg`insert into sales_funnel(organization_id,id,name,is_default,ai_mode,ai_rules)
-          values(${org},'principal','Principal',true,'automatic',${JSON.stringify([{stageId:next,fields:["interesse"]}])}::text::jsonb)
-          on conflict (organization_id,id) do update set ai_mode='automatic',ai_rules=excluded.ai_rules`;
+          values(${org},'principal','Principal',true,${manual ? "manual" : "automatic"},${JSON.stringify([{stageId:next,fields}])}::text::jsonb)
+          on conflict (organization_id,id) do update set ai_mode=excluded.ai_mode,ai_rules=excluded.ai_rules`;
         await pg`insert into pipeline_stage(id,organization_id,name,position) values
-          (${id},${org},'Novo',0),(${next},${org},'Qualificação',1)`;
+          (${id},${org},'Novo',0),(${next},${org},'Entendendo a necessidade',1)`;
         await pg`insert into lead(id,organization_id,contact_id,stage_id,position) values(${id},${org},${id},${id},1)`;
-        await pg`update contact set ficha='{"interesse":"Conhecer o produto"}' where id=${id}`;
-        team.agents[0]!.permissions.push("stage","ficha");
-        team.agents[0]!.policy = {automatic:["stage"], destinations:[next]};
-        reply.mockResolvedValueOnce({ok:true,data:{reply:"Olá",summary:"Interesse confirmado",action:"stage",detail:next}});
-        await dispatch("auto", "approved");
+        if (!sequence) {
+          await pg`update contact set ficha=${JSON.stringify({ interesse: interest })}::text::jsonb
+            where organization_id=${org} and id=${id}`;
+        }
+        team.agents[0]!.permissions.push("stage", "ficha", "qualify");
+        team.agents[0]!.policy = { sequence, automatic: ["qualify", "stage"], destinations: [next] };
+        const stage = { action: "stage", detail: next } as const;
+        const qualify = { action: "qualify", detail: interest } as const;
+        if (direct) {
+          team.rules[0]!.graph = {
+            entry: "move",
+            nodes: [{ id: "move", type: "target", agent: "a", direct: { ...stage, reply: answer } }],
+          };
+        } else {
+          const action = sequence ? { ...qualify, plan: [qualify, stage] } : stage;
+          reply.mockResolvedValueOnce({ ok: true, data: { ...action, reply: answer, summary: interest } });
+        }
+
+        const newer = crypto.randomUUID();
+        if (superseded) {
+          const actual = await vi.importActual<typeof import("@/server/bot/stage")>("@/server/bot/stage");
+          vi.mocked(moverEtapaPorElCerebro).mockImplementationOnce(async (input) => {
+            const result = await actual.moverEtapaPorElCerebro(input);
+            // A etapa já foi recusada quando outra mensagem chega, antes da decisão de enviar.
+            if (!result.ok && result.code === "funnel_criteria") {
+              await pg`insert into message(id,organization_id,conversation_id,direction,text)
+                values(${newer},${org},${id},'in','Prefiro continuar por aqui.')`;
+            }
+            return result;
+          });
+        }
+        // O mesmo evento chega a dois workers. Só um pode executar cada ação e enviar a resposta.
+        const expected = superseded ? ["cancelled", "failed"]
+          : direct ? "approved" : review ? "pending" : promise ? "failed" : "sent";
+        const turn = await dispatch(review ? "copilot" : "auto", expected, incoming);
+        if (superseded) expect((await context(org, id))?.latest).toBe(newer);
+        const [row] = await pg`select reason,result,sent_at from agent_turn where organization_id=${org} and id=${turn}`;
+        expect(reply).toHaveBeenCalledTimes(direct ? 0 : 1);
+        expect(moverEtapaPorElCerebro).toHaveBeenCalledTimes(review ? 0 : 1);
+        expect(upsertFicha).toHaveBeenCalledTimes(sequence && !review ? 1 : 0);
+        const [contact] = await pg`select ficha from contact where organization_id=${org} and id=${id}`;
+        if (review) expect(contact?.ficha?.interesse).toBeUndefined();
+        else expect(contact?.ficha).toEqual({ interesse: interest });
+        const moved = !manual && !missing && !review;
+        const [lead] = await pg`select stage_id from lead where organization_id=${org} and id=${id}`;
+        expect(lead?.stage_id).toBe(moved ? next : id);
         const moves = await pg`select from_stage_id,to_stage_id,agent_snapshot from lead_stage_event where organization_id=${org}`;
-        expect(moves).toHaveLength(1);
-        expect(moves[0]).toMatchObject({from_stage_id:id,to_stage_id:next,agent_snapshot:{name:"Lia",id:"a"}});
-        expect(sent).not.toHaveBeenCalled();
+        expect(moves).toHaveLength(moved ? 1 : 0);
+        if (moved) {
+          expect(moves[0]).toMatchObject({from_stage_id:id,to_stage_id:next,agent_snapshot:{name:"Lia",id:"a"}});
+          expect(row?.result.executed).toBe(true);
+        } else if (!review) {
+          expect(row?.result.executed).not.toBe(true);
+          if (manual) expect(row?.reason).toMatch(/manual|equipe/i);
+          else if (!superseded) {
+            expect(row?.result.actionIssue?.code).toBe("funnel_criteria");
+            expect(row?.reason).toContain("Nicho");
+          }
+        }
+        if (sequence && !review) expect(row?.result.completed).toBe(moved ? 2 : 1);
+        if (scenario === "avanço sem o campo Nicho") {
+          const report = await (await teamReport(new Request("http://localhost/api/agent/team"))).json();
+          expect(report.metrics.find((m: { agent: string }) => m.agent === "a"))
+            .toMatchObject({ qualified: 1, sent: 1 });
+          expect(row?.result.summary).toBeNull();
+        }
+        if (expected === "sent") {
+          expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            organizationId: org, conversationId: id, aiGenerated: true, text: answer,
+          }));
+          expect(row?.result.sentReply).toBe(answer);
+          expect(row?.sent_at).toBeTruthy();
+        } else {
+          expect(sent).not.toHaveBeenCalled();
+          expect(row?.result.sentReply).toBeUndefined();
+          expect(row?.sent_at).toBeNull();
+        }
         return;
       }
       await dispatch("human", "manual");

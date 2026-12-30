@@ -72,11 +72,11 @@ export function FunnelAiSettings({id,name,initial,stages}:{
         </label>)}
       </fieldset>
       {mode !== "manual" && <div className="grid gap-3">
-        <p className={styles.hint}>Separe os nomes dos campos da ficha por vírgulas. Preencha apenas as etapas que a IA poderá recomendar ou aplicar.</p>
+        <p className={styles.hint}>Separe os campos por vírgulas. A ação de qualificação do agente preenche <strong>Interesse</strong>. Outros campos precisam estar preenchidos na ficha do contato para a IA avançar. Deixe em branco as etapas que a IA não pode mover.</p>
         {stages.map(stage=><fieldset className="grid gap-2 rounded-xl border bg-subtle p-3 md:grid-cols-2" disabled={saving} key={stage.id}>
           <legend className="px-1 text-sm font-semibold">{stage.name}</legend>
           <label className={styles.field}>Campos obrigatórios da ficha
-            <input value={rules[stage.id]?.fields ?? ""} placeholder="Serviço, necessidade, prazo" maxLength={480}
+            <input value={rules[stage.id]?.fields ?? ""} placeholder="Ex.: Interesse" maxLength={480}
               onChange={event=>updateRule(stage.id,{fields:event.target.value})}/>
           </label>
           <label className={styles.field}>Próxima ação sugerida

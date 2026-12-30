@@ -48,7 +48,11 @@ export const GET = withAuth(async (s, req: Request) => {
  result->'plan' plan,result->>'completed' completed,result->>'model' model,result->>'action' action,result->>'reply' reply,result->>'summary' summary,result->>'detail' detail from agent_turn where organization_id=${org} order by created_at desc limit 100`,
       pg`select t.agent,(array_agg(nullif(trim(t.label),'') order by t.created_at desc) filter (where nullif(trim(t.label),'') is not null))[1] label,count(*)::int turns,count(distinct t.conversation_id)::int threads,
  count(*) filter(where t.state='sent')::int sent,count(*) filter(where t.state='human')::int human,
- count(*) filter(where t.state='pending')::int pending,count(*) filter(where (t.state='approved' or t.result->>'executed'='true') and (t.result->>'action'='qualify' or t.result->'plan' @> '[{"action":"qualify"}]'::jsonb))::int qualified,
+ count(*) filter(where t.state='pending')::int pending,
+ count(*) filter(where case when jsonb_typeof(t.result->'plan')='array' then exists(
+   select 1 from jsonb_array_elements(t.result->'plan') with ordinality step(item,n)
+   where step.item->>'action'='qualify' and step.n<=coalesce((t.result->>'completed')::int,0))
+   else (t.state='approved' or t.result->>'executed'='true') and t.result->>'action'='qualify' end)::int qualified,
  count(*) filter(where t.state='failed')::int failed,0 cost, 0 won,
  count(*) filter(where t.state='sent' and t.agent is not null and nullif(t.result->'routing'->>'from','')<>t.agent and t.result->'routing'->>'to'=t.agent and t.result->'routing'->>'previousTurn' is not null)::int received,
  sum(case when jsonb_typeof(t.result->'plan')='array' then

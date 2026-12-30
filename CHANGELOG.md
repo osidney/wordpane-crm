@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 6.12.1
+
+- O agente automático pode responder mesmo quando o funil recusa um avanço por falta de um campo obrigatório. A resposta precisa ser independente da ação. O histórico identifica a pendência e preserva as ações concluídas.
+- Em **IA e automações** do funil, a tela explica que a qualificação do agente preenche **Interesse**. Os demais critérios da ficha continuam obrigatórios.
+- Perguntas como “Depende… qual o valor?” consideram a última apresentação. Se houver dúvida entre o preço da solução e o custo de uma conversa, o agente pode pedir essa distinção. Preços recuperados são conferidos no catálogo autorizado.
+- Atualize o aplicativo. Esta correção não exige migração adicional nem repete envios ou movimentações anteriores.
+
 ## 6.12.0
 
 - O módulo opcional **Notas fiscais de serviço** ganhou o Emissor Nacional com certificado A1 da própria empresa. As integrações com Asaas e Notaas continuam disponíveis.

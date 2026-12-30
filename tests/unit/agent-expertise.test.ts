@@ -156,3 +156,15 @@ it("reserva o plano antes de executar e interrompe ao negar uma ferramenta", asy
   await guard.finish("review");
   expect(finish).toHaveBeenCalledWith("ticket", "review");
 });
+
+it("registra separadamente a resposta enviada, a qualificação e a etapa recusada", async () => {
+  const guard = turnAutonomy("org", "conta", "turno");
+  for (const ticket of ["resposta", "ficha", "etapa"]) {
+    reserve.mockResolvedValueOnce({ allowed: true, ticket });
+  }
+  expect(await guard.reserve("Lia", ["reply", "qualify", "stage"])).toBeNull();
+  await guard.finish("done", {stage: "failed"});
+  expect(finish).toHaveBeenCalledWith("resposta", "done");
+  expect(finish).toHaveBeenCalledWith("ficha", "done");
+  expect(finish).toHaveBeenCalledWith("etapa", "failed");
+});

@@ -15,6 +15,7 @@ import {
   failureReason,
 } from "@/server/ai/team-actions";
 import { POST } from "@/app/api/inbox/agent-turn/route";
+import { TaskError } from "@/server/tasks/model";
 const { send, task, qualify, current, session } = vi.hoisted(() => ({
   send: vi.fn(),
   task: vi.fn(),
@@ -262,6 +263,15 @@ it.skipIf(!url)(
       expect(send).toHaveBeenCalledOnce();
       expect(task).toHaveBeenCalledTimes(4);
       expect(qualify).toHaveBeenCalledTimes(5);
+      task.mockRejectedValueOnce(new TaskError(422, "Falha de validação local"));
+      expect(await dispatch()).toMatchObject({
+        state: "sent",
+        result: { completed: 1, executed: false, actionIssue: { code: "task_invalid" } },
+      });
+      expect(send).toHaveBeenCalledTimes(2);
+      task.mockRejectedValueOnce(new TaskError(403, "Sem permissão"));
+      expect(await dispatch()).toMatchObject({ state: "failed" });
+      expect(send).toHaveBeenCalledTimes(2);
     } finally {
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${user}`;
