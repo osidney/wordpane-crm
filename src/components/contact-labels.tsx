@@ -414,7 +414,7 @@ export function LabelCenter() {
     [sample, test] = useState(""),
     [query, search] = useState(""),
     [confirm, ask] = useState<{ op: string; id: string }>();
-  const text = event === "instagram" || event === "message";
+  const text = event === "instagram" || event === "message" || event === "shop";
   const visible = d.labels.filter(
     (l) =>
       (!group || group === l.category) &&
@@ -771,13 +771,13 @@ export function LabelCenter() {
             {text && (
               <>
                 <label className="grid gap-2 text-sm">
-                  Se contiver qualquer trecho
+                  {event==="shop"?"Se o nome do produto ou da loja contiver":"Se contiver qualquer trecho"}
                   <input
                     className={control + " w-full"}
                     value={terms}
                     onChange={(e) => set(e.target.value)}
                     maxLength={300}
-                    placeholder="Separe por vírgulas. Ex. quero, curso"
+                    placeholder={event==="shop"?"Ex. café, escola, mentoria":"Separe por vírgulas. Ex. quero, curso"}
                   />
                 </label>
                 <details className="text-sm">
@@ -787,7 +787,7 @@ export function LabelCenter() {
                   <input
                     className={control + " my-2 w-full"}
                     value={sample}
-                    placeholder="Mensagem de exemplo"
+                    placeholder={event==="shop"?"Loja ou produto de exemplo":"Mensagem de exemplo"}
                     onChange={(e) => test(e.target.value)}
                   />
                   {sample &&

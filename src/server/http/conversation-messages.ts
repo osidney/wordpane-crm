@@ -70,6 +70,7 @@ const sendSchema = z.union([
     text: z.string().trim().min(1).max(MAX_TEXT_CHARS_ANY_CHANNEL, TEXT_TOO_LONG_ANY_CHANNEL),
     replyToMessageId,
     recoveryId: z.uuid().optional(),
+    shopShareId: z.uuid().optional(),
     groupMentions: z.array(z.object({
       id: z.string().max(40).refine(id => id === participantAddress(id), "Participante inválido."),
       label: z.string().min(1).max(150).refine(value => !/[@\r\n]/u.test(value), "Nome inválido."),
@@ -120,8 +121,20 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
   if (!body.ok) return body.response;
 
   const data = body.data;
+  const shareId = "text" in data ? data.shopShareId : undefined;
   const recovery = "text" in data && !("capabilities" in session) ? data.recoveryId : undefined;
   try {
+    if (!shareId && "text" in data && data.text.includes("/loja/p/")) {
+      const {getEnv}=await import("@/lib/env");
+      if(data.text.includes(new URL(getEnv().APP_BASE_URL).origin+"/loja/p/"))
+        return apiError(409,"shop_changed","Insira o produto pelo catálogo para gerar um link desta conversa.");
+    }
+    if(shareId && "text" in data) {
+      const {claimShopShare,storePerson}=await import("@/server/shop-orders/shares");
+      if(recovery || "capabilities" in session || !await storePerson(session,id,true)
+         || !await claimShopShare(session.organizationId,session.userId,id,shareId,data.text))
+        return apiError(409,"shop_changed","O link já foi utilizado ou a oferta mudou. Insira o produto novamente.");
+    }
     if (recovery && (!await recoveryDraft(session,id,recovery,
       todayInTz(new Date(),await businessTimezone(session.organizationId))) ||
       !await claimRecoverySend(session,id,recovery)))
@@ -155,15 +168,24 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
     // llave suya); la IA se hace a un lado, igual que si lo hubiera hecho
     // desde el teléfono. Solo tras un envío que salió.
     const responderId = "capabilities" in session ? undefined : session.userId;
+    let recorded=false;
+    if(shareId){
+      const {completeShopShare}=await import("@/server/shop-orders/shares");
+      recorded=await completeShopShare(session.organizationId,id,shareId,result.messageId).catch(()=>false);
+    }
     await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, responderId, result.messageId);
     if (recovery) await recordRecoverySend(session,id,recovery,result.messageId)
       .catch(()=>{ console.warn("[retomadas] não foi possível registrar a mensagem enviada"); });
-    return Response.json({ messageId: result.messageId });
+    return Response.json({ messageId: result.messageId,...(recorded?{shopShareId:shareId}:{}) });
   } catch (err) {
     if (err instanceof SendError) {
-      if (recovery && (err.providerRejectionStatus !== undefined ||
-        !["meta_error","meta_unavailable"].includes(err.code)))
-        await releaseRecoverySend(session,id,recovery).catch(()=>{});
+      const rejected = err.providerRejectionStatus !== undefined ||
+        !["meta_error","meta_unavailable"].includes(err.code);
+      if (recovery && rejected) await releaseRecoverySend(session,id,recovery).catch(()=>{});
+      if (shareId && rejected) {
+        const { releaseShopShare } = await import("@/server/shop-orders/shares");
+        await releaseShopShare(session.organizationId,id,shareId).catch(()=>{});
+      }
       return apiError(SEND_ERROR_STATUS[err.code], err.code, err.message);
     }
     throw err;

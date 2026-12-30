@@ -70,6 +70,7 @@ export const paymentSchema = z.object({
   externalReference: z.string().nullable(),
   billingType: z.string(),
   dueDate: z.string(),
+  creditDate: z.iso.date().nullish().catch(null),
   deleted: z.boolean().optional(),
   invoiceUrl: z.string().url().nullable().optional(),
 });

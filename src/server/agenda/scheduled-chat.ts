@@ -27,7 +27,7 @@ async function stillAuthorized(row: typeof jobs.$inferSelect) {
     from member m where m.organization_id=${row.organizationId} and m.user_id=${row.creatorUserId}`;
   return access?.allowed === true;
 }
-async function requireScheduledOperator(row: typeof jobs.$inferSelect) {
+async function requireScheduledOperator(row: typeof jobs.$inferSelect, scope: "calendar" | "finance" = "calendar") {
   const { conversationId, organizationId, creatorUserId } = row;
   if (!conversationId || !creatorUserId) throw new ScheduledConnectionError("O responsável pelo agendamento não está mais disponível.");
   const [member] = await getSql()<{ role: string }[]>`
@@ -35,9 +35,12 @@ async function requireScheduledOperator(row: typeof jobs.$inferSelect) {
   if (!member) throw new ScheduledConnectionError("O responsável pelo agendamento não faz mais parte da equipe.");
   const access = member.role !== "owner" ? await readCrmAccess(organizationId, creatorUserId) : undefined;
   const operator = { userId: creatorUserId, organizationId, role: member.role, access };
-  if (!canUseModule(operator, "inbox", true) || !canUseModule(operator, "calendar", true) ||
-      !await canReadConversation(operator, conversationId))
-    throw new ScheduledConnectionError("O responsável perdeu acesso à conversa ou à agenda.");
+  const canOperate = scope === "finance" ? canUseModule(operator, "finance", true)
+    : canUseModule(operator, "inbox", true) && canUseModule(operator, "calendar", true);
+  if (!canOperate || !await canReadConversation(operator, conversationId))
+    throw new ScheduledConnectionError(scope === "finance"
+      ? "O responsável perdeu acesso à conversa ou ao Financeiro."
+      : "O responsável perdeu acesso à conversa ou à agenda.");
 
   return {conversationId,organizationId,creatorUserId};
 }
@@ -62,6 +65,7 @@ async function deliverScheduledContent(row: typeof jobs.$inferSelect) {
 async function deliver(row: typeof jobs.$inferSelect) {
   const org = row.organizationId;
   if (!await stillAuthorized(row)) throw new ScheduledConnectionError("O responsável perdeu acesso a esta conexão.");
+  if (row.creatorUserId && row.id.startsWith("rec-manual-")) await requireScheduledOperator(row, "finance");
   if (row.audioDigest || row.interactive) return deliverScheduledContent(row);
   if (row.conversationId) {
     if(row.expectedPhone && isUazGroup(row.expectedPhone))await requireScheduledOperator(row);

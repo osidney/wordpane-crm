@@ -22,6 +22,14 @@ export const digitalShopProviders = {
 export type DigitalShopProvider = keyof typeof digitalShopProviders;
 export const allShopProviders = {...shopProviders,...digitalShopProviders};
 
+/** Confirmed events, in reporting order. Null time means the shop did not date the step. */
+export type ShopDeliveryEvent = {
+  step: "invoiced" | "preparing" | "shipped" | "received" | "transit" | "out_for_delivery" | "delivered"
+    | "attempted" | "exception" | "returned" | "cancelled" | "pickup" | "partial";
+  at: string | null;
+  code?: string | null;
+};
+
 export type ShopOrder = {
   externalId: string;
   number: string;
@@ -33,7 +41,8 @@ export type ShopOrder = {
   shipping: string | null;
   amount: number | null;
   currency: string | null;
-  items: {name: string; quantity: number}[];
+  items: {name: string; quantity: number; productId?:string; catalogId?:string; itemId?:string}[];
+  deliveryEvents?: ShopDeliveryEvent[];
   tracking: {code: string | null; url: string | null}[];
   url: string | null;
 };
@@ -47,6 +56,7 @@ export type ShopOrderCard = Omit<ShopOrder, "phone" | "updatedAt"> & {
   subscription?: string | null;
   renewalAt?: string | null;
   access?: string | null;
+  accessUrl?: string | null;
 };
 
 export type ShopOrderQuery = {
@@ -54,6 +64,12 @@ export type ShopOrderQuery = {
   kind: "all" | "store" | "digital";
   connection?: string;
   page: number;
+};
+
+export type ShopOrderRef = Pick<ShopOrderCard, "number" | "connectionId" | "externalId">;
+export type ShopOrderSummary = {
+  count: number;
+  active: (ShopOrderRef & { label: string; placedAt: string | null }) | null;
 };
 
 export type ContactShopOrders = {

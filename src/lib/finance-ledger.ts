@@ -17,7 +17,12 @@ export interface FinanceRow {
   due: string;
   cents: number;
   kind: "Avulsa" | "Recorrente";
-  origin: "CRM" | "Proposta" | "Asaas";
+  origin: "CRM" | "Proposta" | "Asaas" | "Cardápio";
+  orderUrl?: string;
+  orderLabel?: string;
+  proposalUrl?: string | null;
+  method?: string | null;
+  receivedOn?: string;
   state: FinanceState;
   invoice: string | null;
   lead: string | null;

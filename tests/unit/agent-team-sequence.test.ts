@@ -32,7 +32,7 @@ vi.mock("@/server/analytics/period", () => ({
   businessTimezone: async () => "America/Sao_Paulo",
 }));
 vi.mock("@/server/uazapi/settings", () => ({ uazEnabled: () => true }));
-vi.mock("@/server/bot/catalog", () => ({ agentCatalog: async () => "" }));
+vi.mock("@/server/bot/catalog", () => ({ loadAgentCatalog: async () => null }));
 vi.mock("@/lib/ai", () => ({
   chatJson: async () => ({ ok: true, data: out }),
 }));
@@ -139,6 +139,7 @@ it.skipIf(!url)(
     db.__wordpanecrmSql = pg;
     try {
       await pg`insert into organization(id,name) values(${org},'Teste')`;
+      await pg`insert into settings_module(organization_id,module) values(${org},'tasks') on conflict do nothing`;
       await pg`insert into "user"(id,name,email) values(${user},'QA',${user + "@example.invalid"})`;
       await pg`insert into contact(wa_identity,id,organization_id,name) values('1234',${id},${org},'Teste')`;
       await pg`insert into conversation(id,organization_id,contact_id) values(${id},${org},${id})`;

@@ -20,7 +20,6 @@ import {
 } from "@/lib/esperando";
 import { slaLabels, slaStatus } from "@/lib/sla";
 import { BusinessRecordPanel } from "./business-record-panel";
-import { ShopOrderPanel } from "./shop-order-panel";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import { salesAction, Snooze } from "@/components/pipeline/sales-tools";
 import { ConversationPipeline } from "./conversation-pipeline";
@@ -112,9 +111,11 @@ export function ContactPanel({
   customerPortal,
   feedback,
   legal,
-  shopOrders,
+  purchases,
+  commercialRequest,
+  canBill,
+  canViewProposals,
   showBusinessRecords,
-  onShopOrderDraft,
   onAgendaSent,
   onInvoiceDraft,
   refreshKey = 0,
@@ -134,9 +135,11 @@ export function ContactPanel({
   customerPortal?: boolean;
   feedback?: boolean;
   legal?: boolean;
-  shopOrders?: boolean;
+  purchases?: ReactNode;
+  commercialRequest?: { id: string; action: "billing" | "proposal"; nonce: number };
+  canBill?: boolean;
+  canViewProposals?: boolean;
   showBusinessRecords?: boolean;
-  onShopOrderDraft?: (text: string) => void;
   onAgendaSent: () => void;
   /** Aumenta con cada evento SSE relevante: dispara un refetch en vivo. */
   onInvoiceDraft?: (text: string) => void;
@@ -203,7 +206,35 @@ export function ContactPanel({
   }, [conversation.id,deals,leadId,onDealContext]);
   const dealChoice = useRef("");
   const dealLoad = useRef(0);
-  const proposalsEnabled = useProposalsEnabled();
+  const proposalsEnabled = useProposalsEnabled() && canViewProposals;
+  const billingEnabled = canBill && conversation.channel === "whatsapp" && !conversation.group;
+  const selectedDeal = deals && leadId ? leadId : undefined;
+  const choosingDeal = !!deals?.length && !selectedDeal;
+  const dealPicker = useRef<HTMLSelectElement>(null);
+  const [handledShortcut, setHandledShortcut] = useState<number>();
+  const shortcut = commercialRequest?.id === conversation.id &&
+    commercialRequest.nonce !== handledShortcut &&
+    (commercialRequest.action === "billing" ? billingEnabled : proposalsEnabled)
+      ? commercialRequest : undefined;
+  const shortcutNonce = shortcut?.nonce;
+  useEffect(() => {
+    if (shortcutNonce !== undefined) setTab("Comercial");
+  }, [shortcutNonce]);
+  // Espera a negociação da conversa e a abertura do painel móvel antes de focar.
+  const shortcutAction = tab === "Comercial" && notesLoaded ? shortcut?.action : undefined;
+  useEffect(() => {
+    if (shortcutAction && choosingDeal) dealPicker.current?.focus();
+  }, [shortcutAction, choosingDeal]);
+  const openShortcut = useCallback((target: HTMLElement, open: () => void) => {
+    const frame = requestAnimationFrame(() => {
+      if (!target.isConnected || target.closest("[hidden], [inert]")) return;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start", inline: "nearest" });
+      setHandledShortcut(shortcutNonce);
+      open();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shortcutNonce]);
 
   // Hasta donde se sabe, contesta: el CRM le despacha (agente conectado e
   // interruptor encendido) y, si hay /health, está en línea.
@@ -445,6 +476,7 @@ export function ContactPanel({
               key={name}
               aria-pressed={tab === name}
               onClick={() => {
+                setHandledShortcut(commercialRequest?.nonce);
                 setTab(name);
                 viewport.current?.scrollTo({ top: 0 });
               }}
@@ -713,7 +745,7 @@ export function ContactPanel({
               <Link className="flex items-center justify-between gap-2 font-semibold text-primary" href={"/contatos/servicos?contato=" + encodeURIComponent(contactId)}>
                 Serviços e negócios ({deals.length}) <ArrowUpRight size={16} aria-hidden />
               </Link>
-              {deals.length > 0 && <select value={leadId ?? ""} className="h-10 w-full min-w-0 rounded-lg border bg-card px-2 text-sm" aria-label="Negociação em contexto"
+              {deals.length > 0 && <select ref={dealPicker} value={leadId ?? ""} className="h-10 w-full min-w-0 rounded-lg border bg-card px-2 text-sm" aria-label="Negociação em contexto"
                 onChange={e => {
                   dealChoice.current = e.target.value;
                   setEditandoMonto(false);
@@ -750,9 +782,12 @@ export function ContactPanel({
                 </small>
               </Link>
             ) : (
-              notesLoaded && <p className={styles.empty}>Nenhuma negociação vinculada a esta conversa.</p>
+              notesLoaded && deals && <p className={styles.empty}>
+                {deals.length ? "Escolha uma negociação para ver os detalhes." : "Nenhuma negociação vinculada a esta conversa."}
+              </p>
             )}
-            {(leadId || proposalsEnabled || conversation.channel === "whatsapp") && (
+            {purchases}
+            {(leadId || proposalsEnabled || billingEnabled) && (
               <div className={styles.commercial}>
                 {leadId && (
                   <details>
@@ -783,26 +818,30 @@ export function ContactPanel({
                     />
                   </details>
                 )}
-                <ConversationProposals
-                  key={leadId}
-                  leadId={leadId ?? undefined}
+                {proposalsEnabled && notesLoaded && !choosingDeal && <ConversationProposals
+                  key={selectedDeal}
+                  leadId={selectedDeal}
                   contactId={contactId}
+                  onShortcutReady={shortcutAction === "proposal" ? openShortcut : undefined}
                   context={
-                    leadId && currentStage
+                    selectedDeal && currentStage
                       ? {
-                          lead: leadId,
+                          lead: selectedDeal,
                           stage: currentStage.id,
                           conversation: conversation.id,
                           whatsapp: conversation.channel === "whatsapp",
                         }
                       : undefined
                   }
-                />
-                {conversation.channel === "whatsapp" && (
+                />}
+                {billingEnabled && notesLoaded && !choosingDeal && (
                   <ConversationBilling
-                    leadId={leadId ?? undefined}
-                    key={conversation.id + ":" + leadId}
+                    leadId={selectedDeal}
+                    key={conversation.id + ":" + selectedDeal}
                     details
+                    deferLookup
+                    onShortcutReady={shortcutAction === "billing" ? openShortcut : undefined}
+                    onSent={onAgendaSent}
                     contactId={contactId}
                     conversationId={conversation.id}
                   />
@@ -959,14 +998,6 @@ export function ContactPanel({
                 <UserRoundCheck size={16} aria-hidden /> Cadastro no CRM
                 <span className={styles.meta}>Vinculado</span>
               </button>
-              {shopOrders && (
-                <ShopOrderPanel
-                  key={conversation.id}
-                  conversationId={conversation.id}
-                  channel={conversation.channel}
-                  onDraft={onShopOrderDraft}
-                />
-              )}
               <ProspectContactLinks contactId={contactId} />
               {legal && (
                 <Link

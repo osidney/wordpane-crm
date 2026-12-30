@@ -1,0 +1,102 @@
+.store, .history, .actions, .link, .controls, .row, .product {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.store, .row { justify-content: space-between; }
+.store { padding: 0 var(--shop-padding) .65rem; }
+.store strong { font-size: .875rem; }
+.store select, .controls select, .controls input {
+  min-width: 0;
+  width: 100%;
+  height: 2.35rem;
+  padding: .35rem .5rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-raised);
+  color: var(--text);
+  border-radius: .6rem;
+  font-size: .75rem;
+}
+.state, .history small, .footer .row small {
+  flex: none;
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  border-radius: .45rem;
+  font-size: .7rem;
+  padding: .2rem .45rem;
+  font-weight: 600;
+}
+.state[data-open=true], .history small, .footer .row small {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.history, .product, .link { cursor: pointer; }
+.history {
+  width: 100%;
+  padding: .85rem 0;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.history > svg:last-child { margin-left: auto; }
+.history[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
+.history > svg:first-child, .history:hover, .link, .product b, .bag b { color: var(--accent-text); }
+.link { font-weight: 600; font-size: .75rem; padding-block: .5rem; }
+.link:hover { text-decoration: underline; }
+.order, .bag > div { display: grid; gap: .35rem; padding: .85rem .1rem; border-bottom: 1px solid var(--border); }
+.order[aria-current=true] {
+  padding-inline: .65rem;
+  border-radius: .65rem;
+  border: 1px solid var(--accent);
+  background: var(--accent-tint);
+}
+.order[aria-current=true] .state { background: var(--bg-raised); color: var(--accent-text); }
+.order small, .bag small, .cover small, .footer small, .product small {
+  display: block;
+  color: var(--text-2);
+  font-size: .75rem;
+}
+.actions { flex-wrap: wrap; padding-top: .2rem; }
+.cover { display: grid; gap: .6rem; margin-block: .85rem; }
+.cover strong { font-size: 1rem; }
+.controls { margin-block: .85rem .35rem; }
+.controls > label { position: relative; flex: 1; min-width: 0; }
+.controls svg { position: absolute; inset: 50% auto auto .55rem; transform: translateY(-50%); color: var(--text-2); }
+.controls input { padding-left: 1.8rem; }
+.controls select { max-width: 47%; }
+.product {
+  width: 100%;
+  gap: .675rem;
+  padding: .8rem .2rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.product > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: .25rem; }
+.product small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.product strong { font-size: .875rem; }
+.photo, .product i {
+  display: grid; place-items: center; flex: none;
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+.photo { width: 4.15rem; aspect-ratio: 1; border-radius: .75rem; overflow: hidden; }
+.photo img { width: 100%; height: 100%; object-fit: cover; }
+.cover .photo { width: 100%; aspect-ratio: 2.2; }
+.product i { width: 1.8rem; height: 1.8rem; border-radius: 50%; border: 1px solid var(--border); }
+.product[aria-pressed=true] i { color: var(--accent-fg); background: var(--accent); }
+.product:hover { background: var(--row-hover); }
+.footer { flex: none; display: grid; gap: .5rem; padding: .875rem var(--shop-padding); border-top: 1px solid var(--border); }
+.footer:empty { display: none; }
+.footer p[role=alert] { color: var(--danger-text); }
+.footer p[role=status] { color: var(--accent-text); }
+.notice { display: grid; gap: .75rem; color: var(--text-2); padding: 1rem; }
+@container shop (max-width: 20rem) {
+  .controls { display: grid; }
+  .controls select { max-width: none; }
+  .photo { width: 3rem; }
+  .footer { padding: .75rem; }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .controls select, .controls input, .store select { height: 2.75rem; font-size: 1rem; }
+  .controls { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .controls select { max-width: none; }
+}

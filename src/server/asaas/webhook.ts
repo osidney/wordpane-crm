@@ -20,6 +20,9 @@ import { matchesOffer } from "./charges";
 const eventSchema = z.object({
   id: z.string().max(200),
   event: z.string().max(120),
+  subscription: z.object({
+    id: z.string().regex(/^sub_[A-Za-z0-9_-]{1,100}$/),
+  }).nullish(),
   payment: z
     .object({
       id: z.string().max(160),
@@ -49,22 +52,66 @@ export async function asaasWebhook(
     return new Response(null, { status: 401 });
   const parsed = eventSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return new Response(null, { status: 400 });
-  const { event, payment } = parsed.data;
+  const { event, payment, subscription } = parsed.data;
+  if (subscription && [
+    "SUBSCRIPTION_CREATED", "SUBSCRIPTION_UPDATED",
+    "SUBSCRIPTION_INACTIVATED", "SUBSCRIPTION_DELETED",
+  ].includes(event)) {
+    try {
+      // Status, amount and invoices are read live. Only the selection's
+      // title is stored. Ignore untracked records, re-read on redelivery.
+      await getSql().begin(async (tx) => {
+        const [tracked] = await tx`
+          select customer_id from finance_selection
+          where organization_id=${org} and environment=${env.data}
+            and provider_id=${subscription.id} for update`;
+        if (!tracked) return;
+        const current = await requestAsaas(
+          { environment: env.data, key: decryptSecret(config.apiKey) },
+          "/subscriptions/" + encodeURIComponent(subscription.id),
+          z.object({
+            id: z.string(), customer: z.string(),
+            description: z.string().nullish(), deleted: z.boolean().optional(),
+          }),
+        );
+        if (current.id !== subscription.id || current.deleted ||
+            (tracked.customer_id && tracked.customer_id !== current.customer)) return;
+        const title = current.description?.trim() || current.id;
+        await tx`update finance_selection set title=${title}
+          where organization_id=${org} and environment=${env.data}
+            and provider_id=${current.id} and title is distinct from ${title}`;
+      });
+    } catch (error) {
+      // A removed subscription is not a reason to discard its local history.
+      if (!(error instanceof ProviderError && error.httpStatus === 404))
+        return new Response(null, { status: 503 });
+    }
+    return Response.json({ received: true });
+  }
   if (!event.startsWith("PAYMENT_") || !payment)
     return Response.json({ received: true });
 
-  if(payment.externalReference?.startsWith("food:")) {
+  // A selected external subscription does not own CRM references. Preserve
+  // existing flows keyed by the exact provider id, never by a copied label.
+  let reference = payment.externalReference;
+  if (payment.subscription && reference) {
+    const [imported] = await getSql()`select 1 from finance_selection
+      where organization_id=${org} and environment=${env.data}
+        and provider_id=${payment.subscription} and batch_id is not null`;
+    if (imported) reference = null;
+  }
+  if(reference?.startsWith("food:")) {
     try {
-      await saveFoodPix(org,env.data,payment.id,payment.externalReference,{environment:env.data,key:decryptSecret(config.apiKey)});
+      await saveFoodPix(org,env.data,payment.id,reference,{environment:env.data,key:decryptSecret(config.apiKey)});
       return Response.json({received:true});
     } catch { return new Response(null,{status:503}); }
   }
 
-  if(payment.subscription || payment.externalReference?.startsWith("crm-contract:")){
+  if(payment.subscription || reference?.startsWith("crm-contract:")){
     const [tracked]=await getSql()`update commerce_order set next_sync=now()
       where organization_id=${org} and environment=${env.data} and state in ('ready','review')
-      and (provider_id=${payment.subscription||payment.id} or 'crm-contract:'||id=${payment.externalReference??""}) returning id`;
-    if(tracked||payment.externalReference?.startsWith("crm-contract:"))return Response.json({received:true});
+      and (provider_id=${payment.subscription||payment.id} or 'crm-contract:'||id=${reference??""}) returning id`;
+    if(tracked||reference?.startsWith("crm-contract:"))return Response.json({received:true});
   }
   if(payment.subscription){
     try {

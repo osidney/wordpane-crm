@@ -32,12 +32,16 @@ type Scope = {
   memoryDigest?: string;
   business?: unknown[];
   catalog?: string;
+  shop?: unknown[];
+  food?: unknown;
   knowledge?: string;
   docs?: unknown[];
 };
 export function canShareBrief(previous: Scope, current: Scope) {
   if (previous.memoryDigest && previous.memoryDigest !== current.memoryDigest)
     return false;
+  if (previous.shop?.length && JSON.stringify(previous.shop) !== JSON.stringify(current.shop)) return false;
+  if (previous.food && JSON.stringify(previous.food) !== JSON.stringify(current.food)) return false;
   if (previous.catalog && previous.catalog !== current.catalog) return false;
   if (
     previous.knowledge &&

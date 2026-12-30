@@ -64,7 +64,10 @@ async function contextFor(session: SessionContext, conversationId: string, selec
       .orderBy(desc(message.createdAt), desc(message.id))
       .limit(18),
   ]);
-  const catalog = await agentCatalog(org, Boolean(profile?.playbook.catalog && canUseModule(session, "proposals")));
+  const proposalCatalog = await agentCatalog(org, Boolean(profile?.playbook.catalog && canUseModule(session, "proposals")));
+  const shopCatalog = profile?.playbook.catalog ? await import("@/server/shop-orders/ai").then(async ({suggestedProducts,productFacts})=>
+    productFacts(await suggestedProducts(org,conversationId,true),false)).catch(()=>"") : "";
+  const catalog = [proposalCatalog,shopCatalog].filter(Boolean).join("\n");
   const transcript = messages.slice().reverse().map(item => ({
     sender: item.direction === "in" ? "cliente" : "empresa",
     text: item.text?.slice(0, 900) || null,

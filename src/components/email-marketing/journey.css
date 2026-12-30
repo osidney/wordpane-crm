@@ -1,0 +1,428 @@
+.wp-email .jyPanel {
+  --jyTone: var(--green);
+  --jyLine: color-mix(in srgb, var(--muted) 44%, var(--line));
+  --jyGap: 22px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.wp-email .jyPanel :is(svg, .jyMark) {
+  flex: none;
+}
+.wp-email .jyTop,
+.wp-email .jyHead,
+.wp-email .jyActions,
+.wp-email .jyInspectTop,
+.wp-email .jyFoot,
+.wp-email .jyNote,
+.wp-email .jyTrace > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wp-email .jyTop {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.wp-email .jyHead,
+.wp-email .jyActions {
+  flex-wrap: wrap;
+}
+.wp-email .jyHead h2,
+.wp-email .jyInspect h3 {
+  margin: 0;
+}
+.wp-email .jyHead .badge {
+  gap: 5px;
+}
+.wp-email .jyHead .badge::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.wp-email .jyMark,
+.wp-email .jyAvatar {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  color: var(--jyTone);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--jyTone) 10%, var(--paper));
+}
+.wp-email .jyHead .jyMark {
+  width: 37px;
+  height: 37px;
+}
+.wp-email .jyAvatar {
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 650;
+}
+.wp-email .jySpace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(315px, 31%, 365px);
+}
+.wp-email .jyCanvas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: color-mix(in srgb, var(--bg) 90%, var(--paper));
+  background-image: radial-gradient(color-mix(in srgb, var(--muted) 18%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+  background-position: center;
+  padding: 24px 16px;
+}
+.wp-email .jySteps {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--jyGap);
+  width: min(100%, 281px);
+}
+.wp-email .jyPanel .jyNode {
+  color: var(--ink);
+  background: var(--paper);
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-height: 64px;
+  gap: 11px;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--line) 86%, var(--muted));
+  border-radius: 13px;
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--ink) 4%, transparent);
+  line-height: 1.35;
+}
+.wp-email .jyCopy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.wp-email .jyCopy strong {
+  font-weight: 650;
+  letter-spacing: -0.15px;
+  font-size: 13.4px;
+}
+.wp-email .jyCopy > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.wp-email .jyNode > svg {
+  color: var(--muted);
+}
+.wp-email .jyPanel .jyNode:is(:hover, [data-state="pick"], [data-state="path"]) {
+  background: color-mix(in srgb, var(--mint) 40%, var(--paper));
+  border-color: var(--green);
+}
+.wp-email .jyPanel .jyNode[data-state="pick"] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 11%, transparent);
+}
+.wp-email .jyNode:is([data-state="pick"], [data-state="path"]) > svg {
+  color: var(--green);
+}
+.wp-email .jyPanel .jyNode[data-state="blocked"] {
+  border-color: var(--amber);
+}
+.wp-email .jyNode[data-state="blocked"] > svg {
+  color: var(--amber);
+}
+.wp-email .jyPanel .jyNode[data-state="off"] {
+  background: var(--bg);
+}
+.wp-email .jyNode[data-state="off"] strong {
+  color: var(--muted);
+}
+.wp-email .jySteps .jyNode:not(:last-child)::after,
+.wp-email .jyFork::before,
+.wp-email .jyFork::after,
+.wp-email .jyArm::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.wp-email .jySteps .jyNode:not(:last-child)::after {
+  top: 100%;
+  height: calc(var(--jyGap) + 2px);
+  width: 1.5px;
+  left: calc(50% - 0.75px);
+  background: var(--jyLine);
+}
+.wp-email .jySteps .jyNode:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border: solid var(--jyLine);
+  border-width: 0 1.5px 1.5px 0;
+  left: calc(50% - 3.5px);
+  top: calc(100% + var(--jyGap) / 2 - 4px);
+  transform: rotate(45deg);
+}
+.wp-email .jyFork {
+  --jySplit: 24px;
+  width: min(100%, 574px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--jySplit);
+  position: relative;
+}
+.wp-email .jyFork::before {
+  top: 0;
+  height: 17px;
+  left: calc(50% - 0.75px);
+  width: 1.5px;
+  background: var(--jyLine);
+}
+.wp-email .jyFork::after {
+  inset: 16px calc(25% - var(--jySplit) / 4) auto;
+  height: 15px;
+  border: 1.5px solid var(--jyLine);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+.wp-email .jyArm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding-top: 24px;
+  gap: 9px;
+}
+.wp-email .jyArm::before {
+  top: 30px;
+  height: 25px;
+  left: calc(50% - 0.75px);
+  width: 1.5px;
+  background: var(--jyLine);
+}
+.wp-email .jyArm > span {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  padding: 2px 10px;
+  background: var(--mint);
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 670;
+}
+.wp-email .jyArm + .jyArm > span {
+  background: color-mix(in srgb, var(--muted) 13%, var(--paper));
+  color: var(--muted);
+}
+.wp-email .jyArm .jyNode {
+  flex: 1;
+}
+.wp-email .jyInspect {
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+  min-width: 0;
+}
+.wp-email .jyInspectTop {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.wp-email .jyInspectTop .sub {
+  margin-bottom: 1px;
+}
+.wp-email .jyForm {
+  display: grid;
+  gap: 14px;
+  padding: 19px 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wp-email .jyField {
+  font-size: 12.5px;
+  font-weight: 580;
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  min-width: 0;
+}
+.wp-email .jyField :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 430;
+}
+.wp-email .jyNote,
+.wp-email .jyTrace > div {
+  font-size: 12.5px;
+  color: var(--muted);
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.wp-email .jyNote svg,
+.wp-email .jyTrace svg {
+  margin-top: 1px;
+  color: var(--green);
+}
+.wp-email .jyTrace {
+  display: grid;
+  gap: 12px;
+}
+.wp-email .jyTrace .jyOutcome {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--jyTone) 8%, var(--paper));
+  padding: 12px;
+}
+.wp-email .jyOutcome strong,
+.wp-email .jyOutcome svg {
+  display: block;
+  color: var(--jyTone);
+  margin-bottom: 3px;
+}
+.wp-email .jyFoot {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+}
+.wp-email .jyFoot svg {
+  color: var(--green);
+}
+@container content (max-width:980px) {
+  .wp-email .jySpace {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .wp-email .jyPanel .jyNode {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .wp-email .jyForm,
+  .wp-email .jyInspectTop {
+    padding-inline: 15px;
+  }
+  .wp-email .jyFork {
+    --jySplit: 14px;
+  }
+  .wp-email .jyArm .jyNode > svg {
+    display: none;
+  }
+}
+@container content (max-width:780px) {
+  .wp-email .jySpace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wp-email .jyInspect {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .wp-email .jyTop,
+  .wp-email .jyFoot {
+    padding: 14px 15px;
+  }
+}
+@container content (max-width:530px) {
+  .wp-email .jyPanel {
+    --jyGap: 18px;
+  }
+  .wp-email .jyCanvas {
+    padding: 18px 12px;
+  }
+  .wp-email .jyHead,
+  .wp-email .jyActions {
+    gap: 7px;
+  }
+  .wp-email .jyHead h2 {
+    font-size: 16px;
+  }
+  .wp-email .jyHead .jyMark {
+    display: none;
+  }
+  .wp-email .jyActions {
+    width: 100%;
+  }
+  .wp-email .jyActions .act {
+    padding-inline: 8px;
+    font-size: 12px;
+    flex: 1;
+    white-space: nowrap;
+  }
+  .wp-email .jyPanel .jyArm .jyNode {
+    flex-direction: column;
+    text-align: center;
+    justify-content: flex-start;
+  }
+  .wp-email .jyArm .jyCopy {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+  .wp-email .jyArm .jyCopy strong {
+    font-size: 12.5px;
+  }
+  .wp-email .jyField :is(input, select) {
+    font-size: 16px;
+  }
+}
+.wp-email .jyHead select {
+  max-width: min(270px, 100%);
+  font-size: 15px;
+  font-weight: 650;
+}
+.wp-email .jyHead,
+.wp-email .jyActions {
+  min-width: 0;
+}
+.wp-email .jyPanel .jyError {
+  color: var(--amber);
+}
+.wp-email .jyLog {
+  padding: 13px 20px;
+  border-top: 1px solid var(--line);
+}
+.wp-email .jyLog summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+  color: var(--green);
+  cursor: pointer;
+}
+.wp-email .jyLog summary:after {
+  content: "+";
+  margin-left: auto;
+}
+.wp-email .jyLog[open] summary:after {
+  content: "−";
+}
+.wp-email .jyLog p,
+.wp-email .jyEvent {
+  margin-top: 12px;
+  color: var(--muted);
+}
+.wp-email .jyEvent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.wp-email .jyEvent b {
+  color: var(--ink);
+}
+.wp-email .jyEvent time {
+  margin-left: auto;
+}
+@container content (max-width:530px) {
+  .wp-email .jyHead select {
+    width: 100%;
+    font-size: 16px;
+  }
+}

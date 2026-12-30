@@ -5,7 +5,7 @@ import { Instagram } from "@/components/channel-icons";
 import { InstagramSection, type InstagramReport } from "./instagram-section";
 import { GroupedNavigation } from "@/components/ui/grouped-navigation";
 import {
-  Bot, CalendarDays, ChartNoAxesCombined, ClipboardCheck, FileText, Filter,
+  Bot, Store, Mail, CalendarDays, ChartNoAxesCombined, ClipboardCheck, FileText, Filter,
   ChevronDown, SlidersHorizontal, Headset, Timer, ListChecks, Megaphone, Radar, ReceiptText, Star, Scale,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -86,7 +86,7 @@ const sections = [
   { label: "Financeiro", icon: ReceiptText },
 ] as const;
 
-export function ResultsClient({telegram,missions,access,funnels,currency,agenda,today,timezone,food,training,portal,followup,initialTab="sales"}:{telegram?:boolean; missions?:boolean;
+export function ResultsClient({stores,emailMarketing,telegram,missions,access,funnels,currency,agenda,today,timezone,food,training,portal,followup,initialTab="sales"}:{stores?:boolean;emailMarketing?:boolean;telegram?:boolean; missions?:boolean;
   initialTab?:Tab;
   food?:ReactNode;portal?:ReactNode;training?:ReactNode;followup?:ReactNode; access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
 }) {
@@ -137,6 +137,8 @@ export function ResultsClient({telegram,missions,access,funnels,currency,agenda,
   return <main className={styles.page}>
     <div className={styles.content}>
       <PageHeader variant="featured" icon={ChartNoAxesCombined} title="Resultados" actions={<>
+        {stores&&<Link className={buttonVariants({variant:"outline"})} href="/results?tab=stores"><Store size={17} aria-hidden/>Lojas integradas</Link>}
+        {emailMarketing&&<Link className={buttonVariants({variant:"outline"})} href="/results?tab=email-marketing"><Mail size={17} aria-hidden/>E-mail marketing</Link>}
         {missions && <Link className={buttonVariants({variant:"outline"})} href="/agent?aba=resultados"><Bot size={17} aria-hidden/>Resultados dos agentes</Link>}
         {tab && tab !== "hygiene" && <Button variant="outline" type="button" aria-expanded={picker==="range"} onClick={()=>setPicker(picker==="range"?null:"range")}>
           <CalendarDays size={16} aria-hidden/>{range.from.split("-").reverse().join("/")} – {range.to.split("-").reverse().join("/")}<ChevronDown size={14} aria-hidden/>

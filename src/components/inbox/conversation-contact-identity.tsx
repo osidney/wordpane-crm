@@ -6,11 +6,13 @@ import { CustomerAvatar } from "./customer-avatar";
 
 export function ConversationContactIdentity({
   conversation,
+  order,
   inDetails = false,
   nameClassName,
   phoneClassName = "text-text-2",
 }: {
   conversation: ConversationDto;
+  order?: React.ReactNode;
   inDetails?: boolean;
   nameClassName?: string;
   phoneClassName?: string;
@@ -25,10 +27,13 @@ export function ConversationContactIdentity({
       <AvatarChannel channel={channel}>
         <CustomerAvatar name={contact.name} channel={channel} seed={contact.id} size={inDetails ? "lg" : "md"} />
       </AvatarChannel>
-      <div className="min-w-0">
-        <p className={nameClassName ?? "[overflow-wrap:anywhere] text-[15px] font-bold leading-tight tracking-tight lg:text-lg lg:font-semibold"} title={contact.name}>
-          {contact.name}
-        </p>
+      <div className={cn("min-w-0", !inDetails && "flex-1 [container:contact-name_/_inline-size]")}>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <p className={nameClassName ?? "[overflow-wrap:anywhere] text-[15px] font-bold leading-tight tracking-tight lg:text-lg lg:font-semibold"} title={contact.name}>
+            {contact.name}
+          </p>
+          {order}
+        </div>
         {conversation.instagramOrigin && <p className={cn("mt-1 truncate text-xs", inDetails ? phoneClassName : "crm-band-muted")} title={"Comentário no Instagram · " + conversation.instagramOrigin.rule}>
           Comentário no Instagram · {conversation.instagramOrigin.rule}
         </p>}

@@ -310,10 +310,10 @@ export const POST = withAuth(async (s, req: Request) => {
     } else if (q.op === "stop")
       await pg`delete from crm_label_rule where organization_id=${org} and id=${q.id}`;
     else {
-      const terms = ["instagram", "message"].includes(q.event)
+      const terms = ["instagram", "message","shop"].includes(q.event)
         ? termsFor(q.terms)
         : [];
-      if (["instagram", "message"].includes(q.event) && !terms.length)
+      if (["instagram", "message","shop"].includes(q.event) && !terms.length)
         return invalid("Informe palavras-chave.");
       if (q.hours && !canUseModule(s, "tasks", true)) return denied();
       const created =

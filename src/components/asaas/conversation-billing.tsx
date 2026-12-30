@@ -2,7 +2,7 @@
 import { Button } from "@/components/ui/button";
 import panel from "@/components/customer-panel.module.css";
 import { chatTool } from "@/components/inbox/chat-layout";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ReceiptText } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { BillingView } from "@/server/asaas/charges";
@@ -11,11 +11,14 @@ import { BillingPanel } from "./billing-panel";
 
 type BillingChoice = { id: string; title: string | null; removed: boolean; cycle: "once" | "monthly" };
 
-export function ConversationBilling({contactId, conversationId, leadId, onSent, details}: {
+export function ConversationBilling({contactId, conversationId, leadId, onSent, details, deferLookup, onShortcutReady}: {
   leadId?: string | null;
   contactId: string; conversationId: string; onSent?: () => void; details?: boolean;
+  deferLookup?: boolean;
+  onShortcutReady?: (target: HTMLElement, open: () => void) => () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [lead, setLead] = useState<string | null>(null);
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -41,10 +44,12 @@ export function ConversationBilling({contactId, conversationId, leadId, onSent, 
       setCanCreate(result.canCreate);
       setLead(result.leadId ?? "");
     }
-    void findOffer().catch(() => {});
+    // No painel Comercial o acesso já foi conferido pelo servidor da caixa de
+    // entrada. Consultar a negociação só ao abrir, com a validação da conversa.
+    if (!deferLookup) void findOffer().catch(() => {});
     return () => {controller.abort(); request.current?.abort();};
-  }, [contactId, endpoint]);
-  async function open(create = false, chosen?: string) {
+  }, [contactId, endpoint, deferLookup]);
+  const open = useCallback(async (create = false, chosen?: string) => {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -54,6 +59,7 @@ export function ConversationBilling({contactId, conversationId, leadId, onSent, 
     try {
       let id = chosen;
       if (!id) {
+        setCanCreate(false);
         const response = await fetch(endpoint, { method: create ? "POST" : "GET", cache: "no-store", signal: controller.signal });
         const payload = await response.json();
         if (!response.ok || (create && !payload.leadId) || payload.contactId !== contactId) {
@@ -76,10 +82,16 @@ export function ConversationBilling({contactId, conversationId, leadId, onSent, 
       if (!controller.signal.aborted) setData(result);
     } catch { if (!controller.signal.aborted) setError("Não foi possível abrir as cobranças desta conversa."); }
     finally { if (!controller.signal.aborted) setCreating(false); }
-  }
-  if (lead === null) return null;
+  }, [contactId, conversationId, endpoint]);
+  const visible = deferLookup || lead !== null;
+  useEffect(() => {
+    if (visible && trigger.current && onShortcutReady) {
+      return onShortcutReady(trigger.current, () => void open());
+    }
+  }, [visible, onShortcutReady, open]);
+  if (!visible) return null;
   return <>
-    {details ? <button type="button" className={panel.offerAction} aria-haspopup="dialog" onClick={() => void open()}><ReceiptText aria-hidden />Ver cobranças</button> : <button
+    {details ? <button ref={trigger} type="button" className={panel.offerAction} aria-haspopup="dialog" onClick={() => void open()}><ReceiptText aria-hidden />Ver cobranças</button> : <button
       type="button"
       aria-label="Cobrar"
       title="Cobrar"
@@ -89,7 +101,7 @@ export function ConversationBilling({contactId, conversationId, leadId, onSent, 
     >
       <ReceiptText className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden="true" />
     </button>}
-    {createPortal(
+    {typeof document !== "undefined" && createPortal(
       <ConversationDialog
         ref={dialog}
         title="Cobranças da conversa"
@@ -105,7 +117,7 @@ export function ConversationBilling({contactId, conversationId, leadId, onSent, 
         {choices.length > 0 && <div className="grid gap-1 border-b border-border px-5 py-3 text-sm">
           <label className="grid gap-1 font-medium">Negociação
             <select className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm"
-              disabled={creating || !!leadId || choices.length === 1} value={lead}
+              disabled={creating || !!leadId || choices.length === 1} value={lead ?? ""}
               onChange={event => void open(false, event.target.value)}>
               {!lead && <option value="">Escolha a negociação para ver as cobranças</option>}
               {choices.map(item => <option key={item.id} value={item.id}>
@@ -115,9 +127,11 @@ export function ConversationBilling({contactId, conversationId, leadId, onSent, 
             </select>
           </label>
         </div>}
-        {!lead && !creating && !choices.length ? (
+        {error ? (
+          <p role="alert" className="px-4 py-3 text-sm text-danger-text">{error}</p>
+        ) : !lead && !creating && !choices.length ? (
           <div className="grid justify-items-start gap-3 p-5 text-sm">
-            {error ? <p role="alert" className="text-danger-text">{error}</p> : <p>Este contato ainda não tem uma negociação.</p>}
+            <p>Este contato ainda não tem uma negociação.</p>
             {canCreate ? <>
               <p>A negociação entrará na primeira etapa aberta do funil padrão. Você poderá revisar os dados antes de emitir a cobrança.</p>
               <Button onClick={() => void open(true)}>
@@ -125,9 +139,7 @@ export function ConversationBilling({contactId, conversationId, leadId, onSent, 
               </Button>
             </> : <p>Solicite a criação da negociação a alguém com acesso ao funil de vendas e ao financeiro.</p>}
           </div>
-        ) : error ? (
-          <p role="alert" className="px-4 py-3 text-sm text-danger-text">{error}</p>
-        ) : !lead && !creating ? null : data ? (
+        ) : !lead && !creating ? null : data && lead ? (
           <BillingPanel key={lead} leadId={lead} initial={data} inConversation onUpdated={onSent} />
         ) : (
           <p role="status" className="px-4 py-3 text-sm text-text-2">Carregando dados…</p>

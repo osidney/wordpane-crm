@@ -25,7 +25,7 @@ try {
 
   await page.goto(base + "/inbox?conversation=" + encodeURIComponent(chat.id));
   const tools = page.getByRole("group", { name: "Ferramentas da resposta" });
-  await expect(tools.getByRole("button", { name: "Agenda da conversa" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Mais ações" })).toBeVisible();
   await expect(tools.getByRole("button", { name: "Enviar botões ou carrossel" })).toBeVisible();
   await expect(tools.getByRole("button", { name: "Mais ferramentas de atendimento" })).toHaveCount(0);
   await tools.getByRole("button", { name: "Enviar botões ou carrossel" }).click();
@@ -55,7 +55,8 @@ try {
   await expect(composer).toHaveValue(raw);
   await expect(page.getByText("Envio interceptado no teste local.")).toBeVisible();
 
-  await tools.getByRole("button", { name: "Agenda da conversa" }).click();
+  await tools.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Agendar atendimento" }).click();
   const dialog = page.getByRole("dialog", { name: "Agenda da conversa" });
   const message = dialog.getByLabel("Mensagem", { exact: true });
   await message.fill("a".repeat(4096));

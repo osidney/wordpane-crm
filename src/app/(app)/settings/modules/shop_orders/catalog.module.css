@@ -1,0 +1,37 @@
+.container { container-type: inline-size; }
+.columns {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.shop, .toggle {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+.shop {
+  width: 100%;
+  padding: .75rem;
+  border-radius: .75rem;
+  text-align: left;
+  border: 1px solid transparent;
+}
+.shop:hover { background: var(--bg-hover); }
+.shop[aria-pressed="true"] {
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+.toggle { justify-content: space-between; padding: .875rem 0; cursor: pointer; }
+.toggle input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); flex: none; }
+@container (min-width: 48rem) {
+  .columns { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); }
+}
+@container (max-width: 47.99rem) {
+  .columns > :first-child > :last-child > div { max-height: 14rem; overflow-y: auto; }
+  .shop { padding: .625rem .375rem; gap: .5rem; }
+}
+@container (max-width: 21rem) {
+  .shop > svg { display: none; }
+}

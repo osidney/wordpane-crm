@@ -91,7 +91,7 @@ function isRecordedCharge(state: FinanceState): state is FinanceSeries {
 export async function resultsFinance(session: SessionContext, period: ResolvedPeriod): Promise<FinanceResultsDto | null> {
   if (!canUseModule(session, "results") || !canUseModule(session, "finance") || !asaasEnabled()) return null;
   if (!(await connection(session.organizationId))) return null;
-  const ledger = await financeLedger(session.organizationId);
+  const ledger = await financeLedger(session);
   const { from, to, previousFrom, previousTo } = period.dto;
   const current = emptyTotals(financeKeys);
   const previous = emptyTotals(financeKeys);

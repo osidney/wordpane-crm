@@ -4,6 +4,7 @@ export const events = {
   prospect: "Empresa vinculada na prospecção",
   won: "Negociação ganha",
   paid: "Pagamento confirmado",
+  shop: "Produto comprado em loja integrada",
   course: "Acesso individual a curso concedido",
 };
 export const colors = [

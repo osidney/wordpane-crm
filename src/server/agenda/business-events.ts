@@ -318,8 +318,8 @@ export async function businessEvents(
       "food",
       pg<Row[]>`
  select o.id,coalesce(o.scheduled_at,o.estimate_at) as at,o.scheduled_at is null as estimate,
- (o.state in ('new','preparing','ready','dispatched') and coalesce(o.scheduled_at,o.estimate_at)<now()) as overdue,o.number::text title,o.buyer_name customer,o.shop_id ref,o.fulfillment state
- from food_order o where o.organization_id=${org} and coalesce(o.scheduled_at,o.estimate_at)>=${since}::timestamptz and coalesce(o.scheduled_at,o.estimate_at)<${until}::timestamptz and o.state not in ('cancelled','completed')`,
+ (o.state in ('new','preparing','ready','dispatched') and coalesce(o.scheduled_at,o.estimate_at)<now()) as overdue,o.number::text||case when o.table_number is not null then ' · Mesa '||o.table_number::text else '' end title,o.buyer_name customer,o.shop_id ref,o.fulfillment state
+ from food_order o where o.organization_id=${org} and coalesce(o.scheduled_at,o.estimate_at)>=${since}::timestamptz and coalesce(o.scheduled_at,o.estimate_at)<${until}::timestamptz and o.state not in ('cancelled','completed','awaiting')`,
       (r) => ({
         kind: "order",
         name: "Pedido #" + r.title,

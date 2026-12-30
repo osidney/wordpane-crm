@@ -50,7 +50,7 @@ export const SETTINGS_ITEM: NavItem = {
   icon: Settings,
 };
 
-type AppNavModule = "academy" | "intelligence" | "marketing" | "commerce" | "fiscal" | VerticalId | "gym" | "tasks" | "followup" | "instagramAutomations" | "agenda" | "mailbox" | "prospecting" | "proposals" | "forms" | "campaigns" | "recurring";
+type AppNavModule = "academy" | "intelligence" | "marketing" | "commerce" | "fiscal" | VerticalId | "gym" | "tasks" | "followup" | "instagramAutomations" | "agenda" | "mailbox" | "prospecting" | "proposals" | "forms" | "emailMarketing" | "campaigns" | "recurring";
 type AppNavOptions = Partial<Record<AppNavModule, boolean>> & { role?: string | null; delegated?: boolean };
 type DefaultNavItem = NavItem & { module?: AppNavModule; configureOnly?: boolean; canDelegate?: boolean };
 
@@ -75,6 +75,7 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
     ...verticalIds.map(id => ({ href: verticalCatalog[id].path, label: verticalCatalog[id].name, icon: verticalIcons[id], module: id })),
     { href: "/academias", label: "Academias", icon: Dumbbell, module: "gym" },
     { href: "/campanhas", label: "Campanhas", icon: Megaphone, module: "campaigns", configureOnly: true, canDelegate: true },
+    { href: "/email-marketing", label: "E-mail marketing", icon: Mail, module: "emailMarketing", configureOnly: true, canDelegate: true },
     { href: "/formularios", label: "Formulários", icon: PanelsTopLeft, module: "forms", configureOnly: true },
   ],
   [

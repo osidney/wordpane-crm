@@ -15,6 +15,7 @@ import { showInstagramAutomations } from "@/server/instagram/automation-store";
 import { followupEnabled } from "@/server/followup/access";
 import { tasksEnabled } from "@/server/tasks/access";
 import { prospectingEnabled } from "@/server/prospecting/access";
+import {marketingAccess} from "@/server/email-marketing/access";
 import {enabled as campaignsEnabled} from "@/server/campaigns/service";
 import {asaasEnabled} from "@/server/asaas/access";
 import { profilePhoto } from "@/server/profile-photo";
@@ -98,6 +99,7 @@ export default async function AppLayout({
       tasks={await tasksEnabled(session.organizationId)}
       prospecting={await prospectingEnabled(session.organizationId)}
       forms={canUseModule(session,"settings") && await formsActive(session.organizationId)}
+      emailMarketing={marketingAccess(session)}
       campaigns={canUseModule(session, "campaigns") && await campaignsEnabled(session.organizationId)}
       recurring={asaasEnabled()}
       agenda={agendaEnabled()}

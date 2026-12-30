@@ -34,7 +34,7 @@ export function ArchiveAction({target,archived,onDone,compact=false,withText=fal
   return <div className="relative shrink-0 space-y-2">
     <button type="button" title={label} aria-label={label} disabled={busy} onClick={()=>void change(false)}
       className={compact ? "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-brand-text hover:bg-subtle" : withText ? textClass : "rounded-full border border-border-strong p-1.5 hover:bg-subtle"}>
-      <Icon size={withText?14:16} aria-hidden />{compact && (archived ? "Reabrir" : "Concluir")}{withText && <span>{label}</span>}
+      <Icon size={withText?14:16} aria-hidden />{compact && <span>{archived ? "Reabrir" : "Concluir"}</span>}{withText && <span>{label}</span>}
     </button>
     {feedback && !archived && <button type="button" className={textClass} disabled={busy} onClick={()=>void change(true)}>
       <Star size={14} aria-hidden /> Fechar e enviar avaliação

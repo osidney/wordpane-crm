@@ -1,6 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
+import { needsConversationFilter } from "@/lib/auth/crm-access";
+import type { SessionContext } from "@/lib/auth/session";
+import { canReadContact, canReadConversation } from "@/server/access/scope";
+import { financeSelections, payerNames } from "./finance-selection";
+import { scopedRecurringBilling } from "./finance-scope";
 import { encryptSecret } from "@/lib/crypto";
 import { cycles, recurringMetrics, type Cycle } from "@/lib/recurring-billing";
 import { connection, credentials } from "./access";
@@ -52,79 +57,102 @@ export async function activeAccess(org: string, environment?: string) {
     throw new BillingError("Confira a conexão e o ambiente do Asaas.");
   return credentials(org, active.environment);
 }
-export async function dashboard(org: string) {
+
+// Keep direct requests within the scope of the dashboard. A second link in
+// finance_selection must never make a hidden local subscription accessible.
+export async function requireRecurringAccess(
+  session: SessionContext,
+  environment: string,
+  id: string,
+  action: "faturas" | "reenviar" | "consultar" | "encerrar",
+) {
+  if (!needsConversationFilter(session)) return;
+  const sql = getSql();
+  const external = (action === "faturas" || action === "reenviar") && sql`exists (
+    select 1 from finance_selection f where f.organization_id=${session.organizationId}
+      and f.environment=${environment} and f.provider_id=${id}
+  )`;
+  const [record] = await sql`select coalesce(bool_and(${scopedRecurringBilling(session.access!)}), ${external}) allowed
+    from recurring_billing r
+    where r.organization_id=${session.organizationId} and r.environment=${environment}
+      and ${action === "consultar" ? sql`r.id=${id}` : sql`r.provider_id=${id}`}`;
+  if (!record?.allowed) throw new BillingError("Assinatura indisponível.", 404);
+}
+
+export async function dashboard(session: SessionContext) {
+  const org = session.organizationId;
   const access = await activeAccess(org),
     sql = getSql();
-  const local =
-    await sql`select id,lead_id,client_name,description,state,provider_id from recurring_billing where organization_id=${org} and environment=${access.environment} order by created_at desc`;
-  const byRef = new Map(local.map((r) => [r.id, r]));
+  const [local, selections] = await Promise.all([
+    sql`select id,lead_id,client_name,description,state,provider_id from recurring_billing r
+      where r.organization_id=${org} and r.environment=${access.environment}
+        and ${!needsConversationFilter(session) || scopedRecurringBilling(session.access!)}
+      order by r.created_at desc`,
+    financeSelections(session, access.environment, true),
+  ]);
+  // An externalReference is controlled by the issuer, not proof that this
+  // particular subscription was created for a CRM lead.
+  const issued = new Map(
+    local.filter((r) => r.provider_id).map((r) => [r.provider_id as string, r]),
+  );
+  const tracked = new Map(selections.map((r) => [r.id, r]));
+  const ids = [...new Set([...issued.keys(), ...tracked.keys()])];
   const remote = new Map<string, z.infer<typeof subscription>>();
-  const selections =
-    await sql`select provider_id from finance_selection where organization_id=${org} and environment=${access.environment} and left(provider_id,4)='sub_'`;
-  const ids = [
-    ...new Set(
-      [...local, ...selections]
-        .map((row) => row.provider_id as string)
-        .filter(Boolean),
-    ),
-  ];
+  const failures: string[] = [];
+  let denied: ProviderError | undefined;
+  let throttled = false;
   for (let i = 0; i < ids.length; i += 5) {
+    if (throttled) {
+      failures.push(...ids.slice(i));
+      break;
+    }
     await Promise.all(
       ids.slice(i, i + 5).map(async (id) => {
-        const sub = await requestAsaas(
-          access,
-          "/subscriptions/" + encodeURIComponent(id),
-          subscription,
-        );
-        remote.set(id, sub);
-      }),
-    );
-  }
-  const customerIds = [
-    ...new Set(
-      [...remote.values()]
-        .filter((sub) => !byRef.get(sub.externalReference)?.client_name)
-        .map((sub) => sub.customer),
-    ),
-  ];
-  const names = new Map<string, string>();
-  if (customerIds.length) {
-    const stored =
-      await sql`select l.customer_id,l.payer_name,l.fetched_at,p.name as contact_name
-      from asaas_payer_link l left join contact p on p.organization_id=l.organization_id and p.id=l.contact_id and p.archived_at is null
-      where l.organization_id=${org} and l.environment=${access.environment}`;
-    for (const row of stored)
-      if (row.payer_name || row.contact_name)
-        names.set(row.customer_id, row.payer_name || row.contact_name);
-    // Complete the visible list progressively without a provider request for every subscription.
-    const fresh = new Set(
-      stored
-        .filter(
-          (r) =>
-            r.fetched_at &&
-            new Date(r.fetched_at).getTime() > Date.now() - 86400000,
-        )
-        .map((r) => r.customer_id),
-    );
-    const missing = customerIds.filter((id) => !fresh.has(id)).slice(0, 4);
-    await Promise.all(
-      missing.map(async (id) => {
         try {
-          const payer = await readPayer(org, access, id);
-          if (payer.name !== "Pagador Asaas") names.set(id, payer.name);
+          const sub = await requestAsaas(
+            access,
+            "/subscriptions/" + encodeURIComponent(id),
+            subscription,
+          );
+          const customer = tracked.get(id)?.customerId;
+          if (sub.id !== id || (customer && customer !== sub.customer))
+            throw new BillingError("Assinatura divergente no Asaas.");
+          remote.set(id, sub);
         } catch (error) {
           if (!(error instanceof BillingError)) throw error;
+          if (error instanceof ProviderError) {
+            if (error.httpStatus === 401) throw error;
+            if (error.httpStatus === 403) denied = error;
+            if (error.httpStatus === 429) throttled = true;
+          }
+          failures.push(id);
         }
       }),
     );
   }
-  const rows = [...remote.values()].map((sub) => {
-    const local = byRef.get(sub.externalReference);
-    return {
+  if (denied && !remote.size) throw denied;
+  const names = await payerNames(
+    org,
+    access,
+    [...remote.values()]
+      .filter((sub) =>
+        !throttled && !issued.get(sub.id)?.client_name && !tracked.get(sub.id)?.contactName,
+      )
+      .map((sub) => sub.customer),
+  );
+  const rows = ids.flatMap((id) => {
+    const sub = remote.get(id);
+    if (!sub) return [];
+    const billing = issued.get(id);
+    const choice = tracked.get(id);
+    return [{
       ...sub,
-      name: local?.client_name || names.get(sub.customer) || sub.customer,
-      lead: local?.lead_id || null,
-    };
+      externalReference: billing?.id === sub.externalReference ? sub.externalReference : null,
+      name: billing?.client_name || choice?.contactName || names.get(sub.customer) || sub.customer,
+      lead: billing?.lead_id || null,
+      imported: !billing && !!choice?.imported,
+      contactId: choice?.contactId ?? null,
+    }];
   });
 
   const pending = local
@@ -138,6 +166,7 @@ export async function dashboard(org: string) {
   return {
     environment: access.environment,
     metrics: recurringMetrics(rows),
+    failures,
     rows,
     pending,
     simulated: process.env.WORDPANE_LOCAL_SIMULATOR === "1",
@@ -154,9 +183,14 @@ async function findExisting(access: Access, id: string) {
 export async function createSubscription(
   org: string,
   input: z.infer<typeof createTerms>,
+  session?: SessionContext,
 ) {
   const access = await activeAccess(org, input.environment),
     lead = await target(org, input.lead);
+  const restricted = session && needsConversationFilter(session) ? session : null;
+  if (restricted && (!lead || !await canReadContact(restricted, lead.contactId) ||
+      (input.notify && lead.conversationId && !await canReadConversation(restricted, lead.conversationId))))
+    throw new BillingError("Oferta indisponível.", 404);
   if (!lead) throw new BillingError("Oferta indisponível.");
   if (lead.currency && lead.currency !== "BRL")
     throw new BillingError("A oferta precisa estar em reais.");
@@ -179,8 +213,12 @@ export async function createSubscription(
         ]),
       )
       .digest("hex");
-  const existing =
-    await sql`select id,provider_id from recurring_billing where organization_id=${org} and environment=${access.environment} and terms_key=${key} and state in ('active','requested')`;
+  const existing = await sql`select r.id,r.provider_id,
+      ${!restricted || scopedRecurringBilling(restricted.access!)} as allowed
+    from recurring_billing r where r.organization_id=${org} and r.environment=${access.environment}
+      and r.terms_key=${key} and r.state in ('active','requested')`;
+  if (restricted && existing[0] && !existing[0].allowed)
+    throw new BillingError("Assinatura indisponível.", 404);
   if (existing[0])
     return reconcile(org, access, existing[0].id, existing[0].provider_id);
   if (input.dueDate < todayInBrazil())
@@ -238,7 +276,12 @@ async function reconcile(
     throw new BillingError(
       "Assinatura ainda sem confirmação no Asaas. Consulte novamente antes de emitir.",
     );
-  await getSql()`update recurring_billing set provider_id=${found.id},state='active' where organization_id=${org} and environment=${access.environment} and id=${id}`;
+  const [confirmed] = await getSql()`update recurring_billing set provider_id=${found.id},state='active'
+    where organization_id=${org} and environment=${access.environment} and id=${id}
+      and not exists (select 1 from finance_selection where organization_id=${org} and environment=${access.environment}
+        and provider_id=${found.id} and batch_id is not null)
+    returning id`;
+  if (!confirmed) throw new BillingError("A assinatura já está vinculada por importação.");
   return { id: found.id };
 }
 export async function checkPending(org: string, env: string, id: string) {
@@ -255,6 +298,8 @@ export async function invoices(
   offset: number,
 ) {
   const access = await activeAccess(org, env);
+  const [tracked] = await getSql()`select customer_id from finance_selection
+    where organization_id=${org} and environment=${env} and provider_id=${id}`;
   const page = await requestAsaas(
     access,
     "/subscriptions/" +
@@ -266,6 +311,9 @@ export async function invoices(
       data: z.array(
         z.object({
           id: z.string(),
+          subscription: z.string(),
+          customer: z.string(),
+          deleted: z.boolean().optional(),
           status: z.string(),
           value: z.number(),
           dueDate: z.string(),
@@ -274,6 +322,9 @@ export async function invoices(
       ),
     }),
   );
+  if (page.data.some((r) => r.subscription !== id ||
+    (tracked?.customer_id && r.customer !== tracked.customer_id)))
+    throw new BillingError("Cobrança divergente no Asaas.");
   const prefixes = page.data.map((r) => manualPrefix(org, env, r.id));
   const recent = prefixes.length
     ? await getSql()`select distinct on (left(id,76)) left(id,76) prefix,status,detail from scheduled_chat where organization_id=${org} and left(id,76)=any(${prefixes}::text[]) order by left(id,76),due desc`
@@ -281,10 +332,13 @@ export async function invoices(
   return {
     ...page,
     data: page.data.map((r) => ({
-      ...r,
+      id: r.id,
+      dueDate: r.dueDate,
+      status: r.deleted ? "DELETED" : r.status,
+      value: r.value,
       delivery: recent.find((d) => d.prefix === manualPrefix(org, env, r.id))
         ?.status as string | undefined,
-      invoiceUrl: invoiceUrl(r.invoiceUrl),
+      invoiceUrl: r.deleted ? null : invoiceUrl(r.invoiceUrl),
     })),
   };
 }
@@ -344,7 +398,7 @@ async function invoiceRecipient(
 }
 
 export async function manualInvoice(
-  org: string,
+  session: SessionContext,
   env: string,
   subId: string,
   paymentId: string,
@@ -360,15 +414,16 @@ export async function manualInvoice(
   previewContactId?: string,
   source?: "asaas",
 ) {
+  const org = session.organizationId;
   const access = await activeAccess(org, env);
   if (env !== "production" && process.env.WORDPANE_LOCAL_SIMULATOR !== "1")
     throw new BillingError("Envio ao cliente disponível apenas em produção.");
   const { payer, body } = await invoiceRecipient(org, access, subId, paymentId);
   if (!delivery)
-    return recipientPreview(org, access, payer, previewContactId, source);
+    return recipientPreview(session, access, payer, previewContactId, source);
   let selected;
   if ("conversation" in delivery) {
-    const preview = await recipientPreview(org, access, payer);
+    const preview = await recipientPreview(session, access, payer);
     const existing = preview.contacts.find(
       (c) => c.id === delivery.conversation,
     );
@@ -384,7 +439,7 @@ export async function manualInvoice(
   } else selected = delivery;
   const choice = {
     ...selected,
-    ref: await recurringSenderRef(org, selected.sender),
+    ref: await recurringSenderRef(org, selected.sender, session),
   };
   const prefix = manualPrefix(org, env, paymentId);
   await getSql().begin(async (tx) => {
@@ -401,9 +456,9 @@ export async function manualInvoice(
         );
       return;
     }
-    const recipient = await resolveRecipient(tx, org, access, payer, choice);
-    await tx`insert into scheduled_chat(id,organization_id,conversation_id,recipient,channel,body,due,expected_phone,expected_uaz_instance,expected_meta_phone_number_id)
-       values(${prefix + delivery.attempt},${org},${recipient.id},${recipient.name},'whatsapp',${body},now(),${recipient.phone},
+    const recipient = await resolveRecipient(tx, org, access, payer, choice, session);
+    await tx`insert into scheduled_chat(id,organization_id,creator_user_id,conversation_id,recipient,channel,body,due,expected_phone,expected_uaz_instance,expected_meta_phone_number_id)
+       values(${prefix + delivery.attempt},${org},${session.userId},${recipient.id},${recipient.name},'whatsapp',${body},now(),${recipient.phone},
        ${recipient.expectedUazInstance ?? null},${recipient.expectedMetaPhoneNumberId ?? null})`;
   });
   return { queued: true };
@@ -431,7 +486,10 @@ export async function sendInvoice(
   let row = known;
   if (!row) {
     const [pending] =
-      await sql`select 1 from recurring_billing where organization_id=${org} and environment=${access.environment} and state='requested' and delivery_conversation is not null limit 1`;
+      await sql`select 1 from recurring_billing where organization_id=${org} and environment=${access.environment}
+        and state='requested' and delivery_conversation is not null
+        and not exists(select 1 from finance_selection where organization_id=${org} and environment=${access.environment}
+          and provider_id=${subId} and batch_id is not null) limit 1`;
     if (!pending) return;
     const sub = await requestAsaas(
       access,
@@ -439,7 +497,7 @@ export async function sendInvoice(
       subscription,
     );
     if (
-      !sub.externalReference ||
+      sub.id !== subId || !sub.externalReference ||
       !z.string().uuid().safeParse(sub.externalReference).success
     )
       return;

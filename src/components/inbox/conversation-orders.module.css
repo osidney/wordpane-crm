@@ -1,0 +1,66 @@
+.current, .store, .history summary, .history button {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  cursor: pointer;
+  text-align: left;
+  font-weight: 600;
+}
+.current {
+  max-width: 100%;
+  padding: .25rem .45rem;
+  border-radius: .55rem;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: .74rem;
+  line-height: 1.35;
+  gap: .3rem;
+}
+.current > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.current svg, .purchases svg, .history svg { flex: none; }
+@container contact-name (max-width: 16rem) {
+  .current .prefix { display: none; }
+}
+@container contact-name (max-width: 13rem) {
+  .current svg:last-child { display: none; }
+  .current { padding-inline: .3rem; gap: .2rem; }
+}
+.current:hover { text-decoration: underline; }
+.purchases {
+  margin-block: .75rem;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  border-radius: .85rem;
+  overflow: hidden;
+  font-size: .8125rem;
+}
+.purchases > * + * { border-top: 1px solid var(--border); }
+.store, .history summary, .history button, .purchases p {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .65rem .75rem;
+  color: var(--text);
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+.store:hover, .history summary:hover, .history button:hover { background: var(--row-hover); }
+.purchases :focus-visible, .history :focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.store svg:first-child, .history summary svg:first-child { color: var(--accent-text); }
+.store small, .history small, .purchases p { display: block; color: var(--text-2); font-size: .75rem; font-weight: 400; }
+.store svg:last-child, .history svg:last-child { color: var(--text-2); }
+.store span:first-of-type, .history button span { flex: 1; }
+.count {
+  margin-left: auto;
+  padding: .1rem .45rem;
+  border-radius: .5rem;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: .75rem;
+}
+.history summary { list-style: none; }
+.history summary::-webkit-details-marker { display: none; }
+.history[open] summary svg:last-child { transform: rotate(180deg); }
+.history > small { padding: .5rem .75rem; }
+.history button { border-top: 1px solid var(--border); }
+@media (pointer: coarse) { .current { min-height: 2rem; } }

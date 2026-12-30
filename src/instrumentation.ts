@@ -34,6 +34,7 @@ export async function register(): Promise<void> {
     startScheduledChat();
     (await import("./server/prospecting/outreach")).startProspectOutreach();
     (await import("./server/campaigns/worker")).startCampaigns();
+    (await import("./server/email-marketing/worker")).startEmailMarketing();
     (await import("./server/birthdays/worker")).startBirthdays();
     (await import("./server/tasks/recurrence-worker")).startTaskSeries();
     (await import("./server/task-flows/worker")).startTaskFlows();

@@ -135,7 +135,7 @@ export default async function ModulePage({
             <section className="space-y-4 rounded-2xl border bg-card p-5">
               <div className="flex flex-wrap gap-2">{selected.id==="commerce" ? <>
               <Link href="/servicos" className={buttonVariants()}>Serviços e planos</Link>
-              <Link href="/contratos" className={buttonVariants({variant:"outline"})}>Contratos</Link></>:<Link className={buttonVariants()} href="/notas-fiscais">Configurar notas fiscais</Link>}</div>
+              <Link href="/contratos" className={buttonVariants({variant:"outline"})}>Contratos</Link></>:<Link className={buttonVariants()} href="/notas-fiscais?acao=configurar">Configurar notas fiscais</Link>}</div>
               <p className="text-sm text-text-2">Desativar preserva o histórico. Assinaturas no provedor continuam em vigor e precisam ser administradas separadamente.</p>
               <form action={deactivateModule.bind(null,selected.id)}><Button variant="outline">Desativar módulo</Button></form>
             </section>

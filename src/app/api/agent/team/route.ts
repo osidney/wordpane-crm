@@ -1,3 +1,4 @@
+import type { CommercialEvidence } from "@/lib/agent-evidence";
 import { scenarioExpectation } from "@/lib/template-lab";
 import { outcomes, mergeOutcomes } from "@/server/ai/agent-outcomes";
 import { resolvePeriod } from "@/server/analytics/period";
@@ -226,6 +227,7 @@ export const POST = withAuth(async (s, req: Request) => {
     return apiError(422, "scenario", "O cenário do modelo mudou. Atualize a página e tente novamente.");
   let sources: SourceHit[] = [];
   let model = "";
+  let commercial: CommercialEvidence | undefined;
   let rejection: string | undefined;
   const { usage, onUsage } = meter();
   const execution = "lab:"+crypto.randomUUID();
@@ -254,6 +256,8 @@ export const POST = withAuth(async (s, req: Request) => {
           d.scene.channel, execution,
           (reason) => { rejection = reason; },
           d.scene.stage,
+          undefined,
+          (report) => { commercial = report; },
         )
       : null;
   const judge =
@@ -300,6 +304,7 @@ export const POST = withAuth(async (s, req: Request) => {
     usage,
     model,
     sources,
+    commercial,
     modelLabel: decision.graphRun?.direct
       ? "Resposta fixa"
       : model || decision.agent?.model || "Padrão do perfil",

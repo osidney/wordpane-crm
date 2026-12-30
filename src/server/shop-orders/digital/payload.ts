@@ -202,6 +202,8 @@ export function decodeDigitalEvent(provider:DigitalShopProvider,payload:Json,raw
   if (!(externalId&&(payment||accessStatus)) && !(subscriptionId&&subscription)) return null;
   const eventTime=time(occurred), amount=text(total);
   const value=amount===null?null:Number(amount.replace(",","."));
+  const productId=provider==="hotmart"?code(object(data.product).ucode):null;
+  const offerId=productId?code(object(object(data.purchase).offer).code):null;
   const name=text(product); const units=Number(quantity??1); const safeUnits=Number.isInteger(units)&&units>0&&units<=10000?units:1;
   const currencyCode=text(currency)?.toUpperCase();
   return {
@@ -210,7 +212,7 @@ export function decodeDigitalEvent(provider:DigitalShopProvider,payload:Json,raw
     order:externalId&&(payment||accessStatus)?{
       externalId,number:code(number)??externalId,placedAt:time(bought),status:null,payment,shipping:null,
       amount:value!==null&&Number.isFinite(value)&&value>=0?value:null,currency:currencyCode&&/^[A-Z]{3}$/.test(currencyCode)?currencyCode:null,
-      items:multipleItems.length?multipleItems:name?[{name,quantity:safeUnits}]:[],tracking:[],url:null,
+      items:multipleItems.length?multipleItems:name?[{name,quantity:safeUnits,...(productId?{productId}:{}),...(offerId?{catalogId:productId+":"+offerId}:{})}]:[],tracking:[],url:null,
     }:null,access:accessStatus,subscriptionId,subscription,subscriptionSnapshot,renewal:time(sub.next_payment??sub.next_charge_date??sub.nextChargeDate??object(sub.recurrence).nextDue),
   };
 }

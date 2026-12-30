@@ -37,7 +37,7 @@ export function SourceEvidence({
     return turn ? (
       <button
         type="button"
-        className="inline-flex items-center gap-1 text-xs font-semibold text-accent"
+        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-text"
         disabled={busy}
         onClick={read}
       >
@@ -53,15 +53,15 @@ export function SourceEvidence({
     return turn ? <span>Nenhuma fonte disponível.</span> : null;
   return (
     <div className="my-2 space-y-1 text-xs text-text-2">
-      <strong>Fontes consultadas ({result.hits.length})</strong>
+      <strong>{turn ? "Fontes consultadas" : "Trechos de documentos consultados"} ({result.hits.length})</strong>
       {result.hits.map((h) => (
         <details
           key={h.id + ":" + h.chunk}
-          className="rounded-xl border border-border bg-surface p-2 [overflow-wrap:anywhere]"
+          className="rounded-xl border border-border bg-card p-2 [overflow-wrap:anywhere]"
         >
           <summary className="cursor-pointer font-medium">
             {h.source} · v{h.version} · trecho {h.chunk}{" "}
-            <span className="text-accent">
+            <span className="text-brand-text">
               {cited(h.part, result.reply) ? "Citado" : "Consultado"}
             </span>
           </summary>

@@ -4,6 +4,7 @@ import { foodState, type Product } from "@/lib/food";
 const term=z.string().trim().max(100).catch("");
 const uuid=z.uuid().optional().catch(undefined);
 export const foodQuery=z.object({
+  visao:z.enum(["cozinha","lista"]).optional().catch(undefined),
   guia:z.string().optional(), nova:z.literal("sim").optional().catch(undefined),
   loja:z.uuid().optional(), pedido:uuid, produto:uuid,
   prazo:z.literal("atrasados").optional().catch(undefined),
@@ -27,6 +28,7 @@ export function menuMatches(menu:Product[],search:string,availability?:"disponiv
 
 export function orderFilters(query:z.infer<typeof foodQuery>, canViewContact:boolean):Record<string,string> {
   const params:Record<string,string>={};
+  if(query.visao) params.visao=query.visao;
   if(canViewContact&&query.contato) params.contato=query.contato;
   if(query.busca) params.busca=query.busca;
   if(query.prazo) params.prazo=query.prazo;

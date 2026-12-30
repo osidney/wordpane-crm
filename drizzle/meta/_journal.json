@@ -1758,6 +1758,62 @@
       "when": 1799100000056,
       "tag": "0250_prospect_radar",
       "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1799100000057,
+      "tag": "0251_email_marketing",
+      "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1799100000058,
+      "tag": "0252_email_audience",
+      "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1799100000059,
+      "tag": "0253_email_journeys",
+      "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1799100000060,
+      "tag": "0254_shop_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1799100000061,
+      "tag": "0255_shop_assistance",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1799100000062,
+      "tag": "0256_food_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1799100000063,
+      "tag": "0257_asaas_subscription_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1799100000064,
+      "tag": "0258_food_payment_facts",
+      "breakpoints": true
     }
   ]
 }

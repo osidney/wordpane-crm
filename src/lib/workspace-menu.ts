@@ -41,6 +41,7 @@ const categories = [
       socialPath,
       instagramWorkspaceHref,
       "/campanhas",
+      "/email-marketing",
       "/formularios",
     ],
   },

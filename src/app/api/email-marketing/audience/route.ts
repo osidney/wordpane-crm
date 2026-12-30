@@ -1,0 +1,47 @@
+import { apiError, parseBody, withAuth } from "@/lib/api";
+import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
+import type { SessionContext } from "@/lib/auth/session";
+import { audienceCommand } from "@/lib/email-marketing/audience";
+import { marketingAccess } from "@/server/email-marketing/access";
+import {
+  audienceDetail,
+  audienceIndex,
+  audiencePreview,
+  AudienceError,
+  saveList,
+  setConsent,
+} from "@/server/email-marketing/audience";
+import { mismoOrigen } from "@/server/oauth/puerta";
+
+const allowed = (s: SessionContext) =>
+  marketingAccess(s) && canUseModule(s, "contacts") && !needsConversationFilter(s);
+const denied = () => apiError(403, "permission", "Sem permissão para acessar o público das campanhas.");
+const json = (data: unknown) => Response.json(data, { headers: { "Cache-Control": "private, no-store" } });
+export const GET = withAuth(async (s, _req: Request) =>
+  allowed(s) ? json(await audienceIndex(s.organizationId)) : denied(),
+);
+export const POST = withAuth(async (s, req: Request) => {
+  if (!allowed(s) || !mismoOrigen(req)) return denied();
+  const parsed = await parseBody(req, audienceCommand);
+  if (!parsed.ok) return parsed.response;
+  const q = parsed.data,
+    org = s.organizationId,
+    canEdit = canUseModule(s, "contacts", true);
+  try {
+    switch (q.op) {
+      case "save":
+        return json(await saveList(org, s.userId, q));
+      case "preview":
+        return json(await audiencePreview(org, q));
+      case "contact":
+        return json(await audienceDetail(org, q.contactId, canEdit));
+      default:
+        if (!canEdit) return denied();
+        await setConsent(org, s.userId, q);
+        return json(await audienceDetail(org, q.contactId, canEdit));
+    }
+  } catch (e) {
+    if (e instanceof AudienceError) return apiError(422, "audience", e.message);
+    throw e;
+  }
+});

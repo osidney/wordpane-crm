@@ -1,3 +1,4 @@
+export * from "./shop-catalog-schema";
 import { CHANNEL_ORDER } from "../channels";
 import type { UazInteractive } from "@/lib/uazapi-interactive";
 import type { IntegrationPermissions } from "@/lib/integration-permissions";
@@ -2061,11 +2062,26 @@ export const clientfenceLink=pgTable("clientfence_link",{
  baseUrl:text("base_url").notNull(),clientId:integer("client_id").notNull()
 });
 
+export const financeImport = pgTable("finance_import", {
+  id: uuid("id").primaryKey(),
+  organizationId: asaasTenant(),
+  environment: text("environment").$type<AsaasEnvironment>().notNull(),
+  actorId: text("actor_id").references(() => user.id, {onDelete:"set null"}),
+  createdAt: timestamp("created_at", {withTimezone:true}).notNull().defaultNow(),
+  created: integer("created").notNull(),
+  existing: integer("existing").notNull(),
+  failed: integer("failed").notNull(),
+}, t => [index("finance_import_history").on(t.organizationId, t.environment, t.createdAt)]);
+
 export const financeSelection = pgTable("finance_selection", {
   organizationId: asaasTenant(),
   environment: text("environment").$type<AsaasEnvironment>().notNull(),
   providerId: text("provider_id").notNull(),
   title: text("title").notNull(),
+  contactId: text("contact_id").references(() => contact.id, {onDelete:"set null"}),
+  customerId: text("customer_id"),
+  batchId: uuid("batch_id").references(() => financeImport.id, {onDelete:"set null"}),
+  createdAt: timestamp("created_at", {withTimezone:true}).notNull().defaultNow(),
 }, table => [primaryKey({columns:[table.organizationId, table.environment, table.providerId]})]);
 
 export const contactRegistrationLink = pgTable("contact_registration_link", {

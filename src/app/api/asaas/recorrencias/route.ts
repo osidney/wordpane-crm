@@ -9,6 +9,7 @@ import {
   createSubscription,
   createTerms,
   invoices,
+  requireRecurringAccess,
   manualInvoice,
   findPayerContacts,
 } from "@/server/asaas/subscriptions";
@@ -29,10 +30,10 @@ export const GET = billingRoute(async (s, req: Request) => {
         "Informe pelo menos dois caracteres para pesquisar.",
       );
     return Response.json({
-      contacts: await findPayerContacts(s.organizationId, term.data),
+      contacts: await findPayerContacts(s, term.data),
     });
   }
-  if (!query.has("id")) return Response.json(await dashboard(s.organizationId));
+  if (!query.has("id")) return Response.json(await dashboard(s));
   const params = z
     .object({
       id: z.string().regex(/^sub_[a-zA-Z0-9_-]+$/),
@@ -41,6 +42,7 @@ export const GET = billingRoute(async (s, req: Request) => {
     })
     .safeParse(Object.fromEntries(query));
   if (!params.success) return apiError(422, "invalid", "Consulta inválida.");
+  await requireRecurringAccess(s, params.data.environment, params.data.id, "faturas");
   return Response.json(
     await invoices(
       s.organizationId,
@@ -98,10 +100,12 @@ export const POST = billingRoute(async (s, req: Request) => {
     ]),
   );
   if (!input.ok) return input.response;
+  if ("action" in input.data)
+    await requireRecurringAccess(s, input.data.environment, input.data.id, input.data.action);
   if ("action" in input.data && input.data.action === "reenviar")
     return Response.json(
       await manualInvoice(
-        s.organizationId,
+        s,
         input.data.environment,
         input.data.id,
         input.data.payment,
@@ -125,6 +129,6 @@ export const POST = billingRoute(async (s, req: Request) => {
           input.data.environment,
           input.data.id,
         )
-      : await createSubscription(s.organizationId, input.data),
+      : await createSubscription(s.organizationId, input.data, s),
   );
 });

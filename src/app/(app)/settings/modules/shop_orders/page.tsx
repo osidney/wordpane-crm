@@ -2,7 +2,7 @@ import { digitalShopProviders } from "@/lib/shop-orders";
 import { listDigitalConnections } from "@/server/shop-orders/digital/service";
 import { origenPublico } from "@/server/api-v1/docs";
 import { DigitalShopConnectionForm, DigitalWebhookUrl, HotmartHistoryForm } from "./digital-forms";
-import { ShoppingBag } from "lucide-react";
+import { ArrowLeft, ChartNoAxesCombined, ShoppingBag } from "lucide-react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { BusinessNavigation, BusinessSection, BusinessWorkspace } from "@/components/ui/business-workspace";
@@ -15,26 +15,55 @@ import { shopProviders } from "@/lib/shop-orders";
 import { listShopConnections, shopOrdersEnabled } from "@/server/shop-orders/service";
 import { activateModule, deactivateModule } from "../actions";
 import { ShopConnectionForm, ShopSyncForm } from "./forms";
+import { z } from "zod";
+import { canManageCatalog, listCatalogSettings } from "@/server/shop-orders/catalog-settings";
+import { shopCatalogProviders } from "@/lib/shop-catalog";
+import { CatalogSettings } from "./catalog";
 
-export default async function ShopSettings({searchParams}:{searchParams:Promise<{guia?:string}>}) {
+const filters = z.object({
+  guia: z.enum(["catalogo", "digital"]).optional().catch(undefined),
+  connection: z.uuid().optional().catch(undefined),
+  conversation: z.string().min(1).max(160).optional().catch(undefined),
+});
+
+function CatalogLink({id}: {id: string}) {
+  return <Link href={"/settings/modules/shop_orders?guia=catalogo&connection=" + id}
+    className={buttonVariants({variant:"outline", size:"sm", className:"w-fit"})}>Configurar catálogo</Link>;
+}
+
+export default async function ShopSettings({searchParams}:{searchParams:Promise<Record<string, string | string[] | undefined>>}) {
   const actor = await getSessionOrNull();
   if (!actor || !canConfigure(actor.role) || !canUseModule(actor,"settings",true) || needsConversationFilter(actor)) notFound();
   const active = await shopOrdersEnabled(actor.organizationId);
-  const digital=(await searchParams).guia==="digital";
-  const shops = active&&!digital ? await listShopConnections(actor.organizationId) : [];
+  const {guia, conversation, connection} = filters.parse(await searchParams);
+  const digital = guia === "digital", catalog = guia === "catalogo";
+  const manage = canManageCatalog(actor);
+  if (active && catalog && !manage) notFound();
+  const catalogs = active && catalog ? await listCatalogSettings(actor.organizationId) : [];
+  const shops = active&&!digital&&!catalog ? await listShopConnections(actor.organizationId) : [];
   const digitalShops=active&&digital ? await listDigitalConnections(actor.organizationId) : [];
   const format = new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"});
   return <BusinessWorkspace>
-    <TechnicalHero icon={ShoppingBag} title="Lojas integradas" description="Consulte os pedidos da loja nos detalhes das conversas."/>
+    <TechnicalHero icon={ShoppingBag} title="Lojas integradas" description="Escolha o que sua equipe pode consultar nas conversas."
+      actions={active && catalog && <>
+        {canUseModule(actor,"results") && <Link href="/results?tab=stores" className={buttonVariants({variant:"outline",size:"sm"})}>
+          <ChartNoAxesCombined size={15} aria-hidden/>Ver resultados
+        </Link>}
+        {conversation && <Link href={"/inbox?" + new URLSearchParams({conversation,loja:connection ?? "1"})} className={buttonVariants({variant:"outline",size:"sm"})}>
+          <ArrowLeft size={15} aria-hidden/>Voltar à conversa
+        </Link>}
+      </>}/>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Link href="/settings/modules" className={buttonVariants({variant:"outline",size:"sm"})}>Voltar aos módulos</Link>
       {active&&<form action={deactivateModule.bind(null,"shop_orders")}><Button size="sm" variant="outline">Desativar módulo</Button></form>}
     </div>
     {active&&<BusinessNavigation label="Tipos de integração">
-      <Link href="/settings/modules/shop_orders" aria-current={!digital?"page":undefined}>Lojas</Link>
+      <Link href="/settings/modules/shop_orders" aria-current={!digital&&!catalog?"page":undefined}>Lojas</Link>
       <Link href="/settings/modules/shop_orders?guia=digital" aria-current={digital?"page":undefined}>Produtos digitais</Link>
+      {manage && <Link href="/settings/modules/shop_orders?guia=catalogo" aria-current={catalog?"page":undefined}>Catálogo</Link>}
     </BusinessNavigation>}
-    {active && digital ? <>
+    {active && catalog ? <CatalogSettings initial={catalogs} connection={connection} conversation={conversation}
+      agent={canUseModule(actor,"agent",true)}/> : active && digital ? <>
       <BusinessSection title="Plataformas conectadas">
         {digitalShops.length?<ul className="grid gap-3">{digitalShops.map(shop=><li key={shop.id} className="space-y-3 rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -42,6 +71,7 @@ export default async function ShopSettings({searchParams}:{searchParams:Promise<
             <span className="rounded-full bg-subtle px-2.5 py-1 text-xs">{shop.last_sync?"Recebendo eventos":"Aguardando primeiro evento"}</span>
           </div>
           <p className="text-sm text-text-2">{shop.orders} compras · {shop.unlinked} sem vínculo{shop.last_sync&&" · Último evento em "+format.format(new Date(shop.last_sync))}</p>
+          {manage && shop.provider==="hotmart" && <CatalogLink id={shop.id}/>}
           <DigitalWebhookUrl url={origenPublico()+"/api/webhooks/shop-digital/"+shop.id}/>
           {shop.provider==="hotmart"&&<HotmartHistoryForm id={shop.id}/>}
         </li>)}</ul>:<p className="text-sm text-text-2">Nenhuma plataforma de produtos digitais conectada.</p>}
@@ -60,7 +90,10 @@ export default async function ShopSettings({searchParams}:{searchParams:Promise<
             <p className="text-xs text-text-2">{shop.last_sync?"Última sincronização · "+format.format(new Date(shop.last_sync)):"Aguardando primeira sincronização"}</p>
             {shop.sync_error&&<p className="text-sm text-danger-text">{shop.sync_error}</p>}
           </div>
-          <ShopSyncForm id={shop.id}/>
+          <div className="flex flex-wrap items-start gap-2">
+            {manage && shopCatalogProviders.some(provider => provider===shop.provider) && <CatalogLink id={shop.id}/>}
+            <ShopSyncForm id={shop.id}/>
+          </div>
         </li>)}</ul> : <p className="text-sm text-text-2">Nenhuma loja conectada.</p>}
       </BusinessSection>
       <BusinessSection title="Conectar loja">

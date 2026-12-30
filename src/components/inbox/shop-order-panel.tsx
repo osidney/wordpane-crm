@@ -1,24 +1,27 @@
 "use client";
 
-import {PageControls} from "@/components/ui/page-controls";
-import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
+import { PageControls } from "@/components/ui/page-controls";
+import { ArrowLeft, ChevronLeft as PageLeft, ChevronRight as PageRight, Package, Search } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Package, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { formFieldClass } from "@/components/ui/form-field";
 import type { Channel } from "@/lib/channels";
-import type { ContactShopOrders, ShopOrderCard, ShopOrderQuery } from "@/lib/shop-orders";
-import { CHANNEL_CAPABILITIES } from "@/server/channels/capabilities";
-import { orderAmount, orderDate, orderDraft, ShopOrderDetails } from "./shop-order-details";
+import type { ContactShopOrders, ShopOrderRef, ShopOrderQuery } from "@/lib/shop-orders";
+import { customerOrderMessage, trackingMessage } from "@/lib/shop-delivery";
+import { draftTooLong } from "./shop-draft";
+import { orderAmount, orderDate, ShopOrderDetails } from "./shop-order-details";
+import styles from "./shop-order-details.module.css";
 
 const initialFilters: ShopOrderQuery = { query: "", kind: "all", page: 1 };
-const orderKey = (order: ShopOrderCard) => order.connectionId + ":" + order.externalId;
+const orderKey = (order: ShopOrderRef) => order.connectionId + ":" + order.externalId;
 
-function OrdersDialog({ conversationId, channel, onDraft, close }: {
+export function OrdersDialog({ conversationId, channel, onDraft, close, initialOrder }: {
   conversationId: string; channel: Channel; onDraft?: (text: string) => void; close: () => void;
+  initialOrder?: ShopOrderRef;
 }) {
-  const [filters, setFilters] = useState(initialFilters);
+  const [filters, setFilters] = useState<ShopOrderQuery>(initialOrder
+    ? { ...initialFilters, query: initialOrder.number, connection: initialOrder.connectionId } : initialFilters);
   const [data, setData] = useState<ContactShopOrders>();
   const [connectionOptions, setConnectionOptions] = useState<ContactShopOrders["connections"]>([]);
   const [linkableShops, setLinkableShops] = useState<ContactShopOrders["shops"]>([]);
@@ -28,9 +31,12 @@ function OrdersDialog({ conversationId, channel, onDraft, close }: {
   const [linkNotice, setLinkNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [reload, setReload] = useState(0);
-  const [active, setActive] = useState<string>();
-  const [selection, setSelection] = useState<string[]>([]);
-  const details = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<string | undefined>(initialOrder && orderKey(initialOrder));
+  const [includeSummary, setIncludeSummary] = useState(true);
+  const [view, setView] = useState<"direct" | "search" | "mobile">(initialOrder ? "direct" : "search");
+  const focused = view !== "search";
+  const detailVisibility = focused ? "" : styles.desktopOnly;
+  const top = useRef<HTMLDivElement>(null);
   const endpoint = "/api/conversations/" + encodeURIComponent(conversationId) + "/shop-orders";
 
   useEffect(() => {
@@ -62,7 +68,7 @@ function OrdersDialog({ conversationId, channel, onDraft, close }: {
     setError("");
     setLoading(true);
     setActive(undefined);
-    setSelection([]);
+    setIncludeSummary(true);
   }
 
   async function link(event: FormEvent<HTMLFormElement>) {
@@ -92,23 +98,37 @@ function OrdersDialog({ conversationId, channel, onDraft, close }: {
     }
   }
 
-  const order = data?.orders.find(item => orderKey(item) === active) ?? data?.orders[0];
-  const draft = order && onDraft && !loading && !error ? orderDraft(order, selection) : "";
-  const limits = CHANNEL_CAPABILITIES[channel];
-  const exceedsLimit = (limits.maxTextChars !== null && [...draft].length > limits.maxTextChars) ||
-    (limits.maxTextBytes !== null && new TextEncoder().encode(draft).length > limits.maxTextBytes);
+  const order = active ? data?.orders.find(item => orderKey(item) === active) : data?.orders[0];
+  const canDraft = !!order && !!onDraft && !loading && !error;
+  const tracking = canDraft && !order.digital ? trackingMessage(order) : "";
+  const draft = canDraft ? customerOrderMessage(order, !tracking || includeSummary) : "";
+  const exceedsLimit = draftTooLong(draft, channel);
+  const returnToList = () => {
+    setView("search");
+    if (view === "direct") showResults(initialFilters);
+    requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
+  };
 
-  return <CrmDialog title="Pedidos do cliente" description="Lojas integradas e produtos digitais"
-    icon={Package} wide busy={saving} onClose={close} footer={<>
-      {exceedsLimit && <p role="alert" className="mr-auto text-sm text-danger-text">Selecione menos dados para caber em uma mensagem.</p>}
-      <Button type="button" variant="outline" onClick={close} disabled={saving}>Fechar</Button>
-      {onDraft && <Button type="button" disabled={!draft || exceedsLimit || saving} onClick={() => {
-        close();
-        onDraft(draft);
-      }}>Adicionar à resposta</Button>}
+  return <CrmDialog title="Pedidos do cliente" description={focused ? undefined : "Lojas integradas e produtos digitais"}
+    icon={Package} wide={!focused} busy={saving} onClose={close} footer={<>
+      {exceedsLimit && <p role="alert" className={"mr-auto text-sm text-danger-text " + detailVisibility}>
+        {tracking && includeSummary && !draftTooLong(tracking, channel)
+          ? "O resumo ultrapassa o limite do canal. Desmarque a opção para inserir apenas o rastreio."
+          : "A mensagem ultrapassa o limite deste canal. Copie da prévia apenas o trecho desejado."}
+      </p>}
+      <div className="flex w-full min-w-0 justify-end gap-2">
+        <Button type="button" variant="outline" onClick={close} disabled={saving}>Fechar</Button>
+        {onDraft && draft && <Button type="button" disabled={exceedsLimit || saving}
+          className={"max-sm:px-2 max-sm:text-xs " + detailVisibility} onClick={() => {
+            close();
+            onDraft(draft);
+          }}>Adicionar à resposta</Button>}
+      </div>
     </>}>
-    <div className="grid gap-4">
-      <div className="grid gap-2 rounded-xl border bg-subtle p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+    <div ref={top} className="grid min-w-0 grid-cols-1 gap-3">
+      {focused ? <Button type="button" size="sm" variant="outline" className="justify-self-start"
+        onClick={returnToList}><ArrowLeft size={14} aria-hidden/>Todos os pedidos</Button> : <>
+      <div className="grid min-w-0 grid-cols-1 gap-2 rounded-xl border bg-subtle p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">Buscar pedidos
           <span className="relative">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-2" aria-hidden/>
@@ -145,24 +165,27 @@ function OrdersDialog({ conversationId, channel, onDraft, close }: {
         {linkError && <p role="alert" className="mt-2 text-sm text-danger-text">{linkError}</p>}
       </details>}
       {linkNotice && <p role="status" className="text-sm text-brand-text">{linkNotice}</p>}
+      </>}
       {loading ? <p role="status" className="rounded-xl border bg-subtle p-4 text-sm text-text-2">Consultando pedidos…</p> :
         error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3">
           <span className="text-sm text-danger-text">{error}</span>
           <Button type="button" size="sm" variant="outline" onClick={() => { setError(""); setLoading(true); setReload(value => value + 1); }}>Tentar novamente</Button>
         </div> :
-        <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-          <div className="grid min-w-0 content-start rounded-xl border bg-card">
+        <div className={focused ? "min-w-0" : "grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"}>
+          {!focused && <div className="grid min-w-0 grid-cols-1 self-start overflow-hidden rounded-xl border bg-card">
             <div className="flex items-center justify-between gap-2 border-b bg-subtle px-3 py-2.5">
               <h3 className="text-sm font-semibold">Pedidos encontrados</h3>
-
             </div>
             <ul aria-label="Resultados dos pedidos" className="max-h-56 divide-y overflow-y-auto overscroll-contain md:max-h-[55vh]">
               {data?.orders.map(item => <li key={orderKey(item)}>
                 <button type="button" aria-pressed={order === item} onClick={() => {
                   setActive(orderKey(item));
-                  if (order !== item) setSelection([]);
-                  if (window.matchMedia("(max-width: 767px)").matches) details.current?.scrollIntoView({ block: "start" });
-                }} className="grid w-full min-w-0 gap-1 px-3 py-3 text-left hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-pressed:bg-brand-tint">
+                  if (order !== item) setIncludeSummary(true);
+                  if (!window.matchMedia("(min-width: 768px)").matches) {
+                    setView("mobile");
+                    requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
+                  }
+                }} className="grid w-full min-w-0 grid-cols-1 gap-1 px-3 py-3 text-left hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-pressed:bg-brand-tint">
                   <span className="flex flex-wrap items-start justify-between gap-1 text-sm">
                     <strong className="break-words [overflow-wrap:anywhere]">{item.digital ? "Compra" : "Pedido"} {item.number}</strong>
                     <span className="tabular-nums">{orderAmount(item.amount, item.currency)}</span>
@@ -181,24 +204,13 @@ function OrdersDialog({ conversationId, channel, onDraft, close }: {
                 next={<Button type="button" variant="outline" size="sm" disabled={!data?.hasMore}
                 onClick={() => showResults({ ...filters, page: filters.page + 1 })}><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </div>}
-          </div>
-          {order && <div ref={details} className="min-w-0">
-            <ShopOrderDetails order={order} draft={draft} selection={selection}
-              onSelect={onDraft && (id => setSelection(current => current.includes(id) ? current.filter(key => key !== id) : [...current, id]))}/>
+          </div>}
+          {focused && !order && <p role="status" className="p-3 text-sm text-text-2">Este pedido não está disponível. Consulte a lista de pedidos.</p>}
+          {order && <div className={"min-w-0 " + detailVisibility}>
+            <ShopOrderDetails key={orderKey(order)} order={order} draft={draft}
+              includeSummary={includeSummary} setIncludeSummary={tracking ? setIncludeSummary : undefined}/>
           </div>}
         </div>}
     </div>
   </CrmDialog>;
-}
-
-export function ShopOrderPanel({ conversationId, channel, onDraft }: {
-  conversationId: string; channel: Channel; onDraft?: (text: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return <section aria-label="Pedidos do cliente" className="space-y-2">
-    <Button type="button" variant="outline" className="w-full justify-start" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      <Package size={16} aria-hidden/> Pedidos do cliente
-    </Button>
-    {open && <OrdersDialog conversationId={conversationId} channel={channel} onDraft={onDraft} close={() => setOpen(false)}/>}
-  </section>;
 }

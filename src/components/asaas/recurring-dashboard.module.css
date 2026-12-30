@@ -57,8 +57,7 @@
   flex-wrap: wrap;
   padding: 0 1.25rem 0.8rem;
 }
-.filters button,
-.invoices {
+.filters button {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -68,8 +67,7 @@
   font-weight: 600;
   color: var(--text-2);
 }
-.filters button:hover,
-.invoices:hover {
+.filters button:hover {
   background: var(--bg-hover);
 }
 .filters button[aria-pressed="true"] {
@@ -80,58 +78,10 @@
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
-.row,
-.columns {
-  display: grid;
-  grid-template-columns:
-    minmax(0, 2.7fr) minmax(5.5rem, 0.9fr) minmax(6.5rem, 1fr)
-    minmax(7rem, 1fr) 6.8rem;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.9rem 1.25rem;
-}
-.columns {
-  padding-block: 0.6rem;
-  background: var(--bg-subtle);
-  color: var(--text-2);
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-top: 1px solid var(--border);
-}
 .record {
   border-top: 1px solid var(--border);
   font-size: 0.875rem;
 }
-.identity {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.identity h3,
-.value strong {
-  font-weight: 650;
-}
-.identity span,
-.value small,
-.due small {
-  display: block;
-  color: var(--text-3);
-  font-size: 0.78rem;
-}
-.icon,
-.iconActive {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.65rem;
-  background: var(--bg-subtle);
-  color: var(--text-3);
-}
-.iconActive,
 .active {
   background: var(--accent-tint);
   color: var(--accent-text);
@@ -159,21 +109,6 @@
   background: currentColor;
   border-radius: 50%;
 }
-.value,
-.due {
-  font-variant-numeric: tabular-nums;
-}
-.due small {
-  display: none;
-}
-.invoices {
-  justify-self: start;
-  color: var(--accent-text);
-  white-space: nowrap;
-}
-.invoices[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
 .details,
 .empty {
   background: var(--bg-subtle);
@@ -193,25 +128,9 @@
   font-size: 0.875rem;
 }
 @container (max-width: 54rem) {
-  .columns {
-    display: none;
-  }
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.65rem;
-  }
-  .due small {
-    display: block;
-  }
-  .due {
-    text-align: right;
-  }
   .status,
   .active {
     justify-self: end;
-  }
-  .invoices {
-    padding-left: 0;
   }
 }
 @container (max-width: 32rem) {
@@ -220,17 +139,12 @@
     gap: 1rem;
   }
   .toolbar,
-  .filters,
-  .row {
+  .filters {
     padding-inline: 0.85rem;
   }
   .search,
   .search input {
     width: 100%;
-  }
-  .identity .icon,
-  .identity .iconActive {
-    display: none;
   }
   .filters {
     gap: 0.1rem;
@@ -239,43 +153,9 @@
     padding: 0.35rem 0.4rem;
   }
 }
-.workspaceBar {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 1.15rem;
-  background: var(--bg);
-  box-shadow: var(--crm-surface-shadow);
-}
-.hero {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  flex-wrap: wrap;
-  padding: clamp(1rem, 2.1vw, 1.8rem);
-}
-.heroIdentity { flex: 1; min-width: min(12rem, 100%); }
-.hero h1 {
-  font-size: clamp(1.55rem, 2.5vw, 2.3rem);
-  letter-spacing: -.042em;
-  line-height: 1.1;
-  font-weight: 680;
-}
-.hero p {
-  font-size: .85rem;
-  margin-top: .28rem;
-}
 .directoryHeading > svg {
   flex: none;
   color: var(--accent-text);
-}
-.heroIcon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: clamp(2.5rem, 4vw, 3rem);
-  height: clamp(2.5rem, 4vw, 3rem);
-  border: 1px solid var(--crm-band-line);
-  border-radius: .75rem;
 }
 .directoryHeading,
 .invoiceHeading,
@@ -293,16 +173,6 @@
   color: var(--text-2);
   padding: 0.15rem 0.45rem;
   font-variant-numeric: tabular-nums;
-}
-.row {
-  padding-block: 1rem;
-}
-.record[data-open="true"] > .row {
-  background: var(--accent-tint);
-}
-.invoices {
-  border: 1px solid var(--border);
-  background: var(--bg);
 }
 .invoiceHeading {
   flex-wrap: wrap;
@@ -480,16 +350,6 @@
   flex-wrap: wrap;
 }
 @container (max-width:38rem) {
-  .hero {
-    gap: 0.6rem;
-  }
-  .heroIcon {
-    height: 2.4rem;
-    width: 2.4rem;
-  }
-  .hero > button {
-    min-height: 2rem;
-  }
   .destinations {
     grid-template-columns: 1fr;
   }
@@ -502,166 +362,11 @@
   .invoiceHeading {
     align-items: flex-start;
   }
-  .invoices {
-    padding-left: 0.6rem;
-  }
-}
-.heroActions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.heroActions a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 2.25rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 0.4rem 0.65rem;
-  border-radius: 2rem;
-}
-@container (max-width:34rem) {
-  .heroActions > :is(a,button) { flex: 1 1 auto; min-height: 2.5rem; border-radius: .6rem; white-space: normal; text-align: center; }
-  .heroActions {
-    margin: 0;
-    width: 100%;
-    justify-content: space-between;
-    border-top: 1px solid var(--crm-band-line);
-    padding-top: 0.65rem;
-  }
-}
-.financeFilters,
-.financeLinks,
-.financeSelection form,
-.financeSelection > div {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  flex-wrap: wrap;
-}
-.financeFilters { min-width: 0; }
-.financeFilters select,
-.financeSelection input,
-.financeSelection button {
-  padding: 0.5rem 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 0.7rem;
-  background: var(--bg);
-  font: inherit;
-}
-.financeSelection p { display: block; color: var(--text-2); margin: .25rem 0; }
-.financeSelection button {
-  color: var(--accent);
-  font-weight: 600;
-}
-.financeSelection {
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  padding: 1rem 1.25rem;
-}
-.financeSelection summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.financeSelection form,
-.financeSelection > div {
-  margin-top: 0.75rem;
-}
-@container (max-width: 800px) {
-  .financeFilters > * { max-width: 100%; }
 }
 
-.ledgerHeading, .subscriptions > .toolbar { padding-block: 1rem; background: var(--bg-raised); }
+.subscriptions > .toolbar { padding-block: 1rem; background: var(--bg-raised); }
 .subscriptions > .filters {
   gap: .35rem;
   padding-block: .65rem;
   border-top: 1px solid var(--border);
-}
-.ledgerMeta { padding: .65rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .85rem; color: var(--text-2); font-size: .77rem; }
-.ledgerMeta > span { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 1rem; padding: .23rem .55rem; }
-.ledgerMeta strong { color: var(--text); }
-.ledgerHeading h2 { font-size: 1.25rem; }
-.financeFilters select { font-size: .875rem; }
-.chargeGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: 1rem 1.25rem; }
-.chargeGrid:empty { display: none; }
-.chargeCard {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "identity state" "facts facts" "actions actions";
-  align-items: center;
-  gap: .75rem;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: .85rem;
-  background: var(--bg);
-}
-.chargeCard > header { grid-area: identity; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .75rem; }
-.chargeCard > :is(.active, .status) { grid-area: state; }
-.chargeCard[data-state="open"] > .status { background: var(--warning-tint); color: var(--warning-text); }
-.chargeCard h3 { font-weight: 680; overflow-wrap: anywhere; }
-.chargeCard small { color: var(--text-2); overflow-wrap: anywhere; }
-.chargeIcon { display: grid; place-items: center; width: 2.15rem; height: 2.15rem; border-radius: .65rem; background: var(--accent-tint); color: var(--accent-text); }
-.chargeCard[data-state="overdue"] > .status, .chargeCard[data-state="failed"] > .status { background: var(--danger-tint); color: var(--danger-text); }
-.chargeFacts { grid-area: facts; display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: .55rem; }
-.chargeFacts dt { color: var(--text-2); font-size: .74rem; }
-.chargeFacts dd { font-size: .84rem; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.financeLinks { grid-area: actions; justify-content: flex-end; }
-.financeLinks :is(a, button) { min-height: 2.25rem; border-radius: .62rem; }
-.ledgerPagination { border-top: 1px solid var(--border); background: var(--bg-subtle); padding-block: .6rem; }
-.ledgerPagination .filters { padding: 0; }
-.financeSelection { background: var(--bg); }
-.financeSelection summary { display: flex; align-items: center; gap: .45rem; list-style: none; }
-.financeSelection summary::-webkit-details-marker { display: none; }
-.financeSelection summary > svg { color: var(--accent-text); flex: none; }
-.financeSelection summary > svg:last-child { margin-inline-start: auto; }
-.financeSelection[open] summary > svg:last-child { transform: rotate(180deg); }
-@container (max-width: 42rem) {
-  .ledgerHeading, .ledgerMeta, .chargeGrid { padding-inline: .75rem; }
-  .financeFilters .search { width: 100%; }
-  .financeFilters .search input { width: 100%; }
-  .financeFilters select { flex: 1 1 auto; font-size: .78rem; }
-}
-@container (max-width: 25rem) {
-  .chargeCard { grid-template-columns: minmax(0, 1fr); grid-template-areas: "identity" "state" "facts" "actions"; padding: .75rem; }
-  .chargeCard > :is(.active, .status) { justify-self: start; }
-  .financeLinks { gap: .5rem; }
-  .financeLinks :is(a, button) { gap: .35rem; padding-inline: .5rem; }
-}
-@container (min-width: 48rem) {
-  .chargeCard {
-    grid-template-columns: minmax(0, 1fr) 17rem;
-    grid-template-areas: "identity state" "facts actions";
-  }
-  .chargeCard > :is(.active, .status) { justify-self: end; }
-}
-@container (min-width: 72rem) {
-  .chargeCard {
-    grid-template-columns: minmax(0, 1fr) minmax(24rem, 38%) 8rem 17rem;
-    grid-template-areas: "identity facts state actions";
-    gap: 1rem;
-  }
-  .chargeFacts { border-inline-start: 1px solid var(--border); padding-inline-start: 1.25rem; }
-  .chargeCard > :is(.active, .status) { justify-self: start; }
-}
-
-.financeFilters .filterToggle { display: none; }
-.filterOptions { display: contents; }
-@media (max-width: 767px) {
-  .financeFilters {
-    display: grid;
-    width: 100%;
-    grid-template-columns: minmax(0,1fr) auto;
-    gap: .5rem;
-  }
-  .financeFilters .filterToggle { display: inline-flex; min-height: 2.5rem; border-radius: .65rem; }
-  .financeFilters .filterToggle[aria-expanded=true] { background: var(--accent-tint); color: var(--accent-text); }
-  .financeFilters .search, .financeFilters .search input { min-width: 0; width: 100%; }
-  .filterOptions { display: none; }
-  .filterOptions[data-open=true] { display: grid; gap: .5rem; grid-column: 1/-1; grid-template-columns: minmax(0,1fr); }
-  .filterOptions select { width: 100%; min-width: 0; min-height: 2.5rem; }
-  .financeLinks :is(a,button) { min-height: 2.5rem; }
 }

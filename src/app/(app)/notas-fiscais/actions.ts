@@ -23,8 +23,10 @@ export async function manage(form: FormData) {
   const field = (k: string) => String(form.get(k) ?? "").trim();
   const pg = getSql();
   let query = "ok=salvo";
+  const action = field("action");
+  const preparing = field("prepare") === "nova";
+  let invoiceId = "";
   try {
-    const action = field("action");
     if (action === "config") {
       const taxes = z
         .string()
@@ -65,6 +67,7 @@ export async function manage(form: FormData) {
         c,
         c.provider === "notaas" ? z.string().max(500).parse(field("key")) : "",
       );
+      if (preparing) query += "&acao=nova";
     } else if (action === "manual" || action === "charge") {
       const c = await settings(org);
       if (
@@ -95,11 +98,13 @@ export async function manage(form: FormData) {
               paymentId: "manual:" + z.uuid().parse(field("request")),
             };
       if (!input) throw new FiscalError("Cobrança indisponível.");
-      if (!(await draft(org, { ...input, environment: c.environment }, c)))
-        throw new FiscalError("Já existe uma nota para esta referência.");
+      const created = await draft(org, { ...input, environment: c.environment }, c);
+      if (!created) throw new FiscalError("Já existe uma nota para esta referência.");
+      invoiceId = created.id;
       query = "ok=rascunho";
     } else {
       const id = z.uuid().parse(field("id"));
+      invoiceId = id;
       const operation = z
         .enum(["verify", "status", "cancel", "issue", "refresh"])
         .parse(action);
@@ -129,7 +134,10 @@ export async function manage(form: FormData) {
         ? error.message
         : "Não foi possível concluir. Confira os campos e consulte o histórico antes de repetir.";
     query = "erro=" + encodeURIComponent(message);
+    if (action === "config") query += preparing ? "&acao=nova" : "&acao=configurar";
+    if (action === "manual" || action === "charge") query += "&acao=nova";
   }
+  if (invoiceId) query += "&nota=" + invoiceId;
   revalidatePath("/notas-fiscais");
   redirect("/notas-fiscais?" + query);
 }

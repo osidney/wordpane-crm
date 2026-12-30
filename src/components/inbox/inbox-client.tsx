@@ -52,6 +52,8 @@ import type { GroupMention } from "@/lib/whatsapp-group-mentions";
 import { useGroupParticipants } from "./group-mentions";
 import { GroupDetails } from "./group-details";
 import { Composer } from "./composer";
+import { useProposalsEnabled } from "@/components/proposals/module-context";
+import { useConversationShop } from "./conversation-shop";
 import {
   EVENTO_ABRIR_CONVERSACION,
   setConversacionAbierta,
@@ -82,6 +84,13 @@ export function InboxClient({
   feedback = false,
   legal = false,
   shopOrders = false,
+  food = false,
+  foodHistory = false,
+  foodWrite = false,
+  canBill = false,
+  canViewProposals = false,
+  canSendBill = false,
+  canSendProposal = false,
   wordpaneTickets = false,
   showBusinessRecords = false,
   team, emailAccounts, agenda = false, canOperateInbox = false, instagramComments = false,
@@ -98,6 +107,13 @@ export function InboxClient({
   feedback?: boolean;
   legal?: boolean;
   shopOrders?: boolean;
+  food?: boolean;
+  foodHistory?: boolean;
+  foodWrite?: boolean;
+  canBill?: boolean;
+  canViewProposals?: boolean;
+  canSendBill?: boolean;
+  canSendProposal?: boolean;
   wordpaneTickets?: boolean;
   showBusinessRecords?: boolean;
 }) {
@@ -131,9 +147,32 @@ export function InboxClient({
   } | null>(null);
   const selected = conversations?.find((c) => c.id === selectedId) ?? null;
   const activeKey = email?.key ?? selected?.id ?? null;
-  const {compact, toggleList, focus, toggleFocus, drawer: drawerOpen, panelOpen, togglePanel} =
+  const {compact, toggleList, focus, toggleFocus, drawer: drawerOpen, panelOpen, togglePanel, shopWide} =
     useInboxView(activeKey);
-  const drawer = Boolean(selected && drawerOpen);
+  const [detailRev, setDetailRev] = useState(0);
+  const searchParams = useSearchParams();
+  const conversationParam = searchParams.get("conversation");
+  const foodEnabled = food && !selected?.archived;
+  const canReply = canOperateInbox && !selected?.archived;
+  const proposals = useProposalsEnabled() && canViewProposals;
+  const [commercialRequest, setCommercialRequest] = useState<{
+    id: string; action: "billing" | "proposal"; nonce: number;
+  }>();
+  const shop = useConversationShop((shopOrders || foodEnabled) && !selected?.group && !email ? selected : null, canReply, shopWide,
+    () => setDetailRev(value => value + 1),
+    shopOrders && (!conversationParam || conversationParam === selected?.id) ? searchParams.get("loja") : null,
+    { shopOrders, food: foodEnabled, foodHistory, foodWrite });
+  useEffect(() => {
+    if (!panelOpen || shop.open || commercialRequest?.id !== activeKey) setCommercialRequest(undefined);
+  }, [activeKey, panelOpen, shop.open, commercialRequest?.id]);
+  function openCommercial(action: "billing" | "proposal") {
+    if (!selected || !canReply || selected.group) return;
+    shop.close();
+    togglePanel(true);
+    setCommercialRequest({ id: selected.id, action, nonce: Date.now() });
+  }
+  const setSentShopShare = shop.setSent;
+  const drawer = shop.open ? shop.drawer : Boolean(selected && drawerOpen);
   const [connected,setConnected] = useState<{instagramDirectory?:boolean;channels:Channel[];mailboxes:string[];numbers?:OutboundNumber[]}>();
   const panelRef = useRef<HTMLElement>(null);
   const showDetails = useRef<HTMLButtonElement>(null);
@@ -153,7 +192,6 @@ export function InboxClient({
   // Se incrementa con cada evento SSE que puede cambiar la etapa/lead o el
   // estado del agente: el panel de detalles lo observa y refetch en vivo.
   const [registrationRev, setRegistrationRev] = useState(0);
-  const [detailRev, setDetailRev] = useState(0);
 
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
@@ -316,12 +354,10 @@ export function InboxClient({
   }, []);
 
   // Enlace directo desde Contactos/Pipeline: /inbox?contact=<id>
-  const searchParams = useSearchParams();
   const contactParam = searchParams.get("contact");
   const dealParam = searchParams.get("negocio");
   // 056 — Al tocar un aviso del sistema: /inbox?conversation=<id>. Se aplica
   // una vez por aviso; si no, cada refresco de la lista volvería a saltar ahí.
-  const conversationParam = searchParams.get("conversation");
   const messageParam = searchParams.get("message");
   const recoveryParam = searchParams.get("retomada");
   useEffect(() => {
@@ -508,7 +544,7 @@ export function InboxClient({
     },
   });
 
-  const inboxRoot = useInboxViewport(activeKey, panelOpen);
+  const inboxRoot = useInboxViewport(activeKey, panelOpen || shop.drawer);
   const groupDirectory = useGroupParticipants(selected?.group ? selected.id : undefined, messages);
   const assignment = selected && <Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />;
   const visibility = selected && canManageAccess ? <ConversationAccess id={selected.id} team={team} group={selected.group} /> : null;
@@ -587,11 +623,13 @@ export function InboxClient({
    * jamás se pierde en silencio.
    */
   const sendText = useCallback(
-    async (text: string, cita: MessageDto | null = null, groupMentions?: GroupMention[]): Promise<string | null> => {
+    async (text: string, cita: MessageDto | null = null, groupMentions?: GroupMention[], shopShareId?: string): Promise<string | null> => {
       const conversationId = selectedIdRef.current;
       if (!conversationId) return "Nenhuma conversa selecionada";
 
-      const recovery = draft?.conversationId===conversationId && draft.recovery===recoveryParam ? draft.recovery : undefined;
+      const recoveryDraftId = draft?.conversationId===conversationId && draft.recovery===recoveryParam ? draft.recovery : undefined;
+      // O texto editado segue inteiro no envio. O servidor registra uma única origem por mensagem.
+      const recovery = shopShareId ? undefined : recoveryDraftId;
       const tmpId = `tmp_${++tmpSeq.current}`;
       setPending((prev) => [
         ...prev,
@@ -610,7 +648,7 @@ export function InboxClient({
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(
-            { text, replyToMessageId: cita?.id, recoveryId:recovery, groupMentions }
+            { text, replyToMessageId: cita?.id, recoveryId:recovery, groupMentions, shopShareId }
           ),
         }).catch(() => null);
         if (!res) {
@@ -626,9 +664,13 @@ export function InboxClient({
           drop();
           return data?.error?.message ?? "Não foi possível enviar a mensagem";
         }
+        if (shopShareId) {
+          const result = await res.json().catch(() => null) as { shopShareId?: string } | null;
+          if (result?.shopShareId === shopShareId) setSentShopShare({ id: conversationId, shareId: shopShareId });
+        }
         // Primero traer el mensaje real, después quitar el provisional: al
         // revés, la burbuja parpadearía.
-        if (recovery) setDraft(current=>current?.recovery===recovery ? null : current);
+        if (recoveryDraftId) setDraft(current=>current?.recovery===recoveryDraftId ? null : current);
         await refetchMessages(conversationId);
         drop();
         void refetchConversations(conversationId);
@@ -639,7 +681,7 @@ export function InboxClient({
       sendQueue.current = queued.catch(() => null);
       return queued;
     },
-    [draft, recoveryParam, refetchMessages, refetchConversations]
+    [draft, recoveryParam, refetchMessages, refetchConversations, setSentShopShare]
   );
 
   const patchConversation = useCallback(
@@ -729,7 +771,7 @@ export function InboxClient({
             onStarted={async id=>{await refetchConversations(); elegirConversacion(id);}} />}
         </div>
       </div>
-      <div className={view.columns}>
+      <div className={view.columns} data-shop={shop.open}>
       <section className={view.list} inert={drawer} aria-label="Lista de conversas">
         {fijar.error && (
           <p data-aviso-fijar role="status" className="border-b px-4 py-2.5 text-xs text-danger-text">
@@ -769,10 +811,10 @@ export function InboxClient({
               >
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
-              <ConversationContactIdentity conversation={selected} />
+              <ConversationContactIdentity conversation={selected} order={shop.indicator} />
               </div>
               <div className="wp-contact-actions ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
-              <CareDetails key={selected.id} conversation={selected} messages={thread??[]} details={()=>togglePanel(true)}/>
+              <CareDetails key={selected.id} conversation={selected} messages={thread??[]} details={()=>{shop.close();togglePanel(true)}}/>
               {canOperateInbox && <div className="chat-complete hidden xl:block">
                 <ArchiveAction key={selected.id} compact target={{conversationId:selected.id}}
                   archived={selected.archived} onDone={()=>{setSelectedId(null);void refetchConversations();}} />
@@ -788,9 +830,9 @@ export function InboxClient({
                 pinned={Boolean(selected.pinnedAt)}
                 onToggle={() => void fijar.toggle(selected)}
               />
-              {!panelOpen && (
+              {(!panelOpen || shop.open) && (
                 <button
-                  onClick={() => togglePanel(true)}
+                  onClick={() => { shop.close(); togglePanel(true); }}
                   ref={showDetails} aria-label="Mostrar detalhes" aria-controls="conversation-details"
                   className="crm-band-button inline-flex items-center justify-center max-md:size-10 shrink-0 rounded-full border p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -811,7 +853,13 @@ export function InboxClient({
               // a él: el aviso «Imagen reenviada a…» no pasa a otra.
               key={selected.id}
               conversation={selected}
-              agenda={agenda}
+              shop={shop.editor}
+              commercialActions={canReply && !selected.group ? {
+                orders: shop.share,
+                billing: canBill && canSendBill && selected.channel === "whatsapp" ? () => openCommercial("billing") : undefined,
+                proposal: proposals && canSendProposal ? () => openCommercial("proposal") : undefined,
+              } : undefined}
+              agenda={agenda && canOperateInbox}
               copilotEnabled={canOperateInbox && !selected.group}
               onSend={sendText}
               groupDirectory={selected.group ? groupDirectory : undefined}
@@ -898,6 +946,7 @@ export function InboxClient({
                   void refetchConversations();
                 }}
               />
+              {shop.followUp}
             </Composer>
           </>
         ) : (
@@ -911,23 +960,24 @@ export function InboxClient({
       </section>
 
       {drawer && selected && (
-        <button aria-label="Fechar detalhes" tabIndex={-1} onClick={() => togglePanel(false)}
+        <button aria-label={shop.food ? "Fechar cardápio" : shop.open ? "Fechar loja" : "Fechar detalhes"} tabIndex={-1} onClick={() => shop.open ? shop.close() : togglePanel(false)}
           className="fixed inset-0 z-30 bg-overlay" />
       )}
       <section
         id="conversation-details"
         ref={panelRef}
-        aria-label={selected?.group ? "Detalhes do grupo" : "Detalhes da conversa"}
+        aria-label={shop.food ? "Cardápio na conversa" : shop.open ? "Loja na conversa" : selected?.group ? "Detalhes do grupo" : "Detalhes da conversa"}
         role={drawer ? "dialog" : undefined}
         aria-modal={drawer || undefined}
         tabIndex={-1}
         data-drawer={drawer}
-        hidden={!panelOpen || !selected}
-        inert={!panelOpen || !selected}
+        hidden={(!panelOpen && !shop.open) || !selected}
+        inert={(!panelOpen && !shop.open) || !selected}
         className={view.details}
       >
+        {shop.panel}
         {selected && (
-          <div className="h-full min-w-0">
+          <div className="h-full min-w-0" hidden={shop.open}>
             {/* 068: `key` por conversación. Sin ella, el estado local (notas,
                 borrador de la ficha, confirmación de borrado) sobrevivía al
                 cambio de chat, y guardar en ese instante escribía las notas
@@ -957,9 +1007,11 @@ export function InboxClient({
               customerPortal={customerPortal}
               feedback={feedback}
               legal={legal}
-              shopOrders={shopOrders}
+              purchases={shop.purchases}
+              canBill={canBill}
+              canViewProposals={canViewProposals}
+              commercialRequest={commercialRequest}
               showBusinessRecords={showBusinessRecords}
-              onShopOrderDraft={canOperateInbox && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
               onAgendaSent={() => {
                 void refetchMessages(selected.id);
                 void refetchConversations();

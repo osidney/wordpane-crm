@@ -105,6 +105,20 @@ export async function saveConnection(
       if(rec[0]){
         const remote=await requestAsaas({environment:input.environment,key:input.apiKey},"/subscriptions/"+encodeURIComponent(rec[0].provider_id),z.object({id:z.string(),externalReference:z.string().nullable()}));
         if(remote.id!==rec[0].provider_id||remote.externalReference!==rec[0].id)throw new BillingError("A nova chave precisa pertencer à mesma conta das assinaturas existentes.");
+      } else {
+        const [selected] = await tx.execute<{provider_id:string;customer_id:string}>(sql`
+          select provider_id, customer_id from finance_selection
+          where organization_id=${org} and environment=${input.environment} and batch_id is not null
+          order by created_at desc limit 1`);
+        if (selected) {
+          const sample = await requestAsaas(
+            {environment:input.environment,key:input.apiKey},
+            "/subscriptions/" + encodeURIComponent(selected.provider_id),
+            z.object({id:z.string(),customer:z.string()}),
+          );
+          if (sample.id !== selected.provider_id || sample.customer !== selected.customer_id)
+            throw new BillingError("A nova chave precisa pertencer à conta das assinaturas importadas.");
+        }
       }
       const [issued] = await tx
         .select({ id: charges.id, providerId: charges.providerId })

@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
-import { FolderInput, Plus, X } from "lucide-react";
+import { Tags, ChevronDown, Plus, X } from "lucide-react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { api, Notice, useData } from "./common";
 import { listUrl, PickLabels, type Catalog } from "./prospect-lists";
 import { Button } from "@/components/ui/button";
 import s from "./prospect-hub.module.css";
+import v from "./search.module.css";
 
 const conditions = {
   missingSite: "Sem site na descoberta",
@@ -22,7 +23,13 @@ type Pipeline = {
 export function SearchDestination({
   manage,
   automatic,
+  afterExtraction,
+  onListChange,
+  onRulesChange,
 }: {
+  afterExtraction: React.ReactNode;
+  onListChange: (name: string) => void;
+  onRulesChange: () => void;
   manage: boolean;
   team: TeamDirectory;
   automatic: boolean;
@@ -47,6 +54,7 @@ export function SearchDestination({
       const r = await api<{ id: string }>(listUrl, { op: "create", name });
       set((v) => v + 1);
       setList(r.id);
+      onListChange(name.trim());
       setName("");
     } catch (e) {
       fail((e as Error).message);
@@ -54,12 +62,10 @@ export function SearchDestination({
       save(false);
     }
   }
-  const options = Object.entries(conditions).filter(
-    ([k]) => k !== "highFit" || automatic,
-  );
+  const options = Object.entries(conditions).filter(([k]) => k !== "highFit" || automatic);
   const chosen = rules.filter((r) => automatic || r.when !== "highFit");
   return (
-    <div className={s.destination}>
+    <div className={[s.destination, v.destination].join(" ")}>
       <input
         type="hidden"
         name="destination"
@@ -73,23 +79,36 @@ export function SearchDestination({
         })}
       />
       <Notice error message={message || error} />
-      <label>
-        <span>
-          <FolderInput size={16} />
-          Lista de destino
-        </span>
-        <select value={list} onChange={(e) => setList(e.target.value)}>
-          <option value="">Salvar apenas em Empresas</option>
-          {data?.lists
-            .filter((l) => !l.archived)
-            .map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          <option value="new">+ Nova lista</option>
-        </select>
-      </label>
+      <div className={v.pair}>
+        {afterExtraction}
+        <label>
+          <span>Lista de destino</span>
+          <select
+            value={list}
+            onChange={(e) => {
+              const option = e.currentTarget.selectedOptions[0];
+              setList(e.target.value);
+              onListChange(
+                e.target.value === "new"
+                  ? "Nova lista"
+                  : e.target.value && option
+                    ? option.label
+                    : "Empresas",
+              );
+            }}
+          >
+            <option value="">Salvar apenas em Empresas</option>
+            {data?.lists
+              .filter((l) => !l.archived)
+              .map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            <option value="new">+ Nova lista</option>
+          </select>
+        </label>
+      </div>
       {list === "new" && (
         <div className={s.inline}>
           <input
@@ -99,9 +118,7 @@ export function SearchDestination({
             placeholder="Nome da nova lista"
             onChange={(e) => setName(e.target.value)}
             ref={(el) =>
-              el?.setCustomValidity(
-                "Crie a lista antes de continuar ou escolha outra opção.",
-              )
+              el?.setCustomValidity("Crie a lista antes de continuar ou escolha outra opção.")
             }
           />
           <Button
@@ -117,13 +134,19 @@ export function SearchDestination({
       {manage && !!data?.labels.length && (
         <details className={s.stack}>
           <summary>
-            Etiquetas e regras{" "}
-            {labels.length + chosen.length > 0
-              ? "· " + (labels.length + chosen.length)
-              : ""}
+            <Tags size={16} aria-hidden /> Etiquetas e regras{" "}
+            {labels.length + chosen.length > 0 ? "· " + (labels.length + chosen.length) : ""}
+            <ChevronDown size={16} aria-hidden />
           </summary>
           <small>Aplique às empresas encontradas nesta extração.</small>
-          <PickLabels items={data.labels} value={labels} onChange={select} />
+          <PickLabels
+            items={data.labels}
+            value={labels}
+            onChange={(ids) => {
+              select(ids);
+              onRulesChange();
+            }}
+          />
           {rules.map((r, i) =>
             r.when === "highFit" && !automatic ? null : (
               <div key={i} className={s.inline}>
@@ -133,9 +156,7 @@ export function SearchDestination({
                   onChange={(e) =>
                     update(
                       rules.map((x, j) =>
-                        i === j
-                          ? { ...x, when: e.target.value as Rule["when"] }
-                          : x,
+                        i === j ? { ...x, when: e.target.value as Rule["when"] } : x,
                       ),
                     )
                   }
@@ -151,11 +172,7 @@ export function SearchDestination({
                   required
                   value={r.labelId}
                   onChange={(e) =>
-                    update(
-                      rules.map((x, j) =>
-                        i === j ? { ...x, labelId: e.target.value } : x,
-                      ),
-                    )
+                    update(rules.map((x, j) => (i === j ? { ...x, labelId: e.target.value } : x)))
                   }
                 >
                   <option value="">Escolha uma etiqueta</option>
@@ -170,7 +187,10 @@ export function SearchDestination({
                   aria-label="Remover regra"
                   size="icon"
                   variant="ghost"
-                  onClick={() => update(rules.filter((_, j) => i !== j))}
+                  onClick={() => {
+                    update(rules.filter((_, j) => i !== j));
+                    onRulesChange();
+                  }}
                 >
                   <X size={15} />
                 </Button>
@@ -182,9 +202,10 @@ export function SearchDestination({
               variant="outline"
               type="button"
               size="sm"
-              onClick={() =>
-                update([...rules, { when: "newCompany", labelId: "" }])
-              }
+              onClick={() => {
+                update([...rules, { when: "newCompany", labelId: "" }]);
+                onRulesChange();
+              }}
             >
               <Plus size={14} />
               Adicionar regra
@@ -195,20 +216,14 @@ export function SearchDestination({
       {automatic && manage && data?.commercial && (
         <>
           <label className={s.check}>
-            <input
-              type="checkbox"
-              checked={auto}
-              onChange={(e) => toggle(e.target.checked)}
-            />
-            Abrir negociação automaticamente quando houver alta aderência com
-            evidências
+            <input type="checkbox" checked={auto} onChange={(e) => toggle(e.target.checked)} />
+            Abrir negociação automaticamente quando houver alta aderência com evidências
           </label>
           {deal && (
             <>
               <small>
-                O serviço da busca e o vendedor escolhido serão usados no funil.
-                Casos ambíguos ficam para revisão. A mensagem continua como
-                rascunho.
+                O serviço da busca e o vendedor escolhido serão usados no funil. Casos ambíguos
+                ficam para revisão. A mensagem continua como rascunho.
               </small>
               <Notice error message={pipe.error} />
               <div className={s.inline}>
@@ -236,10 +251,7 @@ export function SearchDestination({
                 >
                   <option value="">Etapa aberta</option>
                   {pipe.data?.stages
-                    .filter(
-                      (x) =>
-                        x.funnelId === funnel && (!x.kind || x.kind === "open"),
-                    )
+                    .filter((x) => x.funnelId === funnel && (!x.kind || x.kind === "open"))
                     .map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name}

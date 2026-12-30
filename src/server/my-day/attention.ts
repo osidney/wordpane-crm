@@ -6,6 +6,7 @@ import { getSql } from "@/lib/db";
 import { nativeVisibility } from "@/server/access/scope";
 import { agendaModuleKinds, moduleEntries } from "@/server/agenda/module-events";
 import { mailboxScope } from "@/server/mailbox/access";
+import { shopRepurchases } from "./shop-repurchase";
 
 type AlertRecord = { id: string; title: string; detail: string; href: string; at: number; priority: number };
 type Time = Date | string;
@@ -30,7 +31,7 @@ export async function commercialDay(input: {
   const since = historyStart.toISOString();
   const kinds = await agendaModuleKinds(org, viewer);
 
-  const [extra,events, accepted, chatFailures, mailFailures, campaignAlerts] = await Promise.all([
+  const [extra,events, accepted, chatFailures, mailFailures, campaignAlerts, repurchases] = await Promise.all([
     unifiedEvents(viewer,input.start,input.end,input.timezone,team,memberId),
     moduleEntries({ ...input, org, filter: "all", kinds, myDay: { team, memberId, proposalsThrough: input.proposalsThrough } }),
     billing && kinds.has("proposal") ? sql<{ id: string; title: string; name: string }[]>`
@@ -77,9 +78,23 @@ export async function commercialDay(input: {
         and (c.state='paused' or j.failed>0 or j.uncertain>0)
         and not exists (select 1 from prospect_outreach o where o.organization_id=c.organization_id and o.campaign_id=c.id)
       order by at desc, c.id limit 25` : [],
+    shopRepurchases(input),
   ]);
 
+  const shopAlerts=canUseModule(viewer,"inbox")?await sql<{id:string;conversation:string;title:string;name:string;at:Time;payment:string}[]>`
+    select distinct on (o.connection_id,o.external_id) o.connection_id::text||':'||o.external_id id,
+      v.id conversation,left(o.data->'items'->0->>'name',90) title,p.name,o.placed_at as at,o.data->>'payment' payment
+    from shop_order o join settings_module m on m.organization_id=o.organization_id and m.module='shop_orders'
+    join contact p on p.organization_id=o.organization_id and p.id=o.contact_id and p.archived_at is null
+    join conversation v on v.organization_id=o.organization_id and v.contact_id=o.contact_id and not v.is_test and not v.archived
+    where o.organization_id=${org} and o.placed_at between now()-interval '7 days' and now()-interval '1 hour'
+      and o.data->>'payment' in ('Pendente','Aguardando pagamento') and coalesce(o.data->>'status','') not in ('Cancelado','Falhou','Reembolsado')
+      ${team?sql``:sql`and v.assignee_id=${memberId}`} ${nativeVisibility(sql,viewer,"v")}
+    order by o.connection_id,o.external_id,v.last_message_at desc nulls last,v.id limit 12`:[];
   const alerts: AlertRecord[] = [
+    ...repurchases,
+    ...shopAlerts.map(row=>({id:"shop:"+row.id,priority:2,title:row.name||"Cliente da loja",
+      detail:"Pagamento pendente · "+(row.title||"Pedido"),href:"/inbox?conversation="+encodeURIComponent(row.conversation),at:new Date(row.at).getTime()})),
     ...chatFailures.map(row => ({
       id: "chat:" + row.id, priority: 1, title: row.title,
       detail: row.status === "failed" ? "Falha na mensagem agendada" : "Mensagem agendada sem confirmação",

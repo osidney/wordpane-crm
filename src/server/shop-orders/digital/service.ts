@@ -23,7 +23,7 @@ export function listDigitalConnections(org:string) {
 export async function saveDigitalConnection(org:string,input:{name:string;account:string;provider:DigitalShopProvider;secret:string}) {
   const sql=getSql();
   const [row]=await sql<{id:string}[]>`insert into shop_order_connection(organization_id,provider,name,account,credentials,mode)
-    values(${org},${input.provider},${input.name},${input.account},${JSON.stringify(encryptSecret(input.secret))}::jsonb,'digital')
+    values(${org},${input.provider},${input.name},${input.account},${JSON.stringify(encryptSecret(input.secret))}::text::jsonb,'digital')
     on conflict (organization_id,provider,account) do update set name=excluded.name,credentials=excluded.credentials
     returning id`;
   return row!.id;
@@ -70,7 +70,7 @@ export async function ingestDigitalOrder(connection:Connection,event:DigitalEven
     const [current]=await sql`select c.id from shop_order_connection c
       join settings_module m on m.organization_id=c.organization_id and m.module='shop_orders'
       where c.id=${connection.id} and c.organization_id=${connection.organization_id}
-        and c.credentials=${JSON.stringify(connection.credentials)}::jsonb for update of c`;
+        and c.credentials=${JSON.stringify(connection.credentials)}::text::jsonb for update of c`;
     if (!current) return "inactive";
     const org=connection.organization_id, id=connection.id;
     const [receipt]=await sql`insert into shop_digital_event(organization_id,connection_id,event_key)
@@ -112,7 +112,7 @@ export async function ingestDigitalOrder(connection:Connection,event:DigitalEven
         ? previous?.contact_id??null : await matchDigitalBuyer(sql,org,event.buyer);
       await sql`insert into shop_order(organization_id,connection_id,external_id,number,contact_id,placed_at,updated_at,data,digital_subscription_id,digital_live)
         values(${org},${id},${data.externalId},${data.number},${contact},${data.placedAt}::timestamptz,
-          ${orderTimestamp}::timestamptz,${JSON.stringify(data)}::jsonb,${event.subscriptionId},${!event.historical})
+          ${orderTimestamp}::timestamptz,${JSON.stringify(data)}::text::jsonb,${event.subscriptionId},${!event.historical})
         on conflict(connection_id,external_id) do update set
           contact_id=excluded.contact_id,number=excluded.number,placed_at=coalesce(shop_order.placed_at,excluded.placed_at),
           updated_at=case when shop_order.digital_live and excluded.digital_live then greatest(shop_order.updated_at,excluded.updated_at)

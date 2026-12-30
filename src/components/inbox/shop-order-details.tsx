@@ -1,9 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ExternalLink, Package, Receipt, Truck } from "lucide-react";
+import { Check, ChevronDown, Clock3, ExternalLink, KeyRound, MessageSquareText, Package, Receipt, Store, Truck, TriangleAlert } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import type { ShopOrderCard } from "@/lib/shop-orders";
+import { ShopCatalogLogo } from "@/components/ui/shop-catalog-logo";
+import { shopCatalogProviders } from "@/lib/shop-catalog";
+import { deliveryStatus, deliveryTimeline, trackingLinks } from "@/lib/shop-delivery";
+import { allShopProviders, type ShopOrderCard } from "@/lib/shop-orders";
+import styles from "./shop-order-details.module.css";
 
 const date = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",
@@ -20,7 +23,7 @@ export function orderAmount(value: number | null, currency: string | null) {
   catch { return null; }
 }
 
-function httpsUrl(value: string | null) {
+export function httpsUrl(value: string | null) {
   if (!value) return null;
   try {
     const url = new URL(value);
@@ -36,19 +39,20 @@ function fields(entries: [string, string, string | null | undefined][]): Detail[
 }
 
 export function orderGroups(order: ShopOrderCard): DetailGroup[] {
+  const status = order.status === order.payment ? deliveryStatus(order) : order.status;
   const products = order.items.map((item, index) => ({
     id: "item-" + index,
     label: order.digital ? "Produto" : "Item",
     value: item.quantity + " × " + item.name,
   }));
-  const tracking = order.tracking.flatMap((entry, index) => fields([
+  const tracking = trackingLinks(order).flatMap((entry, index) => fields([
     ["tracking-code-" + index, "Código de rastreio", entry.code],
     ["tracking-url-" + index, "Link de rastreio", httpsUrl(entry.url)],
   ]));
   return [
     { title: "Dados do pedido", icon: Receipt, fields: fields([
       ["placed", "Data", orderDate(order.placedAt)],
-      ["status", "Situação", order.status],
+      ["status", "Situação", status === order.payment ? null : status],
       ["payment", "Pagamento", order.payment],
       ["amount", "Valor total", orderAmount(order.amount, order.currency)],
     ]) },
@@ -64,62 +68,105 @@ export function orderGroups(order: ShopOrderCard): DetailGroup[] {
   ];
 }
 
-export function orderDraft(order: ShopOrderCard, selection: string[]) {
-  const lines = orderGroups(order).flatMap(group =>
-    group.fields.filter(field => selection.includes(field.id)).map(field => field.label + ": " + field.value));
-  return lines.length ? [
-    (order.digital ? "Compra " : "Pedido ") + order.number + " · " + order.store,
-    ...lines,
-  ].join("\n") : "";
+function Facts({ fields }: { fields: Detail[] }) {
+  return <dl className={styles.facts}>
+    {fields.map(field => <div key={field.id}>
+      <dt>{field.label}</dt>
+      <dd data-positive={["Pago", "Liberado", "Entregue"].includes(field.value)}>{field.value}</dd>
+    </div>)}
+  </dl>;
 }
 
-function DetailRow({ field, children, selected, onChange }: {
-  field: Detail; children: ReactNode; selected: boolean; onChange?: () => void;
-}) {
-  const content = <span className="grid min-w-0 gap-0.5">
-    <span className="text-xs text-text-2">{field.label}</span>
-    <span className="break-words text-sm [overflow-wrap:anywhere]">{children}</span>
-  </span>;
-  return <li className="flex min-w-0 items-start justify-between gap-2 px-3 py-2">
-    {onChange ? <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
-      <input type="checkbox" checked={selected} onChange={onChange} className="mt-1 shrink-0 accent-primary"/>
-      {content}
-    </label> : content}
-    {field.id.startsWith("tracking-url-") && <a href={field.value} target="_blank" rel="noopener noreferrer"
-      aria-label="Abrir link de rastreio" title="Abrir link de rastreio"
-      className={buttonVariants({ variant: "ghost", size: "icon", className: "size-8 shrink-0" })}>
-      <ExternalLink size={14} aria-hidden/>
-    </a>}
-  </li>;
+function OrderDelivery({ order }: { order: ShopOrderCard }) {
+  const steps = deliveryTimeline(order);
+  const parcels = trackingLinks(order);
+  return <section className={styles.section}>
+    <h4><Truck size={16} aria-hidden/>Entrega e rastreio</h4>
+    {steps.length > 0 && <ol className={styles.steps} aria-label="Histórico de entrega">
+      {steps.map(({ label, state, at, code }, index) => {
+        const timestamp = orderDate(at);
+        return <li key={index} data-state={state}>
+          <span className={styles.marker} aria-hidden>
+            {state === "done" ? <Check size={13} strokeWidth={3}/> :
+              state === "issue" ? <TriangleAlert size={13}/> : <Clock3 size={12}/>}
+          </span>
+          <span>
+            {state !== "pending" && <span className="sr-only">{state === "done" ? "Confirmado" : "Atenção"} · </span>}
+            {state === "pending" ? "Entrega pendente" : label}{code && <small> · {code}</small>}
+          </span>
+          {timestamp && at && <time dateTime={at}>{timestamp}</time>}
+        </li>;
+      })}
+    </ol>}
+    {!steps.length && <p className={styles.muted}>{order.shipping ?? "A loja ainda não informou as etapas da entrega."}</p>}
+    {parcels.map(({ code, url: href }, i) => <div key={i} className={styles.parcel}>
+      {code && <span><small>Código de rastreio</small><strong>{code}</strong></span>}
+      {href && <a href={href} target="_blank" rel="noopener noreferrer">
+        Rastrear entrega <ExternalLink size={13} aria-hidden/>
+      </a>}
+    </div>)}
+  </section>;
 }
 
-export function ShopOrderDetails({ order, selection, onSelect, draft }: {
-  order: ShopOrderCard; selection: string[]; onSelect?: (id: string) => void; draft: string;
+export function ShopOrderDetails({ order, draft, includeSummary, setIncludeSummary }: {
+  order: ShopOrderCard;
+  draft: string;
+  includeSummary: boolean;
+  setIncludeSummary?: (value: boolean) => void;
 }) {
   const sourceUrl = httpsUrl(order.url);
-  return <div className="grid min-w-0 gap-3">
-    <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl border bg-brand-tint p-3">
-      <div className="min-w-0">
-        <h3 className="break-words font-semibold [overflow-wrap:anywhere]">{order.digital ? "Compra" : "Pedido"} {order.number}</h3>
-        <p className="mt-1 break-words text-sm text-text-2">{order.store} · {order.platform}</p>
+  const provider = shopCatalogProviders.find(id => allShopProviders[id].name === order.platform);
+  const [details, products, access] = orderGroups(order);
+  const amount = orderAmount(order.amount, order.currency);
+  const synced = orderDate(order.syncedAt);
+  const facts = details?.fields.filter(field => field.id !== "amount") ?? [];
+
+  return <div className={styles.record}>
+    <article className={styles.receipt}>
+      <div className={styles.header}>
+        <span className={styles.logo}>{provider ? <ShopCatalogLogo provider={provider}/> : <Store size={18} aria-hidden/>}</span>
+        <div>
+          <h3>{order.digital ? "Compra" : "Pedido"} {order.number}</h3>
+          <small>{order.store} · {order.platform}</small>
+        </div>
+        {amount && <span className={styles.amount}><small>Valor total</small><strong>{amount}</strong></span>}
+        {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer"
+          title="Abrir na plataforma" aria-label="Abrir na plataforma"
+          className={buttonVariants({ variant: "outline", size: "icon", className: "size-8 shrink-0" })}>
+          <ExternalLink size={14} aria-hidden/>
+        </a>}
       </div>
-      {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
-        <ExternalLink size={14} aria-hidden/> Abrir na plataforma
-      </a>}
-    </div>
-    {onSelect && <p className="text-sm text-text-2">Marque os dados que deseja inserir na resposta.</p>}
-    {orderGroups(order).map(({ title, icon: Icon, fields }) => <section key={title} className="overflow-hidden rounded-xl border bg-card">
-      <h4 className="flex items-center gap-2 border-b bg-subtle px-3 py-2.5 text-sm font-semibold">
-        <Icon size={15} className="text-brand-text" aria-hidden/> {title}
-      </h4>
-      {fields.length ? <ul className="divide-y">{fields.map(field => <DetailRow key={field.id} field={field}
-        selected={selection.includes(field.id)} onChange={onSelect && (() => onSelect(field.id))}>{field.value}</DetailRow>)}</ul>
-        : <p className="px-3 py-2 text-sm text-text-2">Sem informações da plataforma.</p>}
-    </section>)}
-    {orderDate(order.syncedAt) && <p className="text-xs text-text-2">Sincronizado em {orderDate(order.syncedAt)}</p>}
-    {draft && <details className="rounded-xl border bg-subtle p-3">
-      <summary className="cursor-pointer text-sm font-medium">Prévia da mensagem</summary>
-      <p className="mt-2 whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">{draft}</p>
-    </details>}
+      {!!facts.length && <div className={styles.section}><Facts fields={facts}/></div>}
+      <section className={styles.section}>
+        <h4><Package size={16} aria-hidden/>{products?.title}</h4>
+        {order.items.length ? <ul className={styles.products}>
+          {order.items.map((item, index) => <li key={index}>
+            <span>{item.quantity} ×</span>{item.name}
+          </li>)}
+        </ul> : <p className={styles.muted}>A plataforma não informou os itens.</p>}
+      </section>
+      {order.digital ? <section className={styles.section}>
+        <h4><KeyRound size={16} aria-hidden/>Acesso e assinatura</h4>
+        {access?.fields.length ? <Facts fields={access.fields}/> :
+          <p className={styles.muted}>A plataforma não informou os dados de acesso.</p>}
+      </section> : <OrderDelivery order={order}/>}
+    </article>
+    {synced && <small className={styles.synced}><Clock3 size={13} aria-hidden/>Sincronizado em {synced}</small>}
+    {draft && <div className={styles.reply}>
+      {setIncludeSummary && <label>
+        <input type="checkbox" checked={includeSummary} onChange={e => setIncludeSummary(e.target.checked)}/>
+        Incluir resumo do pedido
+      </label>}
+      <details>
+        <summary><MessageSquareText size={15} aria-hidden/>
+          Prévia da mensagem
+          <ChevronDown size={15} aria-hidden/>
+        </summary>
+        <p>{draft}</p>
+      </details>
+      <small aria-live="polite">{setIncludeSummary
+        ? includeSummary ? "Resumo e rastreio" : "Somente rastreio"
+        : order.digital ? "Resumo da compra" : "Resumo do pedido"} · Revise na conversa antes de enviar.</small>
+    </div>}
   </div>;
 }

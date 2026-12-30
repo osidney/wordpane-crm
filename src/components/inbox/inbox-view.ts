@@ -35,6 +35,7 @@ export function useInboxView(threadKey: string | null) {
   const [compact, setCompact] = useState(false);
   const [details, setDetails] = useState(false);
   const [wide, setWide] = useState(false);
+  const [shopWide, setShopWide] = useState(false);
   const [drawer, setDrawer] = useState(false);
 
   useEffect(() => {
@@ -42,17 +43,21 @@ export function useInboxView(threadKey: string | null) {
     setDetails(readView(userKey, "details", true));
     const media = matchMedia(panelMedia);
     const mobile = matchMedia(phoneMedia);
+    const twoColumns = matchMedia("(min-width: 1024px)");
     const sync = () => {
       setWide(media.matches);
+      setShopWide(twoColumns.matches);
       setDrawer(false);
       if (mobile.matches) setFocus(false);
     };
     sync();
     media.addEventListener("change",sync);
     mobile.addEventListener("change",sync);
+    twoColumns.addEventListener("change",sync);
     return () => {
       media.removeEventListener("change",sync);
       mobile.removeEventListener("change",sync);
+      twoColumns.removeEventListener("change",sync);
       setFocus(false);
     };
   }, [userKey, setFocus]);
@@ -91,7 +96,7 @@ export function useInboxView(threadKey: string | null) {
   },[drawer,focus,setFocus]);
 
   return {
-    compact: compact || focus, toggleList,
+    compact: compact || focus, toggleList, shopWide,
     panelOpen: drawer || (wide && details && !focus), drawer, togglePanel,
     focus, toggleFocus: () => { setDrawer(false); setFocus(!focus); },
   };

@@ -1,9 +1,12 @@
 import { z } from "zod";
 import type { TransactionSql } from "postgres";
 import { getSql } from "@/lib/db";
+import { canUseModule } from "@/lib/auth/crm-access";
+import type { SessionContext } from "@/lib/auth/session";
 import { newId } from "@/lib/db/ids";
 import { PRIMARY_UAZ, uazIdentity } from "@/lib/uaz-account";
 import { senders, senderRef } from "@/server/campaigns/service";
+import { allowedConnections } from "@/server/channels/connection-policy";
 import { listUazAccounts } from "@/server/uazapi/settings";
 import { BillingError, requestAsaas, type Access } from "./client";
 
@@ -48,16 +51,29 @@ export async function readPayer(
   };
 }
 
-function realContact(sql: Db) {
+export function realContact(sql: Db) {
   return sql`p.archived_at is null and (not exists(select 1 from conversation lab where lab.organization_id=p.organization_id and lab.contact_id=p.id and lab.is_test)
    or exists(select 1 from conversation cv where cv.organization_id=p.organization_id and cv.contact_id=p.id and not cv.is_test))`;
 }
-export async function findPayerContacts(org: string, query: string) {
+
+// Automated reminders have no operator. Manual resends must also respect
+// changes to the contact's scope between preview and confirmation.
+function visibleContact(sql: Db, session?: SessionContext) {
+  if (!session || session.role === "owner") return true;
+  if (!session.access) return false;
+  const { memberId, policy } = session.access;
+  return sql`crm_can_read_contact(p.organization_id,p.id,${memberId},${policy?.scope ?? "all"},${policy?.triage ?? true})`;
+}
+
+export async function findPayerContacts(session: SessionContext, query: string) {
+  if (!canUseModule(session, "finance", true) || !canUseModule(session, "contacts"))
+    throw new BillingError("Seu perfil não permite buscar contatos para reenvio.", 403);
+  const org = session.organizationId;
   const sql = getSql(),
     digits = query.replace(/\D/g, "");
   const rows = await sql<
     Recipient[]
-  >`select p.id,p.name,p.phone from contact p where p.organization_id=${org} and ${realContact(sql)}
+  >`select p.id,p.name,p.phone from contact p where p.organization_id=${org} and ${realContact(sql)} and ${visibleContact(sql, session)}
   and p.phone is not null and (strpos(lower(p.name),lower(${query}))>0 or
     (${digits.length >= 3} and strpos(regexp_replace(p.phone,'[^0-9]','','g'),${digits})>0)) order by p.name,p.id limit 30`;
   return rows.flatMap((r) => {
@@ -66,10 +82,11 @@ export async function findPayerContacts(org: string, query: string) {
   });
 }
 
-async function contactById(sql: Db, org: string, id: string) {
+async function contactById(sql: Db, org: string, id: string, session?: SessionContext) {
   const [row] = await sql<
     Recipient[]
-  >`select p.id,p.name,p.phone from contact p where p.organization_id=${org} and p.id=${id} and ${realContact(sql)} for share`;
+  >`select p.id,p.name,p.phone from contact p where p.organization_id=${org} and p.id=${id}
+    and ${realContact(sql)} and ${visibleContact(sql, session)} for share`;
   const phone = payerPhone(row?.phone);
   if (!row || !phone)
     throw new BillingError(
@@ -86,13 +103,27 @@ async function payerDestination(
   payer: Payer,
   contactId?: string,
   source?: "asaas",
+  session?: SessionContext,
 ) {
+  const canLinkContacts = !session || canUseModule(session, "contacts", true);
+  if (contactId && !canLinkContacts)
+    throw new BillingError("Seu perfil não permite vincular um contato ao pagador.", 403);
+  if (!canLinkContacts) return { canLinkContacts, linkedContact: null, chosen: payer };
   const [mapping] =
-    await sql`select linked,contact_id from asaas_payer_link where organization_id=${org} and environment=${access.environment} and customer_id=${payer.id} for update`;
+    await sql`select a.linked,a.contact_id,${visibleContact(sql, session)}::boolean as visible
+      from asaas_payer_link a left join contact p on p.organization_id=a.organization_id and p.id=a.contact_id
+      where a.organization_id=${org} and a.environment=${access.environment} and a.customer_id=${payer.id}
+      for update of a`;
+  if (mapping?.linked && mapping.contact_id && !mapping.visible) {
+    if (contactId)
+      throw new BillingError("Seu perfil não permite alterar o contato deste pagador.", 403);
+    return { canLinkContacts: false, linkedContact: null, chosen: source === "asaas" ? payer : null };
+  }
   const [linked] = mapping?.contact_id
     ? await sql<
         Recipient[]
-      >`select p.id,p.name,p.phone from contact p where p.id=${mapping.contact_id} and p.organization_id=${org} and ${realContact(sql)}`
+      >`select p.id,p.name,p.phone from contact p where p.id=${mapping.contact_id} and p.organization_id=${org}
+        and ${realContact(sql)} and ${visibleContact(sql, session)}`
     : [];
   const linkedContact =
     linked && payerPhone(linked.phone)
@@ -102,24 +133,29 @@ async function payerDestination(
     source === "asaas"
       ? payer
       : contactId
-        ? await contactById(sql, org, contactId)
+        ? await contactById(sql, org, contactId, session)
         : mapping?.linked
           ? linkedContact
           : payer;
-  return { linkedContact, chosen };
+  return { canLinkContacts, linkedContact, chosen };
 }
 
-export async function recurringSenders(org: string) {
+function senderKey(id: string) {
+  return id === "meta" ? PRIMARY_UAZ : id.slice(4);
+}
+
+export async function recurringSenders(org: string, session?: SessionContext) {
   const [channels, accounts] = await Promise.all([
     senders(org),
     listUazAccounts(org),
   ]);
-  return accounts.some((r) => r.key === PRIMARY_UAZ)
+  const available = accounts.some((r) => r.key === PRIMARY_UAZ)
     ? channels.filter((r) => r.id !== "meta")
     : channels;
+  return session ? allowedConnections(session, available, (s) => "whatsapp:" + senderKey(s.id)) : available;
 }
 
-async function matches(sql: Db, org: string, phone: string, key?: string) {
+async function matches(sql: Db, org: string, phone: string, key?: string, session?: SessionContext) {
   const domestic =
     phone.startsWith("55") && [12, 13].includes(phone.length)
       ? phone.slice(2)
@@ -132,10 +168,12 @@ async function matches(sql: Db, org: string, phone: string, key?: string) {
       id: string | null;
       key: string;
       open: boolean;
+      visible: boolean;
     }[]
   >`
   select p.id contact_id,p.name,p.phone,c.id,coalesce(substring(p.wa_identity from '^uazacct:([^:]+):'),'principal') key,
-    coalesce(c.last_inbound_at between now()-interval '24 hours' and now(),false) as open
+    coalesce(c.last_inbound_at between now()-interval '24 hours' and now(),false) as open,
+    ${visibleContact(sql, session)}::boolean as visible
   from contact p left join conversation c on c.organization_id=p.organization_id and c.contact_id=p.id and c.channel='whatsapp' and not c.is_test
   where p.organization_id=${org} and p.channel='whatsapp' and p.wa_identity not like 'wame:%' and ${realContact(sql)}
     and regexp_replace(p.phone,'[^0-9]','','g') in (${phone},${domestic})
@@ -144,30 +182,38 @@ async function matches(sql: Db, org: string, phone: string, key?: string) {
 }
 
 export async function recipientPreview(
-  org: string,
+  session: SessionContext,
   access: Access,
   payer: Payer,
   contactId?: string,
   source?: "asaas",
 ) {
+  const org = session.organizationId;
   const sql = getSql(),
-    { chosen, linkedContact } = await payerDestination(
+    { chosen, linkedContact, canLinkContacts } = await payerDestination(
       sql,
       org,
       access,
       payer,
       contactId,
       source,
+      session,
     );
-  const rows = chosen?.phone ? await matches(sql, org, chosen.phone) : [];
-  const senders = (await recurringSenders(org)).filter(
-    (s) => s.id !== "meta" || rows.some((r) => r.key === PRIMARY_UAZ && r.open),
-  );
+  const phone = chosen?.phone ?? payer.phone;
+  const rows = phone ? await matches(sql, org, phone, undefined, session) : [];
+  const senders = (await recurringSenders(org, session)).filter((s) => {
+    const candidates = rows.filter((r) => r.key === senderKey(s.id));
+    if (candidates.some((r) => !r.visible)) return false;
+    if (s.id === "meta") return candidates.some((r) => r.open);
+    return session.role === "owner" || session.access?.policy?.triage !== false || candidates.some((r) => r.id);
+  });
   return {
     payer,
+    canLinkContacts,
     linkedContact,
     senders,
-    contacts: rows.flatMap((r) => {
+    contacts: !canUseModule(session, "contacts") || !canUseModule(session, "inbox") ? [] : rows.flatMap((r) => {
+      if (!r.visible) return [];
       const channel = senders.find(
         (s) =>
           s.id === "uaz:" + r.key ||
@@ -178,7 +224,7 @@ export async function recipientPreview(
             {
               id: r.id,
               name: r.name,
-              phone: chosen!.phone!,
+              phone: phone!,
               channel: channel.name,
               sender: channel.id,
             },
@@ -188,8 +234,8 @@ export async function recipientPreview(
   };
 }
 
-export async function recurringSenderRef(org: string, sender: string) {
-  if (!(await recurringSenders(org)).some((s) => s.id === sender))
+export async function recurringSenderRef(org: string, sender: string, session?: SessionContext) {
+  if (!(await recurringSenders(org, session)).some((s) => s.id === sender))
     throw new BillingError("Selecione uma conexão de WhatsApp ativa.");
   return senderRef(org, sender).catch(() => {
     throw new BillingError("A conexão selecionada está indisponível.");
@@ -209,6 +255,7 @@ export async function resolveRecipient(
     source?: "asaas";
     conversation?: string;
   },
+  session?: SessionContext,
 ) {
   const { chosen } = await payerDestination(
     tx,
@@ -217,6 +264,7 @@ export async function resolveRecipient(
     payer,
     choice.contactId,
     choice.source,
+    session,
   );
   if (!chosen?.phone)
     throw new BillingError(
@@ -227,7 +275,7 @@ export async function resolveRecipient(
     throw new BillingError(
       "O telefone do pagador mudou. Confira o destinatário.",
     );
-  const destination = await resolveWhatsappDestination(tx, org, { ...chosen, phone }, choice);
+  const destination = await resolveWhatsappDestination(tx, org, { ...chosen, phone }, choice, session);
   if (choice.contactId && !choice.source)
     await tx`update asaas_payer_link set linked=true,contact_id=${choice.contactId}
        where organization_id=${org} and environment=${access.environment} and customer_id=${payer.id}`;
@@ -235,11 +283,15 @@ export async function resolveRecipient(
 }
 
 export async function resolveWhatsappDestination(tx: TransactionSql, org: string,
-  chosen: Recipient, choice: { sender: string; ref: string; conversation?: string }) {
+  chosen: Recipient, choice: { sender: string; ref: string; conversation?: string }, session?: SessionContext) {
   const phone = chosen.phone;
-  const key = choice.sender === "meta" ? PRIMARY_UAZ : choice.sender.slice(4);
+  const key = senderKey(choice.sender);
   await tx`select pg_advisory_xact_lock(hashtextextended(${[org, key, phone].join(":")},0))`;
-  const candidates = await matches(tx, org, phone, key);
+  const candidates = await matches(tx, org, phone, key, session);
+  // A hidden conversation must not look like a missing contact. In particular,
+  // do not use the fallback that creates a new conversation for that number.
+  if (candidates.some((c) => !c.visible))
+    throw new BillingError("O destinatário está indisponível nesta conexão.", 403);
   let contact = candidates.find(
     (c) =>
       c.contact_id === chosen.id ||
@@ -264,7 +316,7 @@ export async function resolveWhatsappDestination(tx: TransactionSql, org: string
        values(${newId("contact")},${org},${chosen.name},${phone},${identity},'whatsapp') on conflict do nothing returning id`;
     contactId =
       inserted?.id ||
-      (await matches(tx, org, phone, key)).find((r) => r.phone === phone)
+      (await matches(tx, org, phone, key, session)).find((r) => r.visible && r.phone === phone)
         ?.contact_id;
     if (!contactId)
       throw new BillingError(
@@ -272,7 +324,8 @@ export async function resolveWhatsappDestination(tx: TransactionSql, org: string
       );
   }
   const [recipient] =
-    await tx`select p.name,p.phone,p.ai_paused from contact p where p.organization_id=${org} and p.id=${contactId} and ${realContact(tx)} for update`;
+    await tx`select p.name,p.phone,p.ai_paused from contact p where p.organization_id=${org} and p.id=${contactId}
+      and ${realContact(tx)} and ${visibleContact(tx, session)} for update`;
   if (
     !recipient ||
     (recipient.phone !== phone && payerPhone(recipient.phone) !== phone)
@@ -290,6 +343,14 @@ export async function resolveWhatsappDestination(tx: TransactionSql, org: string
   }
   if (!conversation)
     throw new BillingError("Não foi possível localizar a conversa do pagador.");
+  if (session && session.role !== "owner") {
+    const { memberId, policy } = session.access!;
+    const [allowed] = await tx`select c.id from conversation c
+      where c.organization_id=${org} and c.id=${conversation} and c.contact_id=${contactId} and not c.is_test
+        and crm_can_read_conversation(c,${memberId},${policy?.scope ?? "all"},${policy?.triage ?? true})
+      for share`;
+    if (!allowed) throw new BillingError("O destinatário está indisponível nesta conexão.", 403);
+  }
   return {
     id: conversation,
     name: String(recipient.name),

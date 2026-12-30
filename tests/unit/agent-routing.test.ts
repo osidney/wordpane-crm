@@ -45,7 +45,7 @@ vi.mock("@/server/ai/team-actions", () => ({
 vi.mock("@/server/inbox/send", () => ({ sendText: () => send() }));
 vi.mock("@/server/events/bus", () => ({ publish: () => {} }));
 vi.mock("@/server/ai/current-sources", () => ({
-  commercialFacts: async () => "",
+  commercialFacts: async () => ({ prompt: "", catalog: "forbidden", entries: [] }),
 }));
 vi.mock("@/server/ai/knowledge-search", () => ({
   searchSources: async () => [],

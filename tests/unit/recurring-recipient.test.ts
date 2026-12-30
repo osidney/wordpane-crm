@@ -2,6 +2,7 @@ import { dispatchScheduledChat } from "@/server/agenda/scheduled-chat";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb, getSql, schema } from "@/lib/db";
+import type { SessionContext } from "@/lib/auth/session";
 import { encryptSecret } from "@/lib/crypto";
 import {
   payerPhone,
@@ -41,14 +42,17 @@ describe.runIf(isolated)(
     const phone = "5551999990001",
       linkedPhone = "5551999990002",
       sender = "uaz:vendas";
+    const actor = randomUUID();
+    const owner = { organizationId: org, userId: actor, role: "owner" };
     const load = (
       payment: string,
       delivery?: Parameters<typeof manualInvoice>[4],
       preview?: string,
       source?: "asaas",
+      session: SessionContext = owner,
     ) =>
       manualInvoice(
-        org,
+        session,
         "production",
         "sub_QA",
         payment,
@@ -93,6 +97,8 @@ describe.runIf(isolated)(
       const sql = getSql(),
         db = getDb();
       await sql`insert into organization(id,name) values(${org},'Teste'),(${other},'Outro teste')`;
+      await sql`insert into "user"(id,name,email) values(${actor},'Operador',${actor + "@example.invalid"})`;
+      await sql`insert into member(id,organization_id,user_id,role) values(${actor},${org},${actor},'owner')`;
       await sql`insert into contact(id,organization_id,channel,wa_identity,name,phone) values(${contactId},${org},'instagram','ig:123','Cadastro existente',${linkedPhone}),(${foreign},${other},'whatsapp',${linkedPhone},'Outro cadastro',${linkedPhone})`;
       await saveConnection(org, {
         environment: "production",
@@ -120,6 +126,7 @@ describe.runIf(isolated)(
     });
     afterAll(async () => {
       await getSql()`delete from organization where id in (${org},${other})`;
+      await getSql()`delete from "user" where id=${actor}`;
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     });
@@ -156,7 +163,7 @@ describe.runIf(isolated)(
       await expect(
         load("pay_2", { phone: linkedPhone, sender, attempt: randomUUID() }),
       ).rejects.toThrow(/telefone do pagador mudou/);
-      expect(await findPayerContacts(org, "Cadastro")).toMatchObject([
+      expect(await findPayerContacts(owner, "Cadastro")).toMatchObject([
         { id: contactId },
       ]);
       await load("pay_2", {
@@ -208,6 +215,67 @@ describe.runIf(isolated)(
         { status: "failed", n: 1 },
         { status: "sent", n: 2 },
       ]);
+    });
+
+    it("mantém o envio financeiro pelo Asaas e bloqueia vínculos e canais fora do escopo", async () => {
+      const sql = getSql();
+      const operator = {
+        ...owner, role: "agent", access: {
+          memberId: actor, confidential: true,
+          policy: { scope: "all" as const, triage: true, modules: {
+            finance: "operate" as const, contacts: "operate" as const, inbox: "operate" as const,
+          }, actions: [] },
+        },
+      };
+      const financeOnly = { ...operator, access: { ...operator.access,
+        policy: { ...operator.access.policy, modules: { finance: "operate" as const } } } };
+      await sql`update member set role='agent',crm_policy=${JSON.stringify(financeOnly.access.policy)}::text::jsonb
+        where id=${actor} and organization_id=${org}`;
+      const secret = randomUUID(), privatePhone = "5551999990123";
+      await sql`insert into contact(id,organization_id,wa_identity,name,phone)
+        values(${secret},${org},${"uazacct:vendas:" + privatePhone},'Sigiloso',${privatePhone})`;
+      await sql`insert into conversation(id,organization_id,contact_id) values(${secret},${org},${secret})`;
+      const delivery = { phone: privatePhone, contactId: secret, sender, attempt: randomUUID() };
+      expect(await load("pay_preview", undefined, secret, undefined, operator))
+        .toMatchObject({ canLinkContacts: true, senders: [{ id: sender }] });
+      await sql`update asaas_payer_link set linked=true,contact_id=${secret}
+        where organization_id=${org} and customer_id='cus_QA'`;
+      await sql`update conversation set crm_confidential=true where id=${secret}`;
+      expect(await findPayerContacts(operator, "Sigiloso")).toEqual([]);
+      await expect(load("pay_preview", delivery, undefined, undefined, operator)).rejects.toMatchObject({ status: 403 });
+      await expect(load("pay_preview", { ...delivery, contactId, phone: linkedPhone }, undefined, undefined, operator))
+        .rejects.toMatchObject({ status: 403 });
+      const preview = await load("pay_preview", undefined, undefined, undefined, operator);
+      expect(preview).toMatchObject({ linkedContact: null, canLinkContacts: false });
+      expect(JSON.stringify(preview)).not.toContain(secret);
+      await expect(findPayerContacts(financeOnly, "Cadastro")).rejects.toMatchObject({ status: 403 });
+      await expect(load("pay_5", undefined, contactId, undefined, financeOnly)).rejects.toMatchObject({ status: 403 });
+      const financial = await load("pay_5", undefined, undefined, "asaas", financeOnly);
+      expect(financial).toMatchObject({ canLinkContacts: false, linkedContact: null, contacts: [], senders: [{ id: sender }] });
+      const external = { phone, source: "asaas" as const, sender, attempt: randomUUID() };
+      expect(await load("pay_5", external, undefined, undefined, financeOnly)).toEqual({ queued: true });
+      await sql`update conversation set crm_confidential=true where organization_id=${org}
+        and contact_id in (select id from contact where organization_id=${org} and phone=${phone})`;
+      expect(await load("pay_6", undefined, undefined, "asaas", operator)).toMatchObject({ contacts: [], senders: [] });
+      await expect(load("pay_6", external, undefined, undefined, operator)).rejects.toMatchObject({ status: 403 });
+      const sentBefore = sent.length;
+      await dispatchScheduledChat();
+      expect(sent).toHaveLength(sentBefore);
+      const [blocked] = await sql`select status,detail from scheduled_chat where organization_id=${org} and id like ${"%" + external.attempt}`;
+      expect(blocked).toMatchObject({ status: "failed", detail: expect.stringContaining("conversa") });
+      await sql`update conversation set crm_confidential=false where organization_id=${org}`;
+      await load("pay_allowed", { ...external, attempt: randomUUID() }, undefined, undefined, financeOnly);
+      await dispatchScheduledChat();
+      expect(sent).toHaveLength(sentBefore + 1);
+      const channelAttempt = randomUUID();
+      await load("pay_channel", { ...external, attempt: channelAttempt }, undefined, undefined, financeOnly);
+      await sql`insert into crm_connection_access(organization_id,connection_key) values(${org},'whatsapp:vendas')`;
+      expect(await load("pay_6", undefined, undefined, "asaas", operator)).toMatchObject({ contacts: [], senders: [] });
+      await expect(load("pay_6", external, undefined, undefined, operator)).rejects.toThrow(/conexão/);
+      await dispatchScheduledChat();
+      const rows = await sql`select status,detail from scheduled_chat where organization_id=${org} and id like ${"%" + channelAttempt}`;
+      expect(rows).toEqual([{ status: "failed", detail: expect.stringContaining("conexão") }]);
+      expect(sent).toHaveLength(sentBefore + 1);
     });
   },
 );

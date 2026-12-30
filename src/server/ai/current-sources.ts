@@ -4,8 +4,8 @@ import type { SourceHit } from "@/lib/agent-retrieval";
 import { privateSourceId } from "./knowledge-search";
 import { visibleSources } from "./knowledge";
 import { getSql } from "@/lib/db";
-import { agentCatalog } from "@/server/bot/catalog";
-import { proposalsEnabled } from "@/server/proposals/access";
+import { loadAgentCatalog } from "@/server/bot/catalog";
+import type { CommercialEvidence, CommercialItem } from "@/lib/agent-evidence";
 
 export async function authorizedHits(org: string, a: Agent, hits: SourceHit[]) {
   const ids = new Map(
@@ -17,37 +17,54 @@ export async function authorizedHits(org: string, a: Agent, hits: SourceHit[]) {
   return hits.filter((h) => h.id && ids.get(h.id) === h.version);
 }
 
-export async function commercialFacts(org: string, a: Agent, thread?: string) {
-  if (!a.permissions.includes("catalog")) return "";
-  const catalog = [await agentCatalog(org, true),thread && a.permissions.includes("offer") ? await portalOffers(org,thread) : ""].filter(Boolean).join("\n");
-  if (
-    !thread ||
-    !a.permissions.includes("offer") ||
-    !(await proposalsEnabled(org))
-  )
-    return catalog;
-  const offers =
-    await getSql()`select p.title,to_char(p.valid_until,'DD/MM/YYYY') validity,p.total_cents,left(p.content->>'deliveryTerms',300) terms
- from crm_proposal p join conversation c on c.organization_id=p.organization_id and p.contact_id=c.contact_id
- where p.organization_id=${org} and c.id=${thread} and p.status='published'
- and p.valid_until >= (now() at time zone 'America/Sao_Paulo')::date order by p.updated_at desc,p.id limit 3`;
-  return [
-    catalog,
-    ...offers.map(
-      (p) =>
-        "- Proposta " +
-        p.title +
-        " · " +
-        (Number(p.total_cents) / 100).toLocaleString("pt-BR", {
-          style: "currency",
-          currency: "BRL",
-        }) +
-        " · válida até " +
-        p.validity +
-        " · " +
-        (p.terms ?? ""),
-    ),
-  ]
-    .filter(Boolean)
-    .join("\n");
+export async function commercialFacts(
+  org: string,
+  a: Agent,
+  thread?: string,
+): Promise<{
+  prompt: string;
+  catalog: CommercialEvidence["catalog"];
+  entries: CommercialItem[];
+}> {
+  if (!a.permissions.includes("catalog"))
+    return { prompt: "", catalog: "forbidden", entries: [] };
+  const canViewOffers = thread && a.permissions.includes("offer");
+  const [catalog, portal] = await Promise.all([
+    loadAgentCatalog(org),
+    canViewOffers ? portalOffers(org, thread) : "",
+  ]);
+  const entries: CommercialItem[] = (catalog?.products ?? []).map((p) => ({
+    kind: "catalog",
+    id: p.id,
+    name: p.name,
+    cents: Number(p.cents),
+    terms: p.description ?? "",
+  }));
+  const lines = [catalog?.prompt, portal].filter(Boolean);
+  if (catalog && canViewOffers) {
+    const offers =
+      await getSql()`select p.id,p.title,to_char(p.valid_until,'DD/MM/YYYY') validity,p.total_cents,left(p.content->>'deliveryTerms',300) terms
+      from crm_proposal p join conversation c on c.organization_id=p.organization_id and p.contact_id=c.contact_id
+      where p.organization_id=${org} and c.id=${thread} and p.status='published'
+      and p.valid_until >= (now() at time zone 'America/Sao_Paulo')::date order by p.updated_at desc,p.id limit 3`;
+    for (const p of offers) {
+      const cents = Number(p.total_cents);
+      const terms = "válida até " + p.validity + " · " + (p.terms ?? "");
+      entries.push({ kind: "proposal", id: p.id, name: p.title, cents, terms });
+      const price = (cents / 100).toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      });
+      lines.push("- Proposta " + p.title + " · " + price + " · " + terms);
+    }
+  }
+  return {
+    prompt: lines.join("\n"),
+    catalog: !catalog
+      ? "disabled"
+      : catalog.products.length
+        ? "loaded"
+        : "empty",
+    entries,
+  };
 }

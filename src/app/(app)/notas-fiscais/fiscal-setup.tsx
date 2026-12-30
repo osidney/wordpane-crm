@@ -1,0 +1,151 @@
+"use client";
+
+import { useState } from "react";
+import { Building2, Calculator, Check, Settings2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Config } from "@/server/fiscal/provider";
+import { manage } from "./actions";
+import styles from "./fiscal.module.css";
+
+type SetupProps = {
+  config: (Config & { sandbox: boolean; production: boolean }) | null;
+  fields: readonly string[];
+  local: boolean;
+  preparing: boolean;
+};
+
+export function FiscalSetup({ config, fields, local, preparing }: SetupProps) {
+  const [provider, setProvider] = useState(config?.provider ?? "asaas");
+  const [env, setEnv] = useState(local ? "sandbox" : config?.environment ?? "sandbox");
+  const asaas = provider === "asaas";
+  const saved = env === "sandbox" ? config?.sandbox : config?.production;
+  const taxes = config?.taxes ?? {};
+  const extras = Object.fromEntries(
+    Object.entries(taxes).filter(([key]) => key !== "retainIss" && !fields.includes(key)),
+  );
+  return (
+    <form action={manage} className={styles.stack}>
+      <input type="hidden" name="action" value="config" />
+      {preparing && <input type="hidden" name="prepare" value="nova" />}
+      <div className={styles.heading}>
+        <Settings2 aria-hidden size={21} />
+        <div>
+          <h2>Configuração fiscal</h2>
+          <p>{preparing
+            ? "Configure o emissor para continuar a criação da primeira nota."
+            : "Parâmetros para as próximas notas de serviço."}</p>
+        </div>
+      </div>
+      {local && <p className={styles.warning}>Ambiente de demonstração. Use dados fictícios. O envio ao emissor está bloqueado.</p>}
+      <section className={styles.panel}>
+        <h3 className={styles.section}><Building2 size={18} aria-hidden /> Emissor e serviço</h3>
+        <div className={styles.body}>
+          <div className={styles.columns}>
+            <label>
+              Emissor
+              <select name="provider" value={provider} onChange={(e) => setProvider(e.target.value === "notaas" ? "notaas" : "asaas")}>
+                <option value="asaas">Asaas · conexão financeira</option>
+                <option value="notaas">Notaas · conexão independente</option>
+              </select>
+            </label>
+            <label>
+              Ambiente
+              <select name="environment" value={env} onChange={(e) => setEnv(e.target.value === "production" && !local ? "production" : "sandbox")}>
+                <option value="sandbox">Homologação</option>
+                {!local && <option value="production">Produção</option>}
+              </select>
+            </label>
+            {!asaas && !local && (
+              <label>
+                Chave do Notaas
+                <input
+                  key={env}
+                  name="key"
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={500}
+                  required={!saved}
+                  placeholder={saved ? "Salva · deixe em branco para manter" : "Chave para este ambiente"}
+                />
+              </label>
+            )}
+          </div>
+          <div className={styles.columns}>
+            <label>
+              Nome do serviço
+              <input required name="service" minLength={2} maxLength={150} defaultValue={config?.service} />
+            </label>
+            <label>
+              {asaas ? "Código ou ID do serviço municipal" : "Código nacional do serviço"}
+              <input required name="code" maxLength={50} defaultValue={config?.code} />
+            </label>
+          </div>
+          {asaas ? (
+            <label><input type="checkbox" name="useId" defaultChecked={config?.useId} /> Usar o ID da lista de serviços municipais do Asaas</label>
+          ) : (
+            <small>Informe o código nacional de seis dígitos. Os tributos seguem as regras do projeto no Notaas. A homologação apenas valida os dados.</small>
+          )}
+        </div>
+      </section>
+      <fieldset className={styles.panel} hidden={!asaas} disabled={!asaas}>
+        <h3 className={styles.section}><Calculator size={18} aria-hidden /> Tributos do Asaas</h3>
+        <div className={styles.body}>
+          <small>Confira a retenção e as alíquotas com a contabilidade. Informe zero quando aplicável.</small>
+          <div className={styles.taxes}>
+            <label>
+              ISS retido pelo tomador
+              <select
+                required
+                name="retention"
+                defaultValue={typeof taxes.retainIss === "boolean" ? (taxes.retainIss ? "sim" : "nao") : ""}
+              >
+                <option value="">Selecione</option>
+                <option value="sim">Sim</option>
+                <option value="nao">Não</option>
+              </select>
+            </label>
+            {fields.map((field) => (
+              <label key={field}>
+                {field.toUpperCase()} (%){field === "iss" && " · obrigatório"}
+                <input
+                  type="number"
+                  required={field === "iss"}
+                  name={field}
+                  min={0}
+                  max={100}
+                  step="any"
+                  defaultValue={String(taxes[field] ?? "")}
+                />
+              </label>
+            ))}
+          </div>
+          <details className={styles.technical}>
+            <summary>Outros campos fiscais</summary>
+            <label>
+              JSON opcional
+              <textarea rows={3} maxLength={4000} name="taxes" defaultValue={Object.keys(extras).length ? JSON.stringify(extras) : ""} placeholder="{}" />
+            </label>
+          </details>
+        </div>
+      </fieldset>
+      <section className={styles.panel}>
+        <div className={styles.body}>
+          <label>
+            <input type="checkbox" name="automatic" defaultChecked={config?.automatic} />
+            Emitir automaticamente após pagamento de contratos elegíveis
+          </label>
+          {!local && env === "production" && (
+            <label className={styles.warning}>
+              <input type="checkbox" name="confirm" required />
+              Confirmo a configuração para emissões reais em produção.
+            </label>
+          )}
+          {!local && <small>Complete o cadastro fiscal, o certificado e a configuração municipal no emissor.</small>}
+          <div className={styles.actions}>
+            <Button><Check size={16} aria-hidden /> {preparing ? "Salvar e continuar" : "Salvar configuração"}</Button>
+          </div>
+        </div>
+      </section>
+    </form>
+  );
+}

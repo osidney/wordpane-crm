@@ -108,7 +108,7 @@ export function AppNav({
   gym=false,
   verticals=[],
   mailbox=false,
-  forms=false, campaigns=false,
+  forms=false, campaigns=false, emailMarketing=false,
   recurring = false,
   agenda = false,
   open = false,
@@ -145,7 +145,7 @@ export function AppNav({
   gym?:boolean;
   verticals?:VerticalId[];
   mailbox?:boolean;
-  forms?:boolean; campaigns?:boolean;
+  forms?:boolean; campaigns?:boolean; emailMarketing?:boolean;
   recurring?: boolean;
   agenda?: boolean;
   /** Solo aplica por debajo de `lg`: en escritorio el lateral es fijo. */
@@ -275,7 +275,7 @@ export function AppNav({
   // solo se pinta.
   const [editingMenu,setEditingMenu] = useState(false);
   const user = { role, access };
-  const defaults = appNavGroups({ intelligence: role==="owner", ...Object.fromEntries(verticals.map(id => [id, true])), mailbox, agenda, role, recurring, forms, campaigns, gym, prospecting, tasks, followup, instagramAutomations, academy, marketing, commerce, fiscal, proposals, delegated: !!access?.policy })
+  const defaults = appNavGroups({ intelligence: role==="owner", ...Object.fromEntries(verticals.map(id => [id, true])), mailbox, agenda, role, recurring, forms, campaigns, emailMarketing, gym, prospecting, tasks, followup, instagramAutomations, academy, marketing, commerce, fiscal, proposals, delegated: !!access?.policy })
     .map(group => ({ ...group, items: group.items.filter(item => {
       const section = pageModule(item.href);
       return !section || !access?.policy && !access?.confidential && !access?.connectionLimited || canUseModule(user, section);

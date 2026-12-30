@@ -62,7 +62,7 @@ export function AppShell({
   gym=false,
   verticals=[],
   mailbox=false,
-  forms=false, campaigns=false,
+  forms=false, campaigns=false, emailMarketing=false,
   recurring = false,
   agenda = false,
   aviso = null,
@@ -91,7 +91,7 @@ export function AppShell({
   gym?:boolean;
   verticals?:VerticalId[];
   mailbox?:boolean;
-  forms?:boolean; campaigns?:boolean;
+  forms?:boolean; campaigns?:boolean; emailMarketing?:boolean;
   recurring?: boolean;
   agenda?: boolean;
   /**
@@ -167,7 +167,7 @@ export function AppShell({
         gym={gym}
         verticals={verticals}
         mailbox={mailbox}
-        forms={forms} campaigns={campaigns}
+        forms={forms} campaigns={campaigns} emailMarketing={emailMarketing}
         recurring={recurring}
         agenda={agenda}
         shortcutSlot={shortcutSlot}

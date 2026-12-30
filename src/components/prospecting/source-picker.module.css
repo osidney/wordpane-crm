@@ -1,0 +1,228 @@
+.sourceField {
+  container: sourcePicker / inline-size;
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.sourceField button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.groupTabs {
+  display: flex;
+  gap: 0.25rem 1rem;
+  align-items: stretch;
+  border-bottom: 1px solid var(--border);
+}
+
+.groupTabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  color: var(--text-2);
+  padding: 0.6rem 0.1rem;
+  min-height: 2.65rem;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.groupTabs span {
+  border-radius: 0.4rem;
+  background: var(--bg-subtle);
+  font-size: 0.7rem;
+  padding: 0.12rem 0.32rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.groupTabs button:is(:hover, [aria-pressed="true"]) {
+  color: var(--accent-ink);
+}
+
+.groupTabs button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.groupTabs button[aria-pressed="true"] span {
+  background: var(--accent-tint);
+}
+
+.sources,
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.sources button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.75rem;
+  background: var(--bg-raised);
+  color: var(--text);
+  text-align: left;
+  min-height: 3.875rem;
+  padding: 0.625rem 0.75rem;
+}
+
+.sourceIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.6rem;
+  background: var(--bg-subtle);
+  color: var(--accent-ink);
+}
+
+.sourceMark {
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.sourceName {
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sourceName small {
+  display: block;
+  color: var(--text-2);
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 430;
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-left: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.sources button:enabled:hover,
+.sources button:enabled:hover .check {
+  border-color: var(--accent);
+}
+
+.sources button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.sources button[aria-pressed="true"] .check {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.sources button[aria-pressed="true"] .sourceIcon {
+  background: var(--bg-raised);
+}
+
+:global([data-theme="dark"]) .sources button .sourceIcon:has(.sourceMark, [role="img"]) {
+  background: var(--text);
+}
+
+.picked {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  color: var(--text-2);
+  font-size: 0.78rem;
+  font-weight: 550;
+}
+
+.picked button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+
+.picked button:enabled:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.filters {
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.filters > :only-child {
+  grid-column: 1 / -1;
+}
+
+@container sourcePicker (max-width: 32rem) {
+  .groupTabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 0.5rem;
+  }
+
+  .groupTabs button {
+    font-size: 0.75rem;
+  }
+
+  .sources {
+    gap: 0.5rem;
+  }
+
+  .sources button {
+    position: relative;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+    padding: 0.625rem;
+  }
+
+  .sourceIcon {
+    width: 1.875rem;
+    height: 1.875rem;
+  }
+
+  .sourceName {
+    font-size: 0.8125rem;
+  }
+
+  .sourceName small {
+    font-size: 0.7rem;
+  }
+
+  .check {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.65rem;
+  }
+
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container sourcePicker (max-width: 18rem) {
+  .groupTabs span {
+    display: none;
+  }
+}

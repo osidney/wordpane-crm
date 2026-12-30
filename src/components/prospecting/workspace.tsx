@@ -174,6 +174,7 @@ export function ProspectingWorkspace({
   const [fromCadences, setFromCadences] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [originNotice, setOriginNotice] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedSearchLabel, setSelectedSearchLabel] = useState("");
   const [foundMode, setFoundMode] = useState(""),
     [foundDay, setFoundDay] = useState(""),
@@ -296,6 +297,7 @@ export function ProspectingWorkspace({
     setTab("companies");
   };
   const openSearch = (v: string, label = "") => {
+    setHistoryOpen(false);
     setSelected([]);
     setRemoved(false);
     setDueToday(false);
@@ -328,6 +330,7 @@ export function ProspectingWorkspace({
           ? outreach
           : report;
   function changeArea(next: Tab) {
+    setHistoryOpen(false);
     setFromCadences(false);
     setTab(next);
     setSelecting(false);
@@ -382,9 +385,20 @@ export function ProspectingWorkspace({
                   <Settings2 size={17} /> Configurar
                 </Link>
               )}
-              <Button onClick={() => changeArea("search")}>
-                <Plus size={18} /> Nova extração
-              </Button>
+              {tab === "search" ? (
+                <Button
+                  variant="outline"
+                  disabled={!apify.data}
+                  aria-haspopup="dialog"
+                  onClick={() => setHistoryOpen(true)}
+                >
+                  <History size={17} /> Histórico de buscas
+                </Button>
+              ) : (
+                <Button onClick={() => changeArea("search")}>
+                  <Plus size={18} /> Nova extração
+                </Button>
+              )}
             </div>
           </header>
           <div className="md:hidden">
@@ -483,6 +497,8 @@ export function ProspectingWorkspace({
         )}
         {tab === "search" && apify.data && (
           <SearchPanel
+            historyOpen={historyOpen}
+            onHistoryChange={setHistoryOpen}
             team={team}
             data={apify.data}
             version={version}

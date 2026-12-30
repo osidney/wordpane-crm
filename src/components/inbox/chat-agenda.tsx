@@ -3,7 +3,7 @@ import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import panel from "@/components/customer-panel.module.css";
 import { chatTool } from "./chat-layout";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ConversationDialog } from "./conversation-dialog";
 import { PopupChoice } from "./popup-choice";
 import { MessageCircle, Video, CalendarClock, Link2, Mic, MousePointerClick, GalleryHorizontalEnd } from "lucide-react";
@@ -80,7 +80,9 @@ function ConversationBookingLinks({ contactId, conversationId, googleReady, onSe
   </section>;
 }
 
-export function ChatAgenda({group=false,shortcut,target,contactId,leadId,canLinkDeal=false,name,onSent,uazapi=false,whatsapp=false,allowAudio=false,meetingOnly=false,onBooked,sidebar=false}:{group?:boolean;shortcut?:{mode:"meet"|"message";className?:string};contactId?: string; leadId?: string | null; canLinkDeal?: boolean; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;whatsapp?:boolean;allowAudio?:boolean;name:string;onSent:()=>void}) {
+export function ChatAgenda({group=false,shortcut,target,contactId,leadId,canLinkDeal=false,name,onSent,uazapi=false,whatsapp=false,allowAudio=false,meetingOnly=false,onBooked,sidebar=false,renderTrigger}:{
+  renderTrigger?: (open: () => void) => ReactNode;
+  group?:boolean;shortcut?:{mode:"meet"|"message";className?:string};contactId?: string; leadId?: string | null; canLinkDeal?: boolean; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;whatsapp?:boolean;allowAudio?:boolean;name:string;onSent:()=>void}) {
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -220,7 +222,7 @@ export function ChatAgenda({group=false,shortcut,target,contactId,leadId,canLink
   }
   const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
   return <>
-    {shortcut ? (
+    {renderTrigger ? renderTrigger(open) : shortcut ? (
       <button type="button" aria-haspopup="dialog" className={shortcut.className} onClick={() => void open()}>
         {shortcut.mode === "meet" ? <Video size={15} aria-hidden /> : <CalendarClock size={15} aria-hidden />}
         {shortcut.mode === "meet" ? "Criar reunião" : "Agendar mensagem"}

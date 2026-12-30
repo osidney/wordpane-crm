@@ -45,6 +45,7 @@ import { SectionPicker } from "../ui/section-picker";
 import { useModalDialog } from "@/components/ui/crm-dialog";
 import { RegistrationSummary, type RegistrationData } from "./registration-summary";
 import s from "./profile-dialog.module.css";
+import { ContactMarketing } from "@/components/email-marketing/contact";
 import { ProfileIntelligence } from "@/components/intelligence/customer";
 
 type Props = {
@@ -764,6 +765,7 @@ export function ProfileDialog({
                     title={"Retornar contato de " + contact.name}
                   />
                 </div>
+                <ContactMarketing key={contact.id} contactId={contact.id} email={profile.email} />
                 <ProspectContactLinks contactId={contact.id} />
                 {intelligence && <ProfileIntelligence key={contact.id} id={contact.id} />}
 

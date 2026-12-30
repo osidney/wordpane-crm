@@ -2,7 +2,7 @@
 import css from "@/components/customer-panel.module.css";
 import { SalesTools } from "@/components/pipeline/sales-tools";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, Plus } from "lucide-react";
 import { brl, statuses } from "@/lib/proposals";
 import { Button } from "@/components/ui/button";
@@ -24,13 +24,26 @@ type Row = {
 };
 type Result = { proposals: Row[]; canManage: boolean };
 
-type Props = { contactId: string; leadId?: string; context?: { lead:string; stage:string; conversation:string; whatsapp: boolean } };
-export function ConversationProposals({ contactId, leadId, context }: Props) {
+type Props = {
+  contactId: string;
+  leadId?: string;
+  context?: { lead:string; stage:string; conversation:string; whatsapp: boolean };
+  onShortcutReady?: (target: HTMLElement, open: () => void) => () => void;
+};
+export function ConversationProposals(props: Props) {
   const enabled = useProposalsEnabled();
-  return enabled ? <Panel key={JSON.stringify([contactId, leadId])} contactId={contactId} leadId={leadId} context={context} /> : null;
+  return enabled ? <Panel key={JSON.stringify([props.contactId, props.leadId])} {...props} /> : null;
 }
 
-function Panel({ contactId, leadId, context }: Props) {
+function Panel({ contactId, leadId, context, onShortcutReady }: Props) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const summary = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const panel = details.current;
+    if (panel && summary.current && onShortcutReady) {
+      return onShortcutReady(summary.current, () => { panel.open = true; });
+    }
+  }, [onShortcutReady]);
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState("");
@@ -92,16 +105,18 @@ function Panel({ contactId, leadId, context }: Props) {
   }
   return (
     <details
+      ref={details}
       className="min-w-0"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <summary className={css.offerAction + " cursor-pointer"}>
+      <summary ref={summary} className={css.offerAction + " cursor-pointer"}>
         <FileText
           size={15}
           aria-hidden
           className="mr-2 inline-block"
         />
         Propostas
+        {result && <span className="rounded-full bg-subtle px-2 text-xs">{result.proposals.length}</span>}
       </summary>
       <div className="mt-3 space-y-3">
         <Link

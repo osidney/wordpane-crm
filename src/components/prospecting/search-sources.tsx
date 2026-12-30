@@ -14,13 +14,13 @@ import {
 import { Field } from "./common";
 import s from "./prospecting.module.css";
 import a from "./approach.module.css";
-import v from "./search.module.css";
+import v from "./source-picker.module.css";
 
 // Os logotipos horizontais e o ícone do iFood (com margem interna) precisam
 // de larguras diferentes para manter a mesma escala visual nos cartões.
 const sourceMarks = {
-  maps: ["maps.svg", 21],
-  bing: ["bing.svg", 21],
+  maps: ["maps.svg", 23],
+  bing: ["bing.svg", 23],
   linkedin: ["linkedin.svg", 20],
   linkedin_jobs: ["linkedin.svg", 20],
   facebook: ["facebook.svg", 20],
@@ -33,8 +33,8 @@ const sourceMarks = {
 } as const;
 
 function SourceIcon({ source }: { source: ProspectSource }) {
-  if (source === "cnpj") return <Building2 size={18} />;
-  if (source === "website") return <Globe size={18} />;
+  if (source === "cnpj") return <Building2 size={21} />;
+  if (source === "website") return <Globe size={21} />;
   if (
     source === "instagram" ||
     source === "tiktok" ||
@@ -77,6 +77,9 @@ export function SearchSources({
 }) {
   const [group, setGroup] = useState<keyof typeof sourceGroups>("Empresas");
   const [options, setOptions] = useState<Record<string, string>>({});
+  const visible: readonly ProspectSource[] = sourceGroups[group];
+  const otherSelections = selected.filter((key) => !visible.includes(key));
+  const mapsOnly = selected.length === 1 && selected[0] === "maps";
   const fields = Object.entries(sourceFilters).filter(([, [source]]) => selected.includes(source));
   const comments =
     (selected.includes("instagram") && options.instagram === "comments") ||
@@ -89,8 +92,7 @@ export function SearchSources({
   const [showUrls, setShowUrls] = useState(false);
 
   return (
-    <fieldset className={v.sourceField}>
-      <legend className={s.legend}>Fontes da pesquisa</legend>
+    <fieldset className={v.sourceField} aria-label="Fontes da pesquisa">
       <div className={v.groupTabs} role="group" aria-label="Categoria de fontes">
         {(Object.keys(sourceGroups) as (keyof typeof sourceGroups)[]).map((k) => (
           <button key={k} type="button" onClick={() => setGroup(k)} aria-pressed={group === k}>
@@ -98,8 +100,8 @@ export function SearchSources({
           </button>
         ))}
       </div>
-      <div className={v.sources}>
-        {sourceGroups[group].map((key) => (
+      <div className={v.sources} role="group" aria-label={group}>
+        {visible.map((key) => (
           <button
             type="button"
             key={key}
@@ -110,40 +112,39 @@ export function SearchSources({
             <span className={v.sourceIcon} aria-hidden="true">
               <SourceIcon source={key} />
             </span>
-            <span>
+            <span className={v.sourceName}>
               {sources[key]}
-              <small>{sourceHints[key]}</small>
+              <small>
+                {enrichSites && key === "website" ? "Incluído no enriquecimento" : sourceHints[key]}
+              </small>
             </span>
-            {selected.includes(key) && <Check className={v.check} size={16} aria-hidden />}
+            <span className={v.check} aria-hidden="true">
+              {selected.includes(key) && <Check size={13} strokeWidth={3} />}
+            </span>
           </button>
         ))}
       </div>
-      <div className={v.picked}>
-        <span aria-live="polite">
-          {selected.length} de {Object.keys(sources).length} fontes
-        </span>
-        {selected.map((key) => (
-          <button
-            key={key}
-            type="button"
-            disabled={enrichSites && key === "website"}
-            onClick={() => toggle(key)}
-            aria-label={
-              enrichSites && key === "website"
-                ? "Sites incluídos para enriquecimento"
-                : "Remover " + sources[key]
-            }
-          >
-            {sources[key]}
-            {enrichSites && key === "website" ? (
-              <Check size={12} aria-hidden />
-            ) : (
-              <X size={12} aria-hidden />
-            )}
-          </button>
-        ))}
-        {!selected.length && <span>Selecione uma fonte para começar.</span>}
-      </div>
+      {otherSelections.length > 0 && (
+        <div className={v.picked}>
+          <span>Outras categorias</span>
+          {otherSelections.map((key) => {
+            const locked = enrichSites && key === "website";
+            return (
+              <button
+                key={key}
+                type="button"
+                disabled={locked}
+                onClick={() => toggle(key)}
+                aria-label={locked ? "Sites incluídos para enriquecimento" : "Remover " + sources[key]}
+              >
+                {sources[key]}
+                {locked ? <Check size={13} aria-hidden /> : <X size={13} aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {!selected.length && <p className={s.meta}>Selecione uma fonte para começar.</p>}
       {!!fields.length && (
         <div className={v.filters}>
           {selected.includes("cnpj") && (
@@ -158,7 +159,10 @@ export function SearchSources({
             </Field>
           )}
           {fields.map(([key, [, label, choices]]) => (
-            <Field label={label} key={key}>
+            <Field
+              label={mapsOnly ? (key === "mapsSite" ? "Presença de site" : "Nota mínima") : label}
+              key={key}
+            >
               <select
                 name={"filter." + key}
                 value={options[key] ?? ""}

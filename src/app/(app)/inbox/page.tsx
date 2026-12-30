@@ -6,6 +6,7 @@ import { feedbackSettings } from "@/server/feedback/service";
 import { verticalActive } from "@/server/verticals/access";
 import { canUseModule, hasPermission, hasConversationPolicy, needsConversationFilter } from "@/lib/auth/crm-access";
 import { allowedConnections } from "@/server/channels/connection-access";
+import { asaasEnabled } from "@/server/asaas/access";
 import { agendaEnabled } from "@/server/agenda/flag";
 
 import { teamDirectory } from "@/server/team/directory";
@@ -41,10 +42,19 @@ export default async function InboxPage() {
   const feedback = session && canUseModule(session,"inbox",true) ? Boolean(await feedbackSettings(session.organizationId)) : false;
   const showBusinessRecords = !!session && canUseModule(session,"inbox") && (await conversationBusinessModules(session)).length>0;
   const shopOrders = !!session && canUseModule(session,"inbox") && await shopOrdersEnabled(session.organizationId);
+  const food = !!session && canUseModule(session, "inbox") && canUseModule(session, "food") &&
+    await verticalActive(session.organizationId, "food");
   const wordpaneTickets = !!session && canUseModule(session, "inbox", true) &&
     Boolean((await wordpaneClientAreaConfig(session.organizationId))?.enabled);
   const instagramComments = !!session && channels.includes("instagram") && await showInstagramAutomations(session);
   const showCommunity = session?.role==="owner" && canUseModule(session,"inbox",true) && canUseModule(session,"marketing",true) && !needsConversationFilter(session) && await marketingEnabled(session.organizationId);
-  const inbox = <InboxClient showCommunity={showCommunity} instagramComments={instagramComments} wordpaneTickets={wordpaneTickets} showBusinessRecords={showBusinessRecords} shopOrders={shopOrders} feedback={feedback} legal={legal} customerPortal={customerPortal} canOperateInbox={!!session && canUseModule(session, "inbox", true)} team={session ? await teamDirectory(session.organizationId,session.userId,true) : {members:[],current:""}} agenda={agendaEnabled()} emailAccounts={otherAccounts} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
+  const inbox = <InboxClient
+    canBill={!!session && asaasEnabled() && canUseModule(session, "finance")}
+    canViewProposals={!!session && canUseModule(session, "proposals")}
+    canSendProposal={!!session && canConfigure(session.role) && canUseModule(session, "proposals", true)}
+    canSendBill={!!session && canUseModule(session, "finance", true)}
+    foodHistory={food && !!session && canUseModule(session, "contacts")}
+    foodWrite={food && !!session && canUseModule(session, "food", true)}
+    showCommunity={showCommunity} instagramComments={instagramComments} wordpaneTickets={wordpaneTickets} showBusinessRecords={showBusinessRecords} shopOrders={shopOrders} food={food} feedback={feedback} legal={legal} customerPortal={customerPortal} canOperateInbox={!!session && canUseModule(session, "inbox", true)} team={session ? await teamDirectory(session.organizationId,session.userId,true) : {members:[],current:""}} agenda={agendaEnabled() && !!session && canUseModule(session, "calendar", true)} emailAccounts={otherAccounts} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
   return inbox;
 }

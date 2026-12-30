@@ -37,7 +37,7 @@
       },
       "post": {
         "operationId": "prepararCarrinho",
-        "summary": "Prepara carrinho revisável para o cliente confirmar no cardápio.",
+        "summary": "Prepara uma sacola com a IA da loja habilitada. O cliente confirma o endereço, o pagamento e o pedido no cardápio.",
         "requestBody": {
           "required": true,
           "content": {
@@ -71,6 +71,11 @@
                         "product": {
                           "type": "string",
                           "format": "uuid"
+                        },
+                        "half": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Segundo sabor de pizza da mesma categoria e tamanho. Vale o maior preço."
                         },
                         "qty": {
                           "type": "integer",

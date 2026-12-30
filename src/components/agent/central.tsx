@@ -75,6 +75,8 @@ import { Learning } from "./learning";
 import { Compare } from "./compare";
 import type {SourceHit} from "@/lib/agent-retrieval";
 import {SourceEvidence} from "@/components/agent/source-evidence";
+import type { CommercialEvidence } from "@/lib/agent-evidence";
+import { CommercialEvidencePanel } from "./commercial-evidence";
 import { Finance } from "./finance";
 import { Returns } from "./returns";
 import { Knowledge } from "./knowledge";
@@ -205,6 +207,7 @@ type Simulation = {
   usage?: { input: number; output: number; calls: number };
   assessment?: string;
   sources?: SourceHit[];
+  commercial?: CommercialEvidence;
   result?: Output;
 };
 const api = "/api/agent/team";
@@ -1179,7 +1182,7 @@ export function Central({ lab = false,knowledge=false,learning=false, onBack }: 
                 />
               )}
               {results.map((r, i) => (
-                <div className="grid gap-2 rounded-xl bg-subtle p-4" key={i}>
+                <div className="grid min-w-0 gap-2 rounded-xl bg-subtle p-4 [overflow-wrap:anywhere]" key={i}>
                   <b>
                     {i && compare && !batch.trim()
                       ? "Versão " + compare
@@ -1190,6 +1193,7 @@ export function Central({ lab = false,knowledge=false,learning=false, onBack }: 
                     {r.reason} · {states[r.state]}
                   </p>
                   <PathSteps steps={r.steps} trace={r.trace} />
+                  {r.commercial && <CommercialEvidencePanel evidence={r.commercial} />}
                   <SourceEvidence hits={r.sources} reply={r.result?.reply} />
                   {!!r.usage?.calls && (
                     <span className={muted}>

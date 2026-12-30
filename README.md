@@ -65,6 +65,7 @@ Em **Caixa de entrada → Equipe**, os usuários podem trocar mensagens privadas
 
 - **Caixa de entrada.** Filtre conversas não lidas e em espera. Recolha a lista para ganhar espaço, atribua o atendimento, registre notas internas e acompanhe prazos de resposta.
 - **Mensagens.** Use respostas rápidas, assinaturas, áudio, imagens e anexos conforme o canal. Abra uma prévia da mídia, procure mensagens e alterne entre atendimento humano e IA.
+- **[Loja na conversa](docs/loja-na-conversa.md).** Consulte pedidos, entregas e compras digitais. Use `/produto` para selecionar um produto ou oferta, revisar a resposta e, após o envio, vincular a negociação. Acompanhe cliques e compras associadas em Resultados.
 - **Contatos.** Consulte o histórico, a origem e os negócios vinculados. Use segmentos e etiquetas com cores próprias para localizar públicos e identificar interesses.
 - **Regras e retornos.** Classifique contatos por evento, teste as condições e crie tarefas de acompanhamento. Organize follow-ups e respeite a autorização de cada contato para campanhas.
 - **E-mail.** Conecte caixas de correio, use modelos e acompanhe trocas com o cliente junto aos demais canais disponíveis.

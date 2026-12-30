@@ -13,6 +13,8 @@ import {
 } from "@/lib/agent-team";
 import { labCost, templateCase, type LabCost } from "@/lib/template-lab";
 import { Portrait } from "./portrait";
+import type { CommercialEvidence } from "@/lib/agent-evidence";
+import { CommercialEvidencePanel } from "./commercial-evidence";
 import { box, field, Field, muted, row, stamp } from "./team-ui";
 
 type Report = {
@@ -22,6 +24,7 @@ type Report = {
   modelLabel?: string;
   score?: number | null;
   assessment?: string | null;
+  commercial?: CommercialEvidence;
   cost?: LabCost;
   usage?: { input: number; output: number; calls: number };
   time: number;
@@ -38,6 +41,7 @@ function Result({ report }: { report: Report }) {
       <span className={muted}>
         Simulação · sem envio ao cliente ou execução de ações no CRM
       </span>
+      {report.commercial && <CommercialEvidencePanel evidence={report.commercial} />}
       {result ? (
         <>
           <div className="rounded-xl bg-brand-tint p-3">

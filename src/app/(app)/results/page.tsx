@@ -1,3 +1,5 @@
+import {shopReportAccess} from "@/server/shop-orders/results";
+import {StoreReport} from "@/components/results/shop-report";
 import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import {portalVisible,portalStats} from "@/server/customer-portal/inbox";
 import { showInstagramAutomations } from "@/server/instagram/automation-store";
@@ -28,14 +30,26 @@ import { enabled as campaignsEnabled } from "@/server/campaigns/service";
 import { asaasEnabled } from "@/server/asaas/access";
 import { tasksEnabled } from "@/server/tasks/access";
 import { mailboxEnabled } from "@/server/mailbox/access";
+import { salesAccess } from "@/server/email-marketing/access";
+import { EmailWorkspace } from "@/components/email-marketing/workspace";
 import { ResultsClient } from "@/components/results/results-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function ResultsPage({searchParams}:{searchParams:Promise<{tab?:string}>}) {
+export default async function ResultsPage({searchParams}:{searchParams:Promise<{tab?:string;days?:string}>}) {
   const session = await getSessionOrNull();
   if (!session) redirect("/login");
   if (!canUseModule(session,"results")) notFound();
+  const {tab,days}=await searchParams;
+  const stores=await shopReportAccess(session);
+  if(tab==="stores"){
+    if(!stores)notFound();
+    return <StoreReport viewer={session} days={days==="7"?7:days==="90"?90:30}/>;
+  }
+  if(tab==="email-marketing"){
+    if(!salesAccess(session))notFound();
+    return <EmailWorkspace globalReport/>;
+  }
   const org=session.organizationId;
   const pipeline=canUseModule(session,"pipeline");
   const agenda=agendaEnabled() && canUseModule(session,"calendar");
@@ -48,7 +62,6 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
     canUseModule(session,"mailbox") && mailboxEnabled(org),
     showInstagramAutomations(session),
   ]);
-  const {tab} = await searchParams;
   const legal=canUseModule(session,"legal") && await verticalActive(org,"legal");
   const sla=canUseModule(session,"inbox") && !!await slaFor(org);
   const feedback=canUseModule(session,"inbox") && Boolean(await feedbackSettings(org));
@@ -57,7 +70,7 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
   const training = await trainingSummary(session);
   const portal=await portalVisible(session)?await portalStats(org):null;
   const channels = await enabledChannelsForOrg(org, { includeWame: true, viewer: session });
-  return <ResultsClient telegram={channels.has("telegram")} missions={session.role==="owner" && canUseModule(session,"agent")} portal={portal&&<BusinessSection title="Portal do cliente · visão geral independente dos filtros"
+  return <ResultsClient stores={stores} emailMarketing={salesAccess(session)} telegram={channels.has("telegram")} missions={session.role==="owner" && canUseModule(session,"agent")} portal={portal&&<BusinessSection title="Portal do cliente · visão geral independente dos filtros"
     actions={<Link href="/inbox?canal=portal" className={buttonVariants({variant:"outline",size:"sm"})}>Ver solicitações</Link>}>
     <BusinessSummary>
       <BusinessMetric label="Pendentes agora" value={portal.pending} icon={MessageSquareText}/>

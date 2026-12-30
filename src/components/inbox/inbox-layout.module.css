@@ -42,6 +42,14 @@
     position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;
   }
 }
+@container chat-heading (max-width: 39rem) {
+  .chat :global(.wp-contact-actions) [data-fijar-cabecera] span,
+  .chat :global(.chat-complete) button > span { display:none; }
+  .chat :global(.chat-complete) button { width:2.125rem;height:2.125rem;justify-content:center;padding:0; }
+}
+@container chat-heading (max-width: 28rem) {
+  .chat :global(.wp-contact-row):has(button[aria-controls="conversation-details"]) { flex-basis:100%; }
+}
 @container chat-heading (max-width: 23rem) {
   .chat :global(.wp-contact-actions) { justify-content:flex-start;width:100%;border-top:1px solid var(--border);padding-top:.25rem; }
   .chat :global(.wp-contact-actions) > button:first-child { margin-right:auto; }
@@ -52,6 +60,14 @@
   width:min(24rem,calc(100% - 1.5rem));box-shadow:var(--sombra-tarjeta);
 }
 .details:focus { outline:none; }
+.columns[data-shop=true] .details { width:clamp(22rem,28vw,30rem); }
+@media(min-width:1024px) and (max-width:1279px) {
+  .columns[data-shop=true] .list { display:none; }
+  .columns[data-shop=true] .details { width:41%; }
+}
+@media(max-width:1023px) {
+  .columns[data-shop=true] .details[data-drawer=true] { width:min(30rem,calc(100% - 1.5rem)); }
+}
 @media(max-width:1450px) {
   :global(.app-marco) .workspace { padding:1rem;gap:.875rem; }
   .columns { gap:.75rem; }
@@ -80,7 +96,7 @@
   .actions :global(.wp-start-chat) span { display:none; }
   .chat > header:global(.crm-brand-band) { padding:.375rem; }
   .chat,.list { border-radius:.875rem; }
-  .details[data-drawer=true] { width:100%;inset:0;border:0;border-radius:0;padding-top:env(safe-area-inset-top); }
+  .details[data-drawer=true],.columns[data-shop=true] .details[data-drawer=true] { width:100%;inset:0;border:0;border-radius:0;padding-top:env(safe-area-inset-top); }
   :global(.app-marco[style*="--inbox-height"]) .workspace .list { display:none; }
   :global(.app-marco[style*="--inbox-height"]) .workspace { padding:0; }
 }

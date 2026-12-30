@@ -1,0 +1,788 @@
+.wp-email .repView {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.wp-email .repView .panelHead {
+  gap: 10px;
+}
+.wp-email .repView .panelHead .fill {
+  flex: 1 1 auto;
+}
+.wp-email .repPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(305px, 1fr);
+  gap: 16px;
+}
+.wp-email .repKpi {
+  padding: 15px 19px;
+}
+.wp-email .repKpi > div,
+.wp-email .repInfo,
+.wp-email .repFRow,
+.wp-email .repBarRow,
+.wp-email .repDesc,
+.wp-email .repTabs {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wp-email .repKpi > div:first-child {
+  font-weight: 570;
+  color: var(--muted);
+  font-size: 12.7px;
+}
+.wp-email .repKpi > div:first-child > span,
+.wp-email .repFRow > span,
+.wp-email .repInfo > span:first-child,
+.wp-email .repBarRow > span,
+.wp-email .repInitials {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  background: color-mix(in srgb, var(--rp) 10%, var(--paper));
+  color: var(--rp);
+  border-radius: 9px;
+}
+.wp-email .repKpiVal {
+  justify-content: space-between;
+  margin: 9px 0 3px;
+}
+.wp-email .repKpiVal strong {
+  font-size: 25px;
+  line-height: 1.2;
+  font-weight: 690;
+  letter-spacing: -1px;
+}
+.wp-email .repKpi:last-child strong {
+  color: var(--green);
+}
+.wp-email .repSpark {
+  height: 24px;
+  display: flex;
+  align-items: end;
+  gap: 3px;
+}
+.wp-email .repSpark span {
+  width: 7px;
+  border-radius: 2.5px 2.5px 1px 1px;
+  background: var(--rp);
+}
+.wp-email .repSpark span:first-child {
+  opacity: 0.32;
+}
+.wp-email .repSpark span:nth-child(2) {
+  opacity: 0.58;
+}
+.wp-email .repTabs {
+  background: var(--bg);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 1px;
+}
+.wp-email .repTabs button {
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 29px;
+  border-radius: 7px;
+  padding: 4px 10px;
+}
+.wp-email .repTabs button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--rp);
+  box-shadow: 0 1px 4px #102d231c;
+  font-weight: 660;
+}
+.wp-email .repDesc {
+  padding: 16px 19px 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wp-email .repDesc strong {
+  font-size: 16px;
+  color: var(--rp);
+  line-height: 1;
+}
+.wp-email .repGraph {
+  height: 145px;
+  margin: 26px 35px 43px 61px;
+  position: relative;
+}
+.wp-email .repGraph > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.wp-email .repGrid {
+  position: absolute;
+  border-bottom: 1px dashed var(--line);
+  width: 100%;
+  left: 0;
+}
+.wp-email .repGrid:first-child {
+  border-bottom-style: solid;
+}
+.wp-email .repGrid span,
+.wp-email .repTick {
+  position: absolute;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.wp-email .repGrid span {
+  right: calc(100% + 9px);
+  transform: translateY(-50%);
+}
+.wp-email .repTick {
+  top: calc(100% + 11px);
+  transform: translateX(-50%);
+}
+.wp-email .repPt {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.wp-email .repPt button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 34px;
+  max-width: none;
+  transform: translate(-50%, -50%);
+  color: var(--rp);
+}
+.wp-email .repPt button::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--paper);
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.wp-email .repPt button:hover::after,
+.wp-email .repPt button:focus-visible::after {
+  background: currentColor;
+  box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 13%, transparent);
+}
+.wp-email .repPt button span {
+  position: absolute;
+  bottom: calc(50% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  padding: 3px 5px;
+  white-space: nowrap;
+  background: var(--paper);
+  color: var(--rp);
+  font-size: 11.5px;
+  font-weight: 670;
+}
+.wp-email .repPt button:hover span,
+.wp-email .repPt button:focus-visible span {
+  color: var(--paper);
+  background: var(--rp);
+}
+.wp-email .repFSteps,
+.wp-email .repHistory {
+  display: grid;
+  gap: 14px;
+}
+.wp-email .repFSteps {
+  padding: 17px 19px 0;
+}
+.wp-email .repFRow {
+  position: relative;
+  font-size: 13px;
+  font-weight: 520;
+}
+.wp-email .repFRow > span {
+  width: 32px;
+  height: 32px;
+}
+.wp-email .repFRow:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  height: 14px;
+  left: 15.5px;
+  background: var(--line);
+  width: 1px;
+}
+.wp-email .repFRow b {
+  font-size: 14px;
+}
+.wp-email .repFRow small {
+  min-width: 48px;
+  text-align: right;
+}
+.wp-email .repFunnel > p {
+  padding: 13px 19px 15px;
+}
+.wp-email .repRecord,
+.wp-email .repSale {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 19px;
+  font-size: 13px;
+  font-weight: 510;
+  text-align: left;
+  line-height: 1.35;
+  grid-template-columns: 2fr 0.8fr 0.85fr 1fr 0.55fr 0.85fr 17px;
+}
+.wp-email .repTHead {
+  padding-block: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--sky);
+  font-weight: 580;
+}
+.wp-email .repRecord + .repRecord,
+.wp-email .repSale + .repSale {
+  border-top: var(--border-wp);
+}
+.wp-email button.repRecord:hover,
+.wp-email .repSale:hover {
+  background: color-mix(in srgb, var(--mint) 50%, var(--paper));
+}
+.wp-email .repRecord:last-child,
+.wp-email .repSale:last-child {
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.wp-email .repInfo > span:first-child {
+  width: 33px;
+  height: 33px;
+}
+.wp-email .repInfo small,
+.wp-email .repSale small {
+  display: block;
+  margin-top: 2px;
+}
+.wp-email .repRecord .greenText {
+  font-weight: 660;
+}
+.wp-email .repRecord > svg,
+.wp-email .repSale > svg {
+  color: var(--muted);
+}
+.wp-email .repToolbar select {
+  min-width: 240px;
+  font-weight: 560;
+}
+.wp-email .repBars,
+.wp-email .repDelivery {
+  padding: 10px 19px 15px;
+}
+.wp-email .repDelivery > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto 55px;
+  gap: 10px;
+  min-height: 34px;
+}
+.wp-email .repDelivery > div + div {
+  border-top: var(--border-wp);
+}
+.wp-email .repDelivery small {
+  text-align: right;
+}
+.wp-email .repDelivery p {
+  margin-top: 10px;
+}
+.wp-email .repBars {
+  display: grid;
+  gap: 18px;
+  padding-top: 19px;
+}
+.wp-email .repBarRow > span {
+  font-weight: 650;
+}
+.wp-email .repBarRow strong {
+  color: var(--rp);
+}
+.wp-email .repTrack {
+  margin-top: 8px;
+  border-radius: 8px;
+  height: 6px;
+  background: var(--bg);
+}
+.wp-email .repTrack > div {
+  height: 100%;
+  background: var(--rp);
+  border-radius: 8px;
+}
+.wp-email .repSale {
+  grid-template-columns: 32px 1.2fr 1.1fr 0.6fr 0.5fr 17px;
+}
+.wp-email .repInitials {
+  width: 32px;
+  height: 32px;
+  font-size: 11.5px;
+  font-weight: 650;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--green);
+}
+.wp-email .repSale:nth-child(odd) .repInitials {
+  background: color-mix(in srgb, var(--blue) 9%, var(--paper));
+  color: var(--blue);
+}
+.wp-email .repHistory .repFRow:not(:last-child)::after {
+  top: calc(50% + 16px);
+  height: calc(100% - 18px);
+}
+.wp-email .repHistory .repFRow {
+  min-height: 44px;
+}
+@container content (max-width:1010px) {
+  .wp-email .repKpi {
+    padding: 13px;
+  }
+  .wp-email .repKpiVal strong {
+    font-size: 23px;
+  }
+  .wp-email .repKpi > div:first-child {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .wp-email .repRecord {
+    gap: 7px;
+    grid-template-columns: 2fr 0.76fr 0.77fr 1fr 0.56fr 0.76fr 16px;
+    padding-inline: 14px;
+  }
+  .wp-email .repRecord span:nth-child(4) small {
+    display: none;
+  }
+  .wp-email .repPair {
+    grid-template-columns: minmax(0, 1.5fr) minmax(294px, 1fr);
+  }
+  .wp-email .repView .panelHead {
+    padding: 13px;
+  }
+}
+@container content (max-width:875px) {
+  .wp-email .repGraph {
+    margin-left: 50px;
+    margin-right: 25px;
+  }
+  .wp-email .repTabs button {
+    padding-inline: 7px;
+  }
+  .wp-email .repChart .panelHead {
+    gap: 7px;
+  }
+  .wp-email .repPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wp-email .repFSteps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px 28px;
+  }
+  .wp-email .repFSteps .repFRow::after {
+    display: none;
+  }
+  .wp-email .repKpiVal strong {
+    font-size: 21px;
+  }
+}
+@container content (max-width:780px) {
+  .wp-email .repDual {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wp-email .repRecord {
+    grid-template-columns: 2fr 1fr 0.7fr 0.85fr 16px;
+  }
+  .wp-email .repRecord > span:is(:nth-child(2), :nth-child(3)) {
+    display: none;
+  }
+  .wp-email .repTHead {
+    font-size: 11.5px;
+  }
+  .wp-email .repSale {
+    gap: 8px;
+    padding-inline: 13px;
+  }
+  .wp-email .repRecord,
+  .wp-email .repSale {
+    font-size: 12px;
+  }
+}
+@container content (max-width:585px) {
+  .wp-email .repKpiVal strong {
+    font-size: 20px;
+  }
+  .wp-email .repKpi > div:first-child {
+    line-height: 1.25;
+    min-height: 31px;
+  }
+  .wp-email .repKpi > div:first-child > span {
+    width: 25px;
+    height: 25px;
+    border-radius: 7px;
+  }
+  .wp-email .repKpi .sub {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .wp-email .repFSteps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .wp-email .repFSteps .repFRow::after {
+    display: block;
+    height: 12px;
+  }
+  .wp-email .repFSteps,
+  .wp-email .repFunnel > p,
+  .wp-email .repBars,
+  .wp-email .repDelivery,
+  .wp-email .repDesc {
+    padding-inline: 14px;
+  }
+  .wp-email .repRecord {
+    grid-template-columns: 1fr auto 15px;
+    gap: 7px;
+  }
+  .wp-email .repRecord > span:is(:nth-child(4), :nth-child(5)) {
+    display: none;
+  }
+  .wp-email .repSale {
+    grid-template-columns: 32px 1fr auto 16px;
+  }
+  .wp-email .repSale > span:is(:nth-child(3), :nth-child(4)) {
+    display: none;
+  }
+  .wp-email .repToolbar > .row {
+    width: 100%;
+  }
+  .wp-email .repToolbar select {
+    min-width: 0;
+  }
+  .wp-email .repTick span {
+    display: none;
+  }
+}
+@container content (max-width:445px) {
+  .wp-email .repSpark {
+    display: none;
+  }
+  .wp-email .repKpi {
+    padding: 11px;
+  }
+  .wp-email .repKpi > div:first-child {
+    font-size: 11.5px;
+  }
+  .wp-email .repToolbar h2 {
+    font-size: 15px;
+  }
+  .wp-email .repTabs {
+    width: 100%;
+  }
+  .wp-email .repTabs button {
+    flex: 1;
+  }
+  .wp-email .repInfo > span:first-child {
+    display: none;
+  }
+  .wp-email .repPt button span {
+    font-size: 11px;
+    padding: 2px;
+  }
+}
+@container content (max-width:360px) {
+  .wp-email .repKpiVal strong {
+    font-size: 18px;
+  }
+  .wp-email .repPt button span {
+    display: none;
+  }
+  .wp-email .repPt button:focus-visible span,
+  .wp-email .repPt button:hover span {
+    display: block;
+  }
+  .wp-email .repGraph {
+    height: 132px;
+    margin-right: 18px;
+    margin-left: 42px;
+  }
+  .wp-email .repDesc {
+    display: block;
+  }
+  .wp-email .repDesc strong {
+    margin-right: 4px;
+  }
+}
+.wp-email .crmProduct {
+  font-size: 13px;
+}
+.wp-email .crmProduct .sub {
+  margin-top: 5px;
+}
+.wp-email .rankTable {
+  display: grid;
+  grid-template-columns: 1.65fr repeat(3, 0.75fr) 1fr 18px;
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 20px;
+  font-size: 13px;
+}
+.wp-email .rankTable > span small {
+  display: block;
+}
+.wp-email .rankTable > b small {
+  display: none;
+}
+.wp-email .rankTable + .rankTable,
+.wp-email .crmNote {
+  border-top: var(--border-wp);
+}
+.wp-email .rankHead {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--sky);
+  font-weight: 560;
+}
+.wp-email .crmNote {
+  padding: 14px 20px;
+}
+.wp-email a.rankTable:hover {
+  background: var(--sky);
+}
+@container content (max-width:760px) {
+  .wp-email .rankTable {
+    grid-template-columns: 1fr 1fr 1fr auto;
+    gap: 11px 5px;
+    padding: 14px;
+    font-size: 12px;
+  }
+  .wp-email .rankTable > span {
+    grid-column: 1/3;
+  }
+  .wp-email .rankTable > b:nth-child(5) {
+    grid-area: 1/3;
+  }
+  .wp-email .rankTable > svg {
+    grid-area: 1/4;
+  }
+  .wp-email .rankTable > b small {
+    display: block;
+  }
+  .wp-email .rankHead {
+    display: none;
+  }
+}
+
+.wp-email .repView .act,
+.wp-email .repView .rankTable {
+  text-decoration: none;
+}
+.wp-email .repView a:not(.green) {
+  color: inherit;
+}
+.wp-email .repView .rankTable,
+.wp-email .repView .repRecord,
+.wp-email .repView .repSale {
+  overflow-wrap: anywhere;
+}
+.wp-email .repView .panel {
+  overflow: hidden;
+}
+.wp-email .repView svg:not(.repGraph > svg) {
+  flex-shrink: 0;
+}
+.wp-email .repView .repPagination {
+  border-top: var(--border-wp);
+  padding: 6px 10px;
+}
+.wp-email .repView .repWeeks {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+.wp-email .repView .repWeeks button {
+  width: 25px;
+  min-height: 24px;
+  height: 24px;
+}
+.wp-email .repView .repBarRow strong {
+  white-space: nowrap;
+}
+.wp-email .repView .repBarRow .sub {
+  margin-top: 3px;
+}
+.wp-email .repView .repToolbar > .row,
+.wp-email .repView .repToolbar > .row > div {
+  max-width: 100%;
+}
+.wp-email .repView .repToolbar select {
+  max-width: 100%;
+}
+.wp-email .repView .repKpiVal strong {
+  font-size: clamp(18px, 2.22cqw, 25px);
+}
+.wp-email .repView .repKpiVal {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wp-email .repView .repKpiVal strong {
+  min-width: 0;
+}
+.wp-email .repView .repSpark {
+  margin-left: auto;
+}
+.wp-email .repView .repHistory small {
+  max-width: 114px;
+}
+.wp-email .repView .crmProduct .between > b:last-child {
+  flex: none;
+}
+.wp-email .repView .crmProduct .between {
+  flex-wrap: wrap;
+}
+.wp-email .repView .repRecord > span,
+.wp-email .repView .rankTable > span,
+.wp-email .repView .rankTable > b,
+.wp-email .repView .repDelivery > div > span {
+  min-width: 0;
+}
+@container content (max-width:780px) {
+  .wp-email .repView .rankTable .tagIcon {
+    width: 28px;
+    height: 28px;
+  }
+  .wp-email .repView .repKpiVal strong {
+    font-size: 21px;
+  }
+}
+@container content (max-width:500px) {
+  .wp-email .repView .repToolbar > .row {
+    flex-wrap: wrap;
+  }
+  .wp-email .repView .repToolbar > .row > div {
+    width: 100%;
+  }
+  .wp-email .repView .repKpiVal strong {
+    font-size: clamp(16px, 4.55cqw, 20px);
+  }
+  .wp-email .repView .repSale b,
+  .wp-email .repView .repRecord .greenText {
+    max-width: 30cqw;
+  }
+  .wp-email .repView .repHistory small {
+    max-width: 92px;
+  }
+  .wp-email .repView .repPt button {
+    width: 28px;
+  }
+  .wp-email .repView .repInfo {
+    gap: 5px;
+  }
+}
+.wp-email .repGettingStarted {
+  display: flex;
+  flex-direction: column;
+}
+.wp-email .repGettingStarted ol {
+  counter-reset: step;
+  list-style: none;
+  display: grid;
+  flex: 1;
+  align-content: space-evenly;
+  padding: 16px 20px;
+  gap: 12px;
+}
+.wp-email .repGettingStarted li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 11px;
+  counter-increment: step;
+}
+.wp-email .repGettingStarted li::before {
+  content: counter(step);
+  grid-row: 1/3;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--green);
+  background: var(--mint);
+  font-weight: 660;
+}
+.wp-email .repGettingStarted > .row {
+  padding: 0 20px 17px 63px;
+}
+.wp-email .repGuides {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 20px 0;
+}
+.wp-email .repGuides > div {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-content: start;
+  gap: 5px 10px;
+  padding: 0 20px;
+}
+.wp-email .repGuides svg {
+  color: var(--rp);
+}
+.wp-email .repGuides p {
+  grid-column: 2;
+}
+.wp-email .repGuides > div + div {
+  border-left: var(--border-wp);
+}
+.wp-email .repDraft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+}
+.wp-email .repDraft + .repDraft {
+  border-top: var(--border-wp);
+}
+@container content (max-width:760px) {
+  .wp-email .repGuides {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 14px;
+  }
+  .wp-email .repGuides > div {
+    padding: 13px 0;
+    row-gap: 2px;
+  }
+  .wp-email .repGuides > div + div {
+    border-left: 0;
+    border-top: var(--border-wp);
+  }
+  .wp-email .repDraft,
+  .wp-email .repGettingStarted ol {
+    padding-inline: 14px;
+  }
+  .wp-email .repGettingStarted > .row {
+    padding-inline: 57px 14px;
+  }
+}
+@container content (max-width:475px) {
+  .wp-email .repGettingStarted li::before {
+    align-self: start;
+  }
+  .wp-email .repGettingStarted > .row {
+    padding-inline: 14px;
+  }
+  .wp-email .repGettingStarted > .row button {
+    flex: 1;
+  }
+  .wp-email .repDraft {
+    display: grid;
+    gap: 4px;
+  }
+  .wp-email .repDraft > small {
+    padding-left: 42px;
+  }
+}

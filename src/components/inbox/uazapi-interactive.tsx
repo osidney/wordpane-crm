@@ -22,11 +22,13 @@ export function UazapiInteractive({
   conversationId,
   catalogAccounts,
   libraryOnly=false,
+  preset,
   onSent,
 }: {
   conversationId?: string;
   catalogAccounts?: {id:string;name:string}[];
   libraryOnly?:boolean;
+  preset?: Extract<UazInteractive, { type: "buttons" }>;
   onSent: () => void;
 }) {
   const [catalogAccount,setCatalogAccount] = useState("");
@@ -49,6 +51,13 @@ export function UazapiInteractive({
 
   async function open() {
     dialog.current?.showModal();
+    if (preset) {
+      setError("");
+      setType(preset.type);
+      setText(preset.text);
+      setButtons(preset.buttons);
+      return;
+    }
     setLoading(true);
     setNotice("");
     setError("");
@@ -140,7 +149,9 @@ export function UazapiInteractive({
   }
   return (
     <>
-      <button
+      {preset ? <Button type="button" variant="outline" size="sm" className="mb-2" aria-haspopup="dialog" onClick={() => void open()}>
+        <MousePointerClick size={15} aria-hidden/>Revisar com botão no WhatsApp
+      </Button> : <button
         type="button"
         title={libraryOnly?"Gerenciar modelos interativos":"Enviar botões ou carrossel"}
         aria-label={libraryOnly?"Gerenciar modelos interativos":"Enviar botões ou carrossel"}
@@ -149,7 +160,7 @@ export function UazapiInteractive({
         onClick={() => void open()}
       >
         {libraryOnly && <span className="mr-2">Gerenciar modelos interativos</span>}<GalleryHorizontalEnd className="block" size={18} strokeWidth={1.7} aria-hidden="true" />
-      </button>
+      </button>}
       <ConversationDialog ref={dialog} title="Mensagem interativa" icon={GalleryHorizontalEnd} size="wide" closeDisabled={busy}
         onCancel={(event) => { if (busy && event.target === event.currentTarget) event.preventDefault(); }}
       >
@@ -160,7 +171,7 @@ export function UazapiInteractive({
           }}
           className="space-y-4 p-4 sm:p-5"
         >
-          <label className="grid gap-1 text-sm">
+          {!preset && <><label className="grid gap-1 text-sm">
             Modelos da equipe
             <select className={selectClass} disabled={loading || busy} value={selected} onChange={e => loadTemplate(e.target.value)}>
               <option value="">{loading ? "Carregando…" : "Selecionar modelo salvo"}</option>
@@ -177,7 +188,7 @@ export function UazapiInteractive({
               <Trash2 size={15} aria-hidden /> Excluir modelo selecionado
             </Button>
           )}
-          <PopupChoice label="Formato" disabled={busy} options={[{label:"Botões",icon:MousePointerClick},{label:"Carrossel",icon:GalleryHorizontalEnd}]} value={type==="buttons"?"Botões":"Carrossel"} onChange={label=>setType(label==="Botões"?"buttons":"carousel")} />
+          <PopupChoice label="Formato" disabled={busy} options={[{label:"Botões",icon:MousePointerClick},{label:"Carrossel",icon:GalleryHorizontalEnd}]} value={type==="buttons"?"Botões":"Carrossel"} onChange={label=>setType(label==="Botões"?"buttons":"carousel")} /></>}
           {type === "carousel" && catalogAccounts && catalogAccounts.length>0 && <label className="grid gap-1 text-sm">
             Conexão para consultar catálogo
             <select className={selectClass} value={catalogAccount} disabled={busy} onChange={event=>setCatalogAccount(event.target.value)}>
@@ -192,14 +203,14 @@ export function UazapiInteractive({
             if (next.type === "buttons") setButtons(next.buttons);
             else setCards(next.cards);
           }} disabled={busy}/>
-          <div className="space-y-2 rounded-xl border bg-subtle p-3">
+          {!preset && <div className="space-y-2 rounded-xl border bg-subtle p-3">
             <label className="grid gap-1 text-sm">Nome do novo modelo
               <Input value={name} maxLength={80} onKeyDown={e => {
                 if (e.key === "Enter") { e.preventDefault(); if (name.trim()) void storeTemplate(); }
               }} onChange={e => setName(e.target.value)} />
             </label>
             <Button type="button" variant="outline" disabled={busy || loading || !name.trim()} onClick={() => void storeTemplate()}>Salvar como modelo</Button>
-          </div>
+          </div>}
           {notice && <p role="status" className="text-sm">{notice}</p>}
           {error && !templateToDelete && (
             <p role="alert" className="text-sm text-destructive">

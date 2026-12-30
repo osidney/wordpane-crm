@@ -42,9 +42,12 @@ vi.mock("@/server/inbox/send", async (original) => ({
   sendMediaMessage: mocks.send,
 }));
 vi.mock("@/server/inbox/queries", () => ({ getConversation: mocks.conversation }));
-vi.mock("@/lib/auth/session", async (original) => ({
-  ...(await original<typeof import("@/lib/auth/session")>()),
+// A rota deve usar a sessão da requisição simulada. Importar a implementação real
+// aqui carrega novamente o envio de mensagens durante a inicialização dos mocks.
+vi.mock("@/lib/auth/session", () => ({
+  UnauthorizedError: class UnauthorizedError extends Error {},
   requireSession: mocks.session,
+  getSessionOrNull: mocks.session,
 }));
 
 import { forwardImage } from "@/server/inbox/forward-image";

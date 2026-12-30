@@ -12,6 +12,7 @@ import { hayDialogoAbierto } from "@/components/atajos-globales";
 import {
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -26,7 +27,6 @@ import {
   Lock,
   MessageSquare,
   Mic,
-  Paperclip,
   SendHorizontal,
   Type,
   X,
@@ -44,7 +44,7 @@ import { QuoteBlock } from "./quote-block";
 import { ChatAgenda } from "./chat-agenda";
 import { ConversationCopilot } from "./conversation-copilot";
 import { ScheduledNotes } from "./scheduled-notes";
-import { ConversationBilling } from "@/components/asaas/conversation-billing";
+import { ComposerActions, type CommercialActions } from "./composer-actions";
 import { UazapiInteractive } from "./uazapi-interactive";
 import { TemplateSender } from "./template-sender";
 import { validarAdjunto } from "@/lib/imagen-adjunta";
@@ -56,6 +56,9 @@ import actions from "./reply-actions.module.css";
 import {ManualVoice} from "./manual-voice"
 import { VoiceRecorder, type NotaGrabada } from "./voice-recorder";
 import { QuickReplyMenu } from "./quick-reply-menu";
+import { draftTooLong, foodCommand, hasSelection, mergeDraft, productCommand, removeSelection, type ShopEditor } from "./shop-draft";
+import { foodButtonDraft } from "./food-draft";
+import { ShopDraftPreview } from "./shop-products";
 import { guardarBorrador, leerBorrador } from "@/lib/borradores";
 import {
   aplicarRespuesta,
@@ -78,6 +81,8 @@ function growEditor(element?: HTMLTextAreaElement | null) {
 
 export function Composer({
   conversation, dealContext, agenda=false, copilotEnabled = false,
+  shop,
+  commercialActions,
   onSend,
   groupDirectory,
   canSign,
@@ -99,7 +104,9 @@ export function Composer({
   agenda?:boolean;
   copilotEnabled?: boolean;
   dealContext?:{id:string;title:string};
-  onSend: (text: string, replyTo: MessageDto | null, mentions?: GroupMention[]) => Promise<string | null>;
+  shop?: ShopEditor;
+  commercialActions?: CommercialActions;
+  onSend: (text: string, replyTo: MessageDto | null, mentions?: GroupMention[], shopShareId?: string) => Promise<string | null>;
   groupDirectory?: ReturnType<typeof useGroupParticipants>;
   onSent: () => void;
   canSign?: boolean;
@@ -221,6 +228,30 @@ export function Composer({
   const [guardandoNota, setGuardandoNota] = useState(false);
   // Hay caja de texto libre (ventana normal, o la humana de Instagram/Messenger).
   const textoLibre = conversation.windowOpen || Boolean(conversation.humanWindow?.open);
+  const selection = hasSelection(text, shop?.selection) ? shop?.selection : undefined;
+  const foodPreset = conversation.composer.uazapi && textoLibre && !sending && !file && !grabando &&
+    !replyTo && modo === "responder" ? foodButtonDraft(text, selection) : undefined;
+  useImperativeHandle(shop?.insert, () => value => {
+    if (!shop || !textoLibre) return "A janela para responder está fechada.";
+    if (sending || grabando || file) return "Conclua o envio ou remova o anexo antes de inserir o link.";
+    const next = mergeDraft(text, selection, value);
+    if (draftTooLong(next, conversation.channel)) return "Encurte a resposta antes de incluir esses dados.";
+    setModo("responder");
+    setError(null);
+    setText(next);
+    shop.select(value);
+    requestAnimationFrame(() => {
+      const editor = taRef.current;
+      editor?.focus();
+      editor?.setSelectionRange(next.length, next.length);
+      autogrow();
+    });
+    return null;
+  });
+
+  useEffect(() => {
+    if (shop?.selection && !selection) shop.select();
+  }, [shop, selection]);
 
   useEffect(() => {
     let cancelled = false;
@@ -246,7 +277,7 @@ export function Composer({
   useEffect(() => {
     if (!draft) return;
     setModo("responder");
-    setText(previous=>draft.append && previous.trim() && modo==="responder" ? previous.trimEnd()+"\n"+draft.text : draft.text);
+    setText(previous=>draft.append && previous.trim() ? previous.trimEnd()+"\n"+draft.text : draft.text);
     setError(null);
     requestAnimationFrame(() => {
       const el = taRef.current;
@@ -343,6 +374,15 @@ export function Composer({
   function elegirRespuesta(r: RespuestaRapida) {
     const el = taRef.current;
     if (!el) return;
+    const command = r === productCommand ? shop?.open : r === foodCommand ? shop?.openFood : undefined;
+    if (command) {
+      if (token) setText(aplicarRespuesta(text, token.inicio, el.selectionStart, "").texto);
+      setToken(null);
+      setCerradoEn(null);
+      setAtalhosAbertos(false);
+      command();
+      return;
+    }
     const insercao = rellenarVariables(r.texto, conversation.contact.name);
     if (token) {
       const next = aplicarRespuesta(text, token.inicio, el.selectionStart, insercao);
@@ -420,7 +460,13 @@ export function Composer({
    * compositor) acepta imágenes y PDF. Solo reacciona a arrastres de
    * archivos: arrastrar texto o un enlace sigue como siempre.
    */
-  const agendaAction=agenda && <ChatAgenda key={`agenda-${conversation.id}`} group={conversation.group} whatsapp={conversation.channel === "whatsapp"} allowAudio={conversation.channel === "whatsapp" && conversation.composer.media} uazapi={conversation.composer.uazapi} target={{conversationId:conversation.id}} contactId={conversation.contact.id} name={conversation.contact.name} onSent={onSent}/>;
+  const agendaAction = (renderTrigger?: (open: () => void) => ReactNode) => agenda && (
+    <ChatAgenda key={`agenda-${conversation.id}`} group={conversation.group}
+      whatsapp={conversation.channel === "whatsapp"} allowAudio={conversation.channel === "whatsapp" && conversation.composer.media}
+      uazapi={conversation.composer.uazapi} target={{conversationId:conversation.id}}
+      contactId={conversation.contact.id} name={conversation.contact.name} onSent={onSent}
+      renderTrigger={renderTrigger} />
+  );
   function withDropZone(content: ReactNode, conError = false) {
     const acceptsDrop = conversation.composer.media && textoLibre && !sending && modo !== "nota";
     return (
@@ -495,6 +541,18 @@ export function Composer({
   async function submit() {
     if (savingSignature) return;
     setError(null);
+    const command = /^\/produto$/i.test(text.trim()) ? shop?.open : /^\/card[aá]pio$/i.test(text.trim()) ? shop?.openFood : undefined;
+    if (command) {
+      setText("");
+      setToken(null);
+      setAtalhosAbertos(false);
+      command();
+      return;
+    }
+    if (file && selection?.shareId) {
+      setError("Envie o link e o anexo em mensagens separadas para registrar o produto.");
+      return;
+    }
 
     if (file) {
       // El adjunto sí espera: sube el archivo y no tiene sentido encolar otro
@@ -541,9 +599,10 @@ export function Composer({
     if (taRef.current) taRef.current.style.height = "auto";
     const cita = replyTo;
     onReplyChange?.(null);
-    const err = await onSend(value, cita, mentions.length ? mentions : undefined);
+    const err = await onSend(value, cita, mentions.length ? mentions : undefined, selection?.shareId);
     if (err) {
       setError(err);
+      if (selection) shop?.select(selection);
       // 039: la cita vuelve con el texto.
       if (cita) onReplyChange?.(cita);
       setMentionedPeople(current => [...new Map([...mentions, ...current].map(person => [person.id, person])).values()]);
@@ -717,7 +776,7 @@ export function Composer({
       <div className="px-[18px] py-3.5">
         {pestanas}
         <div {...painel}>
-        {agendaAction}
+        {agendaAction()}
         <div className="flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
           <div>
@@ -743,7 +802,7 @@ export function Composer({
       <div className="px-[18px] py-3.5">
         {pestanas}
         <div {...painel}>
-        {agendaAction}
+        {agendaAction()}
         <div
           data-window="closed"
           className="flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text"
@@ -767,7 +826,7 @@ export function Composer({
       <div className="px-[18px] py-3.5">
         {pestanas}
         <div {...painel}>
-        {agendaAction}
+        {agendaAction()}
         <div className="mb-3 flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
           <div>
@@ -785,8 +844,30 @@ export function Composer({
   }
 
   // 049 — El menú de respuestas rápidas, si hay una `/` escribiéndose.
-  const menuRapido = respuestas !== null && (atalhosAbertos || (token !== null && cerradoEn !== token.inicio));
+  const menuRapido = (respuestas !== null || Boolean(shop)) && (atalhosAbertos || (token !== null && cerradoEn !== token.inicio));
+  const renderActions = (schedule?: () => void) => (
+    <ComposerActions key={conversation.id} disabled={sending}
+      attach={conversation.composer.media ? () => fileRef.current?.click() : undefined}
+      product={file ? undefined : shop?.open}
+      food={file ? undefined : shop?.openFood}
+      orders={file ? undefined : commercialActions?.orders}
+      billing={conversation.channel === "whatsapp" ? commercialActions?.billing : undefined}
+      proposal={commercialActions?.proposal}
+      schedule={schedule}
+      onOpen={() => {
+        setMentionToken(null);
+        setAtalhosAbertos(false);
+        if (token) setCerradoEn(token.inicio);
+      }} />
+  );
   const opcionesRapidas = menuRapido ? filtrarRespuestas(respuestas ?? [], token?.consulta ?? "").slice(0, 50) : [];
+  if (menuRapido && shop) {
+    for (const command of [shop.open && productCommand, shop.openFood && foodCommand]) {
+      if (!command?.atajo.startsWith(token?.consulta.toLowerCase() ?? "")) continue;
+      if (token?.consulta) opcionesRapidas.unshift(command);
+      else opcionesRapidas.push(command);
+    }
+  }
 
   const canSubmit = file !== null || text.trim().length > 0;
   // 044 — Con la caja vacía el botón graba, como en WhatsApp.
@@ -813,6 +894,15 @@ export function Composer({
           )}
       </div>
       <div {...painel}>
+      {selection && shop && <ShopDraftPreview draft={selection} remove={() => {
+        setText(removeSelection(text, selection));
+        shop.select();
+        taRef.current?.focus();
+        requestAnimationFrame(autogrow);
+      }}/>}
+      {foodPreset && shop && <UazapiInteractive key={selection?.url}
+        conversationId={conversation.id} preset={foodPreset}
+        onSent={() => { setText(""); shop.select(); onSent(); }}/>}
       {soloPersona && (
         <div
           data-window="human"
@@ -939,7 +1029,7 @@ export function Composer({
           <QuickReplyMenu
             opciones={opcionesRapidas}
             activa={activa}
-            vacio={(respuestas ?? []).length === 0}
+            vacio={!shop && (respuestas ?? []).length === 0}
             puedeEditar={puedeEditarRespuestas}
             onElegir={elegirRespuesta}
             onActiva={setActiva}
@@ -1042,6 +1132,7 @@ export function Composer({
         />
         <div className={cn(editorFooter, actions.footer)}>
         <div role="group" aria-label="Ferramentas da resposta" className="crm-reply-tools flex min-w-0 flex-nowrap items-center gap-0 sm:gap-1">
+          {agenda ? agendaAction(renderActions) : renderActions()}
           {groupDirectory && !file && <button type="button" className={chatTool} title="Mencionar participante" aria-label="Mencionar participante"
             onClick={() => {
               const editor = taRef.current;
@@ -1076,22 +1167,6 @@ export function Composer({
             </button>
           )}
           {canSign && <ReplySignature id={conversation.id} disabled={savingSignature || sending} onSaving={setSavingSignature}/>}
-          {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
-              045: ubicación y contacto ya no se ofrecen (el servidor los sigue
-              sabiendo enviar, para un cerebro conectado). */}
-          {conversation.composer.media && <span aria-hidden className="mx-1 hidden h-4 w-px bg-border sm:block" />}
-          {conversation.composer.media && (
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={sending}
-              aria-label="Anexar arquivo"
-              title="Anexar imagem, vídeo, áudio ou documento"
-              className={chatTool}
-            >
-              <Paperclip className="h-[18px] w-[18px]" strokeWidth={1.7} />
-            </button>
-          )}
           {respuestas !== null && (
             <button
               type="button"
@@ -1115,14 +1190,6 @@ export function Composer({
           {conversation.composer.uazapi && (
             <UazapiInteractive
               key={`interactive-${conversation.id}`}
-              conversationId={conversation.id}
-              onSent={onSent}
-            />
-          )}
-          {agendaAction}
-          {conversation.channel === "whatsapp" && (
-            <ConversationBilling
-              contactId={conversation.contact.id}
               conversationId={conversation.id}
               onSent={onSent}
             />

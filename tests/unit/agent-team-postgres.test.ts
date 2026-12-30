@@ -71,7 +71,7 @@ vi.mock("@/server/inbox/send", () => ({ sendText: sent }));
 vi.mock("@/server/ai/voice-reply", () => ({ replyWithConfiguredVoice: sent }));
 vi.mock("@/lib/ai", () => ({ chatJson: reply }));
 vi.mock("@/server/events/bus", () => ({ publish: vi.fn() }));
-vi.mock("@/server/bot/catalog", () => ({ agentCatalog: async () => "" }));
+vi.mock("@/server/bot/catalog", () => ({ loadAgentCatalog: async () => null }));
 vi.mock("@/server/analytics/period", async (original) => ({
   ...(await original<typeof import("@/server/analytics/period")>()),
   businessTimezone: async () => "America/Sao_Paulo",

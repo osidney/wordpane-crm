@@ -1,5 +1,76 @@
 # Histórico do WordPane CRM
 
+## 6.11.1
+
+### Atendimento e pedidos
+
+- A Caixa de entrada reúne anexos, produtos da loja, cardápio, compartilhamento de pedidos, cobrança, proposta e agendamento no botão + da resposta. Os atalhos seguem os módulos e acessos da equipe.
+- Em Detalhes da conversa → Comercial, consulte compras e pedidos do contato. O pedido em andamento mais recente aparece junto ao nome e abre os detalhes para conferir o status ou preparar uma resposta.
+
+### Outras novidades desde a 6.6.1
+
+- **Financeiro e Asaas.** Abra os indicadores para ver as cobranças filtradas e acompanhe os recebimentos do cardápio. Em Assinaturas, [importe até 100 assinaturas por lote](https://github.com/osidney/wordpane-crm/blob/v6.11.1/docs/importacao-assinaturas-asaas.md) e confira os vínculos sugeridos antes de confirmar.
+- **Agentes de IA.** O agente confere os preços no catálogo de Propostas e pede esclarecimentos quando há mais de uma opção. O Laboratório identifica as fontes consultadas e explica bloqueios.
+- **[Cardápio e pedidos](https://github.com/osidney/wordpane-crm/blob/v6.11.1/docs/cardapio-delivery.md).** Prepare sacolas durante o atendimento e acompanhe pagamentos, cozinha e entregas. O portal inclui combos, QR por mesa, cupons e fidelidade.
+- **[Lojas integradas](https://github.com/osidney/wordpane-crm/blob/v6.11.1/docs/loja-na-conversa.md).** Busque produtos com `/produto`, consulte o histórico de entrega e revise o resumo do pedido antes de compartilhá-lo.
+- **[E-mail marketing](https://github.com/osidney/wordpane-crm/blob/v6.11.1/docs/email-marketing.md).** Crie campanhas com blocos e modelos, segmente contatos, compare versões A/B/C e acompanhe as vendas atribuídas.
+- **Prospecção.** Escolha fontes, público e destino no extrator de leads. Confira o limite de gastos no resumo e consulte buscas anteriores pelo histórico.
+
+### Atualização
+
+Para atualizar da 6.6.1, faça backup do banco e aplique as migrações 0251 a 0258 em ordem antes de iniciar a nova versão. Revise as permissões de cada módulo. O envio de e-mail marketing começa desativado e a leitura de produtos requer autorização em cada loja.
+
+[Consultar as notas de cada versão intermediária](https://github.com/osidney/wordpane-crm/blob/v6.11.1/CHANGELOG.md#6110)
+
+## 6.11.0
+
+- Financeiro reúne a visão geral, as cobranças, as assinaturas, as notas fiscais e os lembretes conforme as permissões da equipe. Os indicadores abrem a lista filtrada e separam recebimentos de pagamentos a compensar.
+- A importação em lote fica em Assinaturas. Mais → Vínculos do Asaas permite conferir um vínculo individual antes de confirmar e retirar registros apenas do painel.
+- As cobranças de pedidos com dados de pagamento do Asaas aparecem na origem Cardápio, com acesso ao pedido. O preparo e a entrega continuam em Cardápios e pedidos.
+- Aplique a migração aditiva 0258 antes de iniciar a aplicação. Os dados de pagamento dos pedidos existentes são preenchidos conforme chegam atualizações do Asaas.
+
+## 6.10.1
+
+- Agentes de IA conferem cada preço pelo item do catálogo de Propostas. A conferência aceita nomes com números, comparações e convites para preparar uma proposta. Propostas individuais continuam restritas ao contato, às permissões e à validade.
+- Em perguntas de continuidade, o agente pode identificar o item pelo histórico permitido e confirmar o valor atual. Em caso de ambiguidade, solicita esclarecimento sem executar ações do rascunho.
+- O Laboratório separa documentos e fontes comerciais, mostra os itens conferidos e explica bloqueios sem expor respostas rejeitadas.
+- Atualize a aplicação e teste em Agentes de IA → Laboratório → Canal de teste. Esta correção não requer migração adicional de banco. Mantenha o módulo Propostas e a permissão Consultar catálogo habilitados para informar os preços de tabela.
+
+## 6.10.0
+
+- Financeiro → Assinaturas permite consultar a conta Asaas conectada, conferir pagadores e trazer até 100 assinaturas por lote. O operador pode pesquisar por cliente, serviço, ID ou número de fatura.
+- A revisão sugere contatos por vínculo de pagador ou documento único. Permite acompanhar sem contato e mantém separados os serviços do mesmo cliente. O relatório mostra inclusões, itens já vinculados e pendências.
+- O extrato e os resultados reaproveitam os vínculos. A importação não cria cobranças nem altera os destinatários de mensagens. Assinaturas com erro de consulta são sinalizadas.
+- Faça backup e aplique a migração aditiva `0257_asaas_subscription_import`. Confira as permissões da chave e os eventos conforme o [guia de importação](docs/importacao-assinaturas-asaas.md).
+
+## 6.9.0
+
+- Cardápio e Pedidos integra a Caixa de entrada com listas de produtos, links, sacolas preenchidas, repetição de compras e acompanhamento. A equipe revisa a resposta antes de enviar. No WhatsApp, agentes autorizados também preparam sacolas.
+- O portal da loja ganhou identidade visual, favoritos, histórico local opcional, combos, pizza de dois sabores, QR por mesa, cupons, avaliações, fidelidade e cashback.
+- O cliente confirma o pedido antes de gerar Pix ou abrir a fatura de cartão do Asaas. A confirmação do provedor libera o preparo. Cobranças inconclusivas passam por reconciliação. O iFood mantém seu fluxo próprio.
+- A cozinha tem quadro de produção em tela cheia, impressão e entregadores. Resultados mostra conversão, recompra, descontos, avaliações e margem estimada. O faturamento do contato mostra os pedidos vinculados.
+- Promoções permite preparar campanhas de aniversário, recompra e reativação. A recuperação de sacola é opcional e exige autorização de marketing.
+- Atualização com backup do banco e migração aditiva `0256_food_delivery`. Revise as permissões e configure cada loja antes de habilitar IA, cobranças ou avisos. Consulte [o guia de operação](docs/cardapio-delivery.md).
+
+## 6.8.1
+
+- A ficha do pedido na Caixa de entrada separa dados, itens e entrega. Compras digitais exibem acesso e assinatura. A prévia permite incluir o resumo ou compartilhar apenas o rastreio antes de enviar.
+- O histórico preserva as etapas informadas pela loja entre sincronizações, inclusive em entregas parciais. A Nuvemshop consulta as remessas disponíveis para acompanhar mudanças de rota. A entrega permanece pendente até ser confirmada pela origem.
+
+## 6.8.0
+
+- Loja na conversa reúne pedidos, rastreio, recompra, produtos e ofertas no atendimento. O atalho `/produto` abre a busca por nome ou SKU. É possível revisar o rascunho e vincular o envio confirmado a uma negociação.
+- Catálogos de WooCommerce, Shopify, Mercado Livre, Nuvemshop e Hotmart têm ativação individual. O uso pela IA é opcional e requer permissão do agente. Os eventos da Hotmart continuam independentes da API de ofertas.
+- Resultados apresenta links enviados, cliques e compras associadas. Meu Dia destaca pagamentos pendentes e oportunidades de recompra. A Central de etiquetas classifica compras por loja ou produto para segmentação.
+- As migrações 0254 e 0255 são aditivas. Depois de atualizar, autorize a leitura de produtos em cada loja e ative o catálogo em Configurações → Módulos → Lojas integradas. Consulte [o guia](docs/loja-na-conversa.md).
+
+## 6.7.0
+
+- O novo módulo E-mail marketing reúne campanhas, editor de blocos, modelos reutilizáveis, envio de teste, agendamento e testes A/B/C de assunto ou conteúdo.
+- Listas dinâmicas usam os contatos do CRM. A autorização para e-mail é independente dos outros canais. A fila confere o consentimento e os bloqueios antes do envio.
+- As automações acompanham etiquetas e cliques e podem criar tarefas. Resultados reúne métricas de envio, engajamento e vendas atribuídas às campanhas.
+- A atualização aplica as migrações 0251 a 0253. O envio começa desativado. Veja o [guia de configuração e operação](docs/email-marketing.md).
+
 ## 6.6.1
 
 - O GitHub Actions publica imagens Linux AMD64 do CRM e do agente Elo no GHCR. Os perfis Dokploy usam as imagens prontas, sem compilar o código em cada servidor.
