@@ -68,6 +68,8 @@ export async function auditTurn(
     const sources = r.audit_sources
       ? JSON.parse(decryptSecret(r.audit_sources))
       : null;
+    // Só o catálogo exibido ao agente serve como evidência para o supervisor.
+    if (sources) delete sources.catalogDigest;
     if (sources?.docs?.length) {
       const current = (await published(org)).config.agents.find(x => x.enabled && x.id === r.agent);
       sources.docs = current ? await authorizedHits(org,current,sources.docs) : [];

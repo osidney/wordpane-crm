@@ -8,6 +8,12 @@ const status = {
   blocked: ["Resposta bloqueada", "bg-danger-tint text-danger-text"],
 } as const;
 
+const resolved = {
+  catalog_price: ["Preço conferido no catálogo", "bg-success-tint text-success-text"],
+  clarification: ["Pedir esclarecimento", "bg-warning-tint text-warning-text"],
+  review: ["Revisão da equipe", "bg-warning-tint text-warning-text"],
+} as const;
+
 const catalogState = {
   forbidden: "Sem permissão",
   disabled: "Módulo desativado",
@@ -52,7 +58,7 @@ export function CommercialEvidencePanel({
 }) {
   const { catalog, items, offers, products, outcome, reason, matched } =
     evidence;
-  const [label, color] = status[outcome];
+  const [label, color] = evidence.resolution ? resolved[evidence.resolution] : status[outcome];
   const summary = [
     "Catálogo de Propostas",
     catalog === "loaded"
@@ -102,7 +108,14 @@ export function CommercialEvidencePanel({
           ))}
         </ul>
       )}
-      {advice && <p className="border-t pt-1.5">{advice}</p>}
+      {advice && (
+        <p className="border-t pt-1.5">
+          {evidence.resolution === "catalog_price"
+            ? "O rascunho continha " + (reason === "condition" ? "uma condição sem confirmação" : "um preço divergente") +
+              ". O CRM refez a resposta apenas com o preço de tabela."
+            : ((evidence.resolution && outcome === "blocked") ? "Rascunho descartado. " : "") + advice}
+        </p>
+      )}
     </section>
   );
 }

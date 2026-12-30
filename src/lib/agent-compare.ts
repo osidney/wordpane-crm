@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { CommercialEvidence } from "./agent-evidence";
 import { tools, type Agent, type Team, type Output } from "./agent-team";
 
 export const expectations = {
@@ -33,6 +34,7 @@ export const suiteSchema = z.object({
 });
 export type Suite = z.infer<typeof suiteSchema>;
 export type Simulation = {
+  commercial?: CommercialEvidence;
   result?: Output | null;
   reason: string;
   assessment?: string | null;

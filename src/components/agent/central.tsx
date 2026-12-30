@@ -150,6 +150,7 @@ type Data = {
   versions: Version[];
   spend: Record<string, number>;
   turns: {
+    commercial?: CommercialEvidence;
     steps?: string[];
     trace?: BlockTrace[];
     phase?: string;
@@ -1389,6 +1390,7 @@ export function Central({ lab = false,knowledge=false,learning=false, onBack }: 
                     {t.reason} · v{t.revision} ·{" "}
                     {new Date(t.created_at).toLocaleString("pt-BR")}
                   </p>
+                  {t.commercial && <CommercialEvidencePanel evidence={t.commercial} />}
                   {t.steps?.length ? (
                     <details className="mt-2">
                       <summary className="cursor-pointer text-xs font-semibold text-brand-text">

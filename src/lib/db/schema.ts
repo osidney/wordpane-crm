@@ -1,5 +1,6 @@
 export * from "./shop-catalog-schema";
 import { CHANNEL_ORDER } from "../channels";
+import { TEAM_PAUSE_CODES } from "../agent-pause";
 import type { UazInteractive } from "@/lib/uazapi-interactive";
 import type { IntegrationPermissions } from "@/lib/integration-permissions";
 import type { AgentPlaybook } from "@/lib/agent-playbook";
@@ -582,6 +583,7 @@ export const conversation = pgTable(
         "manual_reply",
         // 075: el turno quedó sin contestar aunque se relanzó dos veces.
         "sin_respuesta",
+        ...TEAM_PAUSE_CODES,
       ],
     }),
     archived: boolean("archived").notNull().default(false),

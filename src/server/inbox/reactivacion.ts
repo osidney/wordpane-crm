@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { TEAM_PAUSE_CODES } from "@/lib/agent-pause";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -43,6 +44,7 @@ export const MOTIVOS_QUE_VUELVEN = [
   "ventana",
   "manual_reply",
   "sin_respuesta",
+  ...TEAM_PAUSE_CODES,
 ] as const;
 
 export type MotivoVuelta = "sin_equipo" | "pausa_vencida";

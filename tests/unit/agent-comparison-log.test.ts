@@ -59,6 +59,17 @@ it("preserva critérios e remove certificados, instruções e dados extras antes
     comparisonLog.safeParse({ ...log, list: [...log.list].reverse() }).success,
   ).toBe(false);
 });
+it("guarda o diagnóstico de uma comparação sem gravar o rascunho descartado nem nomes do catálogo", () => {
+  const summary = {
+    catalog: "loaded", items: 7, offers: 0, products: 0,
+    outcome: "blocked", reason: "price", resolution: "catalog_price",
+  };
+  const record = comparisonLog.parse({
+    ...log,
+    list: log.list.map(r => ({...r, commercial: { ...summary, matched: ["Privado"], draft: "Rejeitado" }})),
+  });
+  expect(record.list[0]?.commercial).toEqual({ ...summary, matched: [] });
+});
 it("compara pelo perfil e critérios em vez da posição e ignora metas distintas", () => {
   const prior: StoredComparison = {
     ...log,

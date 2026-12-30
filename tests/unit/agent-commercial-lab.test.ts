@@ -301,11 +301,18 @@ it.each([
 ])("bloqueia %s sem devolver o rascunho", async (_label, text, reply) => {
   const data = await simulate(text, reply);
   expect(data).toMatchObject({
-    state: "human",
-    result: { action: "human" },
+    state: "sending",
+    result: { action: "none" },
     commercial: { outcome: "blocked" },
   });
   expect(JSON.stringify(data)).not.toContain(reply);
+  if (text === question && !reply.includes("US$")) {
+    expect(data.commercial?.resolution).toBe("catalog_price");
+    expect(data.result?.reply.replace(/\s/g, " ")).toBe("Plano Aurora custa R$ 300,00.");
+  } else {
+    expect(data.commercial?.resolution).toBe("clarification");
+    expect(data.result?.reply).not.toMatch(/\d/);
+  }
 });
 
 it.each([
@@ -323,7 +330,9 @@ it.each([
       outcome: "blocked",
       reason: "no_catalog",
     });
-    expect(data.result?.action).toBe("human");
+    expect(data.result?.action).toBe("none");
+    expect(data.result?.reply).not.toMatch(/\d/);
+    expect(data.commercial?.resolution).toBe("clarification");
     expect(mocks.model.mock.calls[0]?.[1][0]?.content).not.toContain(
       "Plano Aurora",
     );
@@ -353,7 +362,8 @@ it("recusa um preço antigo mesmo se citado no histórico", async () => {
     history: ["Cliente · O Plano Aurora custava R$ 299,00."],
   };
   const data = await simulate("Quanto custa?", "R$ 299,00.", { previous: old });
-  expect(data.result?.action).toBe("human");
+  expect(data.result?.action).toBe("none");
+  expect(data.result?.reply).not.toMatch(/\d/);
   expect(data.commercial?.outcome).toBe("blocked");
 });
 
@@ -383,7 +393,7 @@ it("mantém a sequência permitida em um rascunho com preço confirmado", async 
 
 it.each([
   ["clarify", "Quanto custa?", "Custa R$ 300,00.", "none"],
-  ["blocked", question, "Custa R$ 350,00.", "human"],
+  ["blocked", question, "Custa R$ 350,00.", "none"],
 ])(
   "descarta o plano, a ação e o resumo antes da avaliação e da resposta (%s)",
   async (outcome, text, reply, action) => {
@@ -411,4 +421,31 @@ it("respeita o canal Somente humano sem consultar o modelo ou o catálogo", asyn
   expect(data.commercial).toBeUndefined();
   expect(mocks.model).not.toHaveBeenCalled();
   expect(mocks.read).not.toHaveBeenCalled();
+});
+
+it.each(["Como contrato o Plano Aurora?", "Qual o valor do Plano Aurora se eu contrato hoje?", "O cadastro é manual ou automático?"])(
+  "não exige documento por engano em %s", async text => {
+    const data = await simulate(text, answer);
+    expect(data.result).toMatchObject({ action: "none", reply: answer });
+    expect(data.commercial?.outcome).toBe("verified");
+  },
+);
+
+it("preserva a exigência de fonte quando a pergunta também menciona o contrato", async () => {
+  const data = await simulate("Como contrato o Plano Aurora e o que diz o contrato?", answer);
+  expect(data.result?.action).toBe("human");
+  expect(data.commercial).toMatchObject({ reason: "document", resolution: "review" });
+});
+
+it("recupera o preço de um pacote inequívoco sem repetir o desconto do modelo", async () => {
+  const data = await simulate("Quanto custa o pacote Plano Aurora?", answer + " Com desconto de 25%.");
+  expect(data.result?.reply.replace(/\s/g, " ")).toBe("Plano Aurora custa R$ 300,00.");
+  expect(data.commercial?.resolution).toBe("catalog_price");
+});
+
+it("não escolhe um preço de tabela quando dois itens têm o mesmo nome", async () => {
+  const items = [...catalog, {...catalog[0]!, id:"outro", cents: 88800}];
+  const data = await simulate(question, "O Plano Aurora custa R$ 345,00.", { items });
+  expect(data.result?.reply).not.toMatch(/\d/);
+  expect(data.commercial?.resolution).toBe("clarification");
 });

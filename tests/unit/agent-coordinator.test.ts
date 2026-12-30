@@ -126,8 +126,23 @@ it("suspende por dúvida, indisponibilidade ou destino fora de escopo", async ()
   team.rules[1]!.channel = "ig";
   reply("link:L");
   expect((await decide()).agent).toBeUndefined();
-  reply("human");
-  expect((await decide()).requestedHuman).toBe(true);
+});
+it.each([
+  "Olá",
+  "Ainda não temos uma rotina para acompanhar os pedidos",
+  "Gostaria de marcar uma reunião com alguém da equipe",
+  "Não quero falar com um atendente",
+])("a classificação sozinha não confirma pedido humano em %s", async text => {
+  for (const [id, confidence, intent] of [
+    ["human", 90, "Vendas"],
+    ["human", 98, "Atendimento humano"],
+    ["stay", 21, "Atendimento humano"],
+  ] as const) {
+    reply(id, confidence, intent);
+    const d = await decide({ text, previous: "A" });
+    expect(d.agent?.id).toBe("A");
+    expect(d.requestedHuman).not.toBe(true);
+  }
 });
 
 it("classifica áudio com histórico cronológico e contexto do funil", async () => {

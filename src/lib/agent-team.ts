@@ -1,5 +1,6 @@
 import { specialtyKeys } from "./agent-expertise";
 import { businessTriggers, humanIntent } from "./agent-handoff";
+import type { RoutingPause } from "./agent-pause";
 import { hasDirect } from "./agent-direct";
 import { z } from "zod";
 import {
@@ -254,6 +255,7 @@ export type Decision = {
   link: Link | undefined;
   graphRun?: GraphRun;
   requestedHuman?: boolean;
+  pauseReason?: RoutingPause;
   routing?: {
     from: string;
     to: string;
@@ -325,9 +327,10 @@ export function eligibleAgent(
 
 export function route(team: Team, scene: Scene, intent = "", contextual = false): Decision {
   const mode = team.channels[scene.channel] ?? "human";
-  const stop = (reason: string) => ({
+  const stop = (reason: string, pauseReason?: RoutingPause) => ({
     mode,
     reason,
+    pauseReason,
     agent: undefined,
     link: undefined,
   });
@@ -341,11 +344,15 @@ export function route(team: Team, scene: Scene, intent = "", contextual = false)
   }
   const request = humanIntent(scene.text);
   const incidental = request === "mention" || request === "schedule";
-  const trigger = (target: string, keywords: string, semantic: boolean) =>
-    target === "human" && incidental
-      ? matches(scene.text, businessTriggers(keywords))
-      : matches(scene.text, keywords) || semantic;
-  if (request === "request" || (!incidental && intent === "human")) {
+  const trigger = (target: string, keywords: string, semantic: boolean) => {
+    if (target !== "human") return matches(scene.text, keywords) || semantic;
+    // Uma sugestão do classificador não equivale a um pedido de transferência.
+    // Mantenha regras de negócio independentes, inclusive em listas mistas.
+    const business = businessTriggers(keywords);
+    return matches(scene.text, incidental ? business : keywords) ||
+      (semantic && !incidental && !!business && business === keywords);
+  };
+  if (request === "request") {
     const source = eligible(team, scene)
       .sort((x, y) => x.priority - y.priority)
       .find((r) =>
@@ -382,6 +389,7 @@ export function route(team: Team, scene: Scene, intent = "", contextual = false)
   if (first?.agent === "human" && !first.graph)
     return stop(
       "Transferência para a equipe por regra de prioridade " + first.priority,
+      "regra_equipe",
     );
   const current = rules.find(
     (r) =>
@@ -397,7 +405,7 @@ export function route(team: Team, scene: Scene, intent = "", contextual = false)
     ? rules.find(r=>!r.graph && !r.keywords && r.agent===scene.instagramAgent && r.agent!=="human")
     : undefined;
   const rule = first?.keywords || first?.graph ? first : (current ?? preferred ?? specialist ?? first);
-  if (!rule) return stop("Nenhuma regra disponível neste horário e etapa");
+  if (!rule) return stop("Nenhuma regra disponível neste horário e etapa", "sem_destino");
   const graphRun = rule.graph
     ? { ruleId: rule.id, ...walkGraph(rule.graph, scene) }
     : undefined;
@@ -405,12 +413,13 @@ export function route(team: Team, scene: Scene, intent = "", contextual = false)
     return {
       ...stop(
         "Transferência para a equipe por regra de prioridade " + rule.priority,
+        "regra_equipe",
       ),
       graphRun,
     };
   if (graphRun && !targetAllowed(team, rules, scene, graphRun.agent))
     return {
-      ...stop("Destino indisponível nesta conexão, etapa ou horário"),
+      ...stop("Destino indisponível nesta conexão, etapa ou horário", "sem_destino"),
       graphRun,
     };
   const source = current?.agent ?? graphRun?.agent ?? rule.agent;
@@ -422,12 +431,12 @@ export function route(team: Team, scene: Scene, intent = "", contextual = false)
   const from = current?.agent ?? "";
   if (link) {
     if (link.target === "human")
-      return { ...stop("Transferência para a equipe"), link };
+      return { ...stop("Transferência para a equipe", "regra_equipe"), link };
     const target = active(link.target);
     const targetGroup = team.groups?.find(g=>g.id===link.targetGroup);
     if (!target || !(link.targetGroup ? candidates : rules).some((r) => r.agent === link.target &&
         (!link.targetGroup || (targetGroup?.agents.includes(link.target) && targetGroup.ruleIds.includes(r.id)))))
-      return stop("Destino indisponível nesta conexão, etapa ou horário");
+      return stop("Destino indisponível nesta conexão, etapa ou horário", "sem_destino");
     return {
       mode,
       agent: target,

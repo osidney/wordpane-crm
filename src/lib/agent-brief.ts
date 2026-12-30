@@ -32,6 +32,7 @@ type Scope = {
   memoryDigest?: string;
   business?: unknown[];
   catalog?: string;
+  catalogDigest?: string;
   shop?: unknown[];
   food?: unknown;
   knowledge?: string;
@@ -42,7 +43,8 @@ export function canShareBrief(previous: Scope, current: Scope) {
     return false;
   if (previous.shop?.length && JSON.stringify(previous.shop) !== JSON.stringify(current.shop)) return false;
   if (previous.food && JSON.stringify(previous.food) !== JSON.stringify(current.food)) return false;
-  if (previous.catalog && previous.catalog !== current.catalog) return false;
+  if (previous.catalog && (previous.catalog !== current.catalog ||
+      previous.catalogDigest !== current.catalogDigest)) return false;
   if (
     previous.knowledge &&
     previous.knowledge !== "[]" &&

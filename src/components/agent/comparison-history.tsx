@@ -1,4 +1,5 @@
 "use client";
+import { CommercialEvidencePanel } from "./commercial-evidence";
 import { askCrm } from "@/components/ui/ask-crm";
 import { useEffect, useState } from "react";
 import { History, Trash2 } from "lucide-react";
@@ -164,6 +165,7 @@ export function ComparisonHistory({
                           · {check.label}
                         </p>
                         <p>{sim.result?.reply || sim.reason}</p>
+                        {sim.commercial && <CommercialEvidencePanel evidence={sim.commercial} />}
                         {sim.result && (
                           <p className={muted}>
                             {sim.result.plan

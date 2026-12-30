@@ -22,6 +22,15 @@ function render(patch: Partial<CommercialEvidence>) {
 }
 
 describe("Fontes comerciais do Laboratório", () => {
+  it("distingue a correção do preço de uma pausa para revisão", () => {
+    const html = render({ outcome: "blocked", reason: "price", resolution: "catalog_price" });
+    expect(html).toContain("Preço conferido no catálogo");
+    expect(html).toContain("preço divergente");
+    expect(html).not.toContain("Resposta bloqueada");
+    expect(render({ outcome: "blocked", reason: "document", resolution: "review" }))
+      .toContain("Revisão da equipe");
+  });
+
   it("distingue itens disponíveis de itens usados na resposta", () => {
     const html = render({ matched: ["Plano Aurora"] });
     expect(html).toContain("Catálogo de Propostas · 7 itens");

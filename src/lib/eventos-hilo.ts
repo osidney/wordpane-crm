@@ -3,6 +3,7 @@
  * una persona): el DTO y su texto. Puro, para probarlo sin servidor.
  */
 import { LOSS_REASON_LABEL, type LossReason, type StageChangeSource } from "./types";
+import { TEAM_PAUSE_LABELS } from "./agent-pause";
 
 export type EventoHiloDto = {
   id: string;
@@ -16,6 +17,7 @@ export type EventoHiloDto = {
  * `hostilidad` faltaba allá: se agrega aquí y el panel lo usa.
  */
 export const HANDOFF_LABELS: Record<string, string> = {
+  ...TEAM_PAUSE_LABELS,
   cliente: "O cliente solicitou atendimento humano",
   modelo: "O agente encaminhou para a equipe",
   error: "Erro do provedor de IA",

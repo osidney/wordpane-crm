@@ -71,7 +71,6 @@ vi.mock("@/server/inbox/send", () => ({ sendText: sent }));
 vi.mock("@/server/ai/voice-reply", () => ({ replyWithConfiguredVoice: sent }));
 vi.mock("@/lib/ai", () => ({ chatJson: reply }));
 vi.mock("@/server/events/bus", () => ({ publish: vi.fn() }));
-vi.mock("@/server/bot/catalog", () => ({ loadAgentCatalog: async () => null }));
 vi.mock("@/server/analytics/period", async (original) => ({
   ...(await original<typeof import("@/server/analytics/period")>()),
   businessTimezone: async () => "America/Sao_Paulo",
@@ -81,7 +80,7 @@ const url = process.env.AGENT_TEST_DB;
 // Drizzle mantém o cliente em cache durante toda a suíte.
 let shared: ReturnType<typeof postgres> | undefined;
 afterAll(async () => { await shared?.end(); });
-it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático", "erro do provedor", "menção em agendamento", "reserva direta"])(
+it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático", "erro do provedor", "menção em agendamento", "reserva direta", "recuperação comercial", "preço de catálogo e revisão"])(
   "%s com PostgreSQL isolado",
   async (scenario) => {
     vi.clearAllMocks();
@@ -164,6 +163,56 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
           await pg`select state from agent_turn where organization_id=${org} and id=${mid}`;
         expect(row?.state).toBe(expected);
         return mid;
+      }
+      if (scenario === "preço de catálogo e revisão") {
+        team.agents[0]!.permissions.push("catalog");
+        await pg`insert into settings_module (organization_id, module)
+          values (${org}, 'proposals') on conflict do nothing`;
+        await pg`insert into proposal_product (id, organization_id, name, unit_cents, description)
+          values (gen_random_uuid(), ${org}, 'Plano Aurora', 30000, ${"Consultoria. ".repeat(25) + "Fidelidade: 6 meses."})`;
+        const correct = "Plano Aurora custa R$ 300,00, com fidelidade de 6 meses. Topa um bate-papo de 30 min?";
+        reply.mockResolvedValueOnce({ ok: true, data: { reply: correct, action: "none", summary: "", detail: "" } });
+        const first = await dispatch("auto", "sent", "Quanto custa o Plano Aurora?");
+        expect((await valid(org, first))?.r.result.sentReply).toBe(correct);
+        const wrong = { ok:true, data:{ reply:"Plano Aurora por R$ 890,00.", action:"none", summary:"", detail:"" } };
+        reply.mockResolvedValueOnce(wrong);
+        const second = await dispatch("auto", "sent", "Quanto custa o pacote Plano Aurora?");
+        const saved = (await valid(org, second))?.r.result;
+        expect(saved.sentReply.replace(/\s/g," ")).toBe("Plano Aurora custa R$ 300,00.");
+        expect(saved.commercial).toMatchObject({ reason:"price", resolution:"catalog_price", matched:[] });
+        expect(sent).toHaveBeenCalledTimes(2);
+        expect(reply).toHaveBeenCalledTimes(2);
+        reply.mockResolvedValueOnce(wrong);
+        const third = await dispatch("copilot", "pending", "Quanto custa o Plano Aurora?");
+        expect((await valid(org, third))?.r.result.commercial.resolution).toBe("catalog_price");
+        expect(sent).toHaveBeenCalledTimes(2);
+        await pg`update proposal_product set unit_cents=29900 where organization_id=${org}`;
+        expect(await valid(org, third)).toBeNull();
+        await dispatch("auto", "human", "O que diz o contrato?");
+        const [conversation] = await pg`select handoff_reason from conversation where organization_id=${org} and id=${id}`;
+        expect(conversation?.handoff_reason).toBe("revisao_documental");
+        return;
+      }
+      if (scenario === "recuperação comercial") {
+        reply.mockResolvedValueOnce({ok:true,data:{
+          reply:"Preço R$ 879,00.", action:"none", summary:"rascunho recusado", detail:""
+        }});
+        const first = await dispatch("auto", "sent", "Ainda não temos uma rotina para acompanhar os pedidos");
+        const saved = (await valid(org, first))?.r.result;
+        expect(saved.commercial).toMatchObject({
+          outcome:"blocked", reason:"no_catalog", resolution:"clarification", matched:[]
+        });
+        expect(saved.sentReply).toContain("?");
+        expect(JSON.stringify(saved)).not.toMatch(/879|rascunho recusado/);
+        expect(sent).toHaveBeenCalledTimes(1);
+        await dispatch("auto", "sent", "Olá?");
+        expect(sent).toHaveBeenCalledTimes(2);
+        const status = () => pg`select ai_enabled,handoff_reason from conversation where organization_id=${org} and id=${id}`;
+        expect((await status())[0]).toMatchObject({ai_enabled:true,handoff_reason:null});
+        await dispatch("auto", "human", "Quero um atendente humano agora");
+        expect((await status())[0]).toMatchObject({ai_enabled:false,handoff_reason:"cliente"});
+        expect(sent).toHaveBeenCalledTimes(2);
+        return;
       }
       if (scenario === "reserva direta") {
         await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;

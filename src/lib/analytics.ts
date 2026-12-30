@@ -1,4 +1,5 @@
 import type { LossReason, SourceValue, StageDto } from "@/lib/types";
+import { TEAM_PAUSE_LABELS } from "./agent-pause";
 
 /**
  * 019 — Contratos y aritmética de la pantalla Resultados.
@@ -289,6 +290,7 @@ export type HygieneBlockDto = {
 
 /** Mismas palabras que la ficha del contacto y el panel de la bandeja. */
 export const HANDOFF_LABEL: Record<string, string> = {
+  ...TEAM_PAUSE_LABELS,
   cliente: "O cliente solicitou atendimento humano",
   modelo: "O agente encaminhou para a equipe",
   error: "Erro do provedor de IA",

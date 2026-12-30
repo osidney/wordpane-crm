@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { portalOffers } from "@/server/commerce/ai";
 import type { Agent } from "@/lib/agent-team";
 import type { SourceHit } from "@/lib/agent-retrieval";
@@ -37,7 +38,7 @@ export async function commercialFacts(
     kind: "catalog",
     id: p.id,
     name: p.name,
-    cents: Number(p.cents),
+    cents: p.cents,
     terms: p.description ?? "",
   }));
   const lines = [catalog?.prompt, portal].filter(Boolean);
@@ -67,4 +68,15 @@ export async function commercialFacts(
         : "empty",
     entries,
   };
+}
+
+// O resumo para o modelo pode omitir parte das descrições. A assinatura inclui
+// todas as condições usadas na validação e preserva a comparação antes do envio.
+export function commercialSnapshot(
+  facts: Awaited<ReturnType<typeof commercialFacts>>,
+) {
+  if (!facts.prompt) return "";
+  return createHash("sha256")
+    .update(JSON.stringify([facts.prompt, facts.entries]))
+    .digest("hex");
 }

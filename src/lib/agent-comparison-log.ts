@@ -8,6 +8,15 @@ const profile = z.object({
   model: z.string().max(180),
 });
 const result = z.object({
+  commercial: z.object({
+    catalog: z.enum(["forbidden", "disabled", "empty", "loaded"]),
+    items: z.int().nonnegative(),
+    offers: z.int().nonnegative(),
+    products: z.int().nonnegative(),
+    outcome: z.enum(["available", "verified", "clarify", "blocked"]),
+    reason: z.enum(["no_catalog", "ambiguous", "price", "condition", "proposal", "currency", "document", "product", "unrecognized"]).optional(),
+    resolution: z.enum(["catalog_price", "clarification", "review"]).optional(),
+  }).transform(data => ({ ...data, matched: [] as string[] })).optional(),
   model: z.string().max(256).nullish(),
   result: outputSchema.nullish(),
   agent: z.string().max(160).optional(),

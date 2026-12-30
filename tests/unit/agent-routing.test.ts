@@ -27,6 +27,7 @@ let team: Team;
 let recent: Record<string, unknown>[];
 let row: Record<string, unknown>;
 let paused: boolean;
+let pauseReason: unknown;
 let intent: string;
 let prompt: Record<string, unknown> | undefined;
 let options: string;
@@ -92,6 +93,7 @@ vi.mock("@/lib/db", async (original) => ({
         }
         if (sql.startsWith("update conversation set assignee_id=")) {
           paused = true;
+          pauseReason = args[1];
           return [];
         }
         throw Error(sql);
@@ -104,6 +106,7 @@ beforeEach(() => {
   options = intent = "";
   prompt = undefined;
   paused = false;
+  pauseReason = undefined;
   recent = [
     {
       agent: "Atendimento",
@@ -209,6 +212,7 @@ it.each(["quero falar com um humano", "uma pessoa, por favor"])(
     );
     expect(row.state).toBe("human");
     expect(paused).toBe(true);
+    expect(pauseReason).toBe("cliente");
     expect(pick).toHaveBeenCalledOnce();
     expect(send).not.toHaveBeenCalled();
   },
@@ -218,6 +222,33 @@ it("não pausa o Copiloto por falta de regra", async () => {
   await handleTeam(event, team, 2);
   expect(row.state).toBe("human");
   expect(paused).toBe(false);
+});
+it("preserva o agente em caso de falsa indicação de pedido humano", async () => {
+  intent = "human";
+  await handleTeam({
+    ...event,
+    messages: [{ ...event.messages[0]!, text: "Ainda não temos uma rotina para acompanhar os pedidos" }],
+  }, team, 2);
+  expect(row.state).toBe("pending");
+  expect(paused).toBe(false);
+  expect(pick).not.toHaveBeenCalled();
+});
+it.each([
+  ["sem_destino", () => { team.rules = []; }],
+  ["regra_equipe", () => { team.rules[0]!.agent = "human"; }],
+  ["ciclo_agentes", () => {
+    recent = ["Atendimento", "Vendas", "Atendimento"].map((agent) => ({
+      agent, revision: 2, fresh: true,
+    }));
+  }],
+] as const)("grava %s no atendimento automático sem culpar o cliente", async (reason, prepare) => {
+  row.mode = team.channels.wa = "auto";
+  prepare();
+  await handleTeam(event, team, 2);
+  expect(row.state).toBe("human");
+  expect(pauseReason).toBe(reason);
+  expect(pick).toHaveBeenCalledOnce();
+  expect(send).not.toHaveBeenCalled();
 });
 it("omite opções fora do horário e ignora intenção não oferecida", async () => {
   team.rules.unshift({

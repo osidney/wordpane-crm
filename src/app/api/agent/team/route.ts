@@ -41,7 +41,7 @@ export const GET = withAuth(async (s, req: Request) => {
       directory(org),
       pg`select v.revision,v.created_at,coalesce(u.name,'Equipe') actor from agent_team_version v left join "user" u on u.id=v.actor where v.organization_id=${org} order by revision desc limit 50`,
       pg`select id,conversation_id,label,mode,reason,state,revision,created_at,updated_at,agent,result->'steps' steps,
- result->'graphRun'->'trace' trace,result->>'failurePhase' phase,result->>'reviewedAt' reviewed_at,
+ result->'commercial' commercial,result->'graphRun'->'trace' trace,result->>'failurePhase' phase,result->>'reviewedAt' reviewed_at,
  (state='failed' and mode in ('auto','copilot') and result?'plan' and result?'graphRun'
   and result->>'failurePhase' in ('thinking','applying')
   and not (result ?| array['started','completed','executed','challenge','reviewedAt','followupId'])) recoverable,

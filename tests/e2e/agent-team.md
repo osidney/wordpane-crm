@@ -16,3 +16,12 @@ Use uma organização de teste com Propostas habilitado, o agente com Consultar 
 3. Peça os dois valores e simule cada nome com o preço correto. Confira os dois itens. Inverta os preços e confirme que o CRM bloqueia a resposta e indica o motivo ao operador, sem divulgar o rascunho rejeitado.
 4. Desative Consultar catálogo no rascunho e repita o primeiro teste. Confira a orientação sobre permissões e a ausência de validação pelo documento. Restaure o rascunho sem publicar.
 5. Em uma conversa isolada para testes com proposta individual publicada, use uma proposta vencida e outra de um contato diferente como controles. Só a vigente do contato atual pode validar o valor personalizado. Nenhum teste deve enviar mensagem externa.
+
+## 6.11.4 · Preços, continuidade e encaminhamento
+
+Reutilize o catálogo de teste da seção anterior. No Plano Aurora, coloque “Fidelidade mínima de 6 meses” após o caractere 240 da descrição. Use o provedor simulado e o canal de teste.
+
+1. Pergunte “Quanto custa o pacote Plano Aurora?” e simule “Plano Aurora custa R$ 300,00, com fidelidade de 6 meses. Podemos marcar uma conversa de 30 min?”. Confira a resposta em **Dados conferidos**.
+2. Repita a pergunta e simule R$ 890,00 com uma ação de criar tarefa. Confira o aviso **Preço conferido no catálogo**, o valor de R$ 300,00 e a ausência de tarefa. No Copiloto, mude o preço antes de aprovar e confirme que a sugestão anterior perde a validade.
+3. Em uma nova conversa automática, envie “Ainda não temos uma rotina para acompanhar os pedidos” e simule um rascunho com preço inválido. Confira o pedido de esclarecimento, a decisão registrada sem o rascunho e a continuidade ao enviar “Olá?”.
+4. Confira que “Quero agendar com um atendente para amanhã” permite continuar o agendamento. Envie “Quero um atendente agora” e confirme a pausa por solicitação do cliente. Em outra conversa, pergunte o que consta em um contrato sem fonte e confirme a pausa para revisão documental.

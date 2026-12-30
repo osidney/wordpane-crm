@@ -1,4 +1,5 @@
 "use client";
+import { CommercialEvidencePanel } from "./commercial-evidence";
 import { askCrm } from "@/components/ui/ask-crm";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -396,6 +397,7 @@ export function Compare({
                           </>
                         )}
                         {!sim.result && <p className={muted}>{sim.reason}</p>}
+                        {sim.commercial && <CommercialEvidencePanel evidence={sim.commercial} />}
                         {sim.assessment && (
                           <p className="rounded-lg bg-subtle p-2 text-xs leading-5">
                             {sim.assessment}

@@ -225,6 +225,16 @@ it("esclarece o agendamento sem transferir por menção e mantém impedimentos r
     action: "none",
     reply: expect.stringContaining("agendar"),
   });
+  expect(await run("Impedimento: o cliente solicitou atendimento humano")).toMatchObject({
+    action: "none", clarifiedHandoff: true,
+  });
+  model.mockResolvedValueOnce({
+    ok: true,
+    data: { action: "human", detail: "Impedimento: cliente pediu atendimento humano", reply: "Encaminhando", summary: "" },
+  });
+  expect(await generate("org", decision, "Ainda não temos uma rotina para acompanhar os pedidos")).toMatchObject({
+    action: "none", clarifiedHandoff: true, reply: expect.stringContaining("?"),
+  });
   expect(
     await run("Impedimento: conflito de reservas que exige intervenção"),
   ).toMatchObject({ action: "human" });

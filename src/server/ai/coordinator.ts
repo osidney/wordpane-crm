@@ -84,6 +84,7 @@ export async function coordinate(
           agent: undefined,
           routing: undefined,
           reason: "Coordenação · transferência sem vínculo disponível",
+          pauseReason: "coordenacao",
         }
       : d;
   const agents = [...options.values()].flatMap((n) =>
@@ -164,6 +165,7 @@ export async function coordinate(
     agent: undefined,
     link: undefined,
     reason: "Coordenação · " + reason + " · equipe humana",
+    pauseReason: "coordenacao",
   });
   if (!result.ok)
     return hold(
@@ -172,8 +174,10 @@ export async function coordinate(
         : "classificação indisponível",
     );
   const { id, confidence, intent } = result.data;
+  // Pedidos explícitos e regras de transferência já foram resolvidos antes
+  // da classificação. Continue somente no destino já autorizado.
   if (id === "human" || intent === "Atendimento humano")
-    return route(team, s, "human");
+    return options.get("stay") ?? hold("continuidade indisponível");
   const label =
     intent +
     " · confiança estimada " +

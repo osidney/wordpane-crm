@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { assessEvidence } from "@/lib/agent-evidence";
 import type { Agent } from "@/lib/agent-team";
 import { PG_CONNECTION_OPTIONS } from "@/lib/db";
-import { commercialFacts } from "@/server/ai/current-sources";
+import { commercialFacts, commercialSnapshot } from "@/server/ai/current-sources";
 
 const url = process.env.AGENT_TEST_DB;
 it.skipIf(!url)(
@@ -107,6 +107,19 @@ it.skipIf(!url)(
         { name: "Plano externo", kind: "catalog" },
       ]);
       expect(isolated.prompt).not.toMatch(/Aurora|Plano 360/);
+
+      const description = "Atendimento especializado. ".repeat(15) + "Fidelidade de 6 meses.";
+      await pg`update proposal_product set description=${description}
+        where organization_id=${org} and id=${product}`;
+      const updated = await commercialFacts(org, agent, thread);
+      expect(updated.prompt).toContain("Fidelidade de 6 meses.");
+      const reply = "Plano 360 custa R$ 300,00 com fidelidade de 6 meses.";
+      expect(check(price, reply, updated).outcome).toBe("verified");
+      await pg`update proposal_product set description=${description.replace("6 meses", "9 meses")}
+        where organization_id=${org} and id=${product}`;
+      const newer = await commercialFacts(org, agent, thread);
+      expect(commercialSnapshot(newer)).not.toBe(commercialSnapshot(updated));
+      expect(check(price, reply, newer).outcome).toBe("blocked");
     } finally {
       vi.unstubAllGlobals();
       try {

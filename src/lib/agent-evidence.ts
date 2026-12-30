@@ -20,6 +20,7 @@ export type CommercialEvidence = {
   offers: number;
   products: number;
   matched: string[];
+  resolution?: "catalog_price" | "clarification" | "review";
   outcome: "available" | "verified" | "clarify" | "blocked";
   reason?:
     | "no_catalog"
@@ -84,27 +85,157 @@ type Claim = {
   kind: "money" | "term" | "invalid";
   value: string;
 };
-function claims(s: string) {
+// Só dispensamos o dado de agenda ou diagnóstico. Um preço ou uma condição
+// na mesma frase continua sujeito à conferência no item correspondente.
+function conversationalNumber(
+  s: string,
+  start: number,
+  end: number,
+  key: string,
+) {
+  const before = s
+    .slice(Math.max(0, start - 120), start)
+    .split(/[.!?;\n]|,\s*(?=(?:topa|podemos|posso|vamos|quer|gostaria)\b)/)
+    .at(-1)!;
+  const after = s.slice(end, end + 100).match(/^[^.!?;\n]*[.!?]?/)![0];
+  const context = before + " " + after;
+  if (
+    /\b(?:prazo|entreg\w*|fidelidade|vigencia|valid[ao]|garant\w*|desconto|venc\w*|pagamento|pagar|parcela\w*|cobr\w*|inclu\w*|contrato|oferta|promocao|reembolso|cancelamento|assinatura)\b/.test(
+      context,
+    )
+  )
+    return false;
+
+  // “Vocês retomam o contato em 24 horas?” descreve a rotina do lead.
+  if (
+    after.endsWith("?") &&
+    /\b(?:voce|voces|vcs|sua equipe|seu time)\b/.test(before) &&
+    /\b(?:costumam?|conseguem?|respondem?|tentam?|retomam?|levam?|demoram?|retornam?|usam?|utilizam?|recebem?|publicam?)\b/.test(
+      before,
+    ) &&
+    !/\b(?:vamos|podemos|nos|a gente|nossa|eu|promet\w*)\b/.test(context)
+  )
+    return true;
+
+  // Exige contexto de convite para evitar ignorar condições como
+  // “O plano inclui uma reunião de 30 minutos por mês”.
+  return (
+    /^(?:date|time|minutos|horas?)$/.test(key) &&
+    /\b(?:reuniao|bate[- ]papo|conversar(?:mos)?|conversa|agendar|marcar|horario|demonstracao|chamada|ligacao|call|podemos falar|pode ser as)\b/.test(
+      context,
+    ) &&
+    /\b(?:topa|que tal|quer|gostaria|aceita|podemos|posso|pode|vamos|tem|tenho|temos|disponivel|marcar|agendar|agendamos|convido)\b/.test(
+      context,
+    ) &&
+    !/\b(?:por mes|por semana|mensais|mensal|respondere\w*|retornare\w*|fechar|envi\w*)\b/.test(
+      after,
+    )
+  );
+}
+
+// Reconheça também “um canal” e “dois canais” sem deslocar os índices
+// de produto usados para conferir cada item nas comparações.
+const quantities: Record<string, string> = {
+  um: "1",
+  dois: "2",
+  tres: "3",
+  quatro: "4",
+  cinco: "5",
+  seis: "6",
+  sete: "7",
+  oito: "8",
+  nove: "9",
+  dez: "10",
+  onze: "11",
+  doze: "12",
+};
+const wordCount =
+  /\b(?:um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)(?=\s+(?:canal|canais|posts?|postagem|postagens)\b)/;
+const free = /\b(?:gratis|gratuit[oa]s?|sem custo|custo zero)\b/;
+const unitPattern =
+  /^\s*(?:(?:reais|real|brl|dias?(?: uteis)?|horas?|h|mins?|minutos?|semanas?|meses|mes|anos?|x|parcelas?|vezes|posts?|postagem|postagens|publicacoes|canal|canais|videos?|visitas?|unidades?|usuarios?|licencas?|aulas?|sessoes|paginas?|artes?|produtos?|itens|por cento)\b|%)/;
+const unitAlias: Record<string, string> = {
+  h: "horas",
+  min: "minutos",
+  mins: "minutos",
+  minuto: "minutos",
+  "por cento": "%",
+  postagem: "post",
+  postagens: "posts",
+};
+function claims(text: string, reply = false) {
+  const s = text.replace(new RegExp(wordCount, "g"), (word) =>
+    quantities[word]!.padStart(word.length),
+  );
   const result: Claim[] = [];
   const numbers =
-    /(\d{1,2}\/\d{1,2}\/\d{4})|((?:r\$|brl\b)\s*)?(\d+(?:[.,]\d+)*)(?:\s*(reais?\b|real\b|brl\b|%|dias?(?: uteis)?\b|horas?\b|semanas?\b|meses\b|mes\b|anos?\b|x\b|parcelas?\b|vezes\b|posts?\b|publicacoes\b|videos?\b|visitas?\b|unidades?\b|usuarios?\b|licencas?\b|aulas?\b|sessoes\b|paginas?\b|artes?\b|produtos?\b|itens\b))?/g;
+    /((?:r\$|brl\b)\s*)?(\d{1,2}\/\d{1,2}\/\d{4}\b|(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\b|(?:[01]?\d|2[0-3])[:h][0-5]\d\b|\d+(?:[.,]\d+)*)/g;
   for (const m of s.matchAll(numbers)) {
     const index = m.index;
-    if (m[1]) {
-      result.push({ index, kind: "term", value: "date:" + m[1] });
+    const n = m[2]!;
+    const end = index + m[0].length;
+    const suffix = s.slice(end);
+    const unitText = unitPattern.exec(suffix)?.[0] ?? "";
+    const unit = unitText.trim();
+    const before = s.slice(Math.max(0, index - 50), index);
+    // Não contabilize identificadores como preços nem permita que uma unidade
+    // oculte moeda, sinal ou multiplicador (ex.: "R$ 30 min", "300 mil").
+    if (
+      /(?:[$#]|\bbrl|\b(?:vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cento) e|\b(?:id|codigo|protocolo|referencia|cupom)\s*(?:[:=]|e\b)?)[\s*_]*$|(?:[$]|\bbrl)\s*[-−]\s*$|[-−]$/.test(
+        before,
+      ) ||
+      (!m[1] && /\w$/.test(before)) ||
+      (!unit && /^\w/.test(suffix)) ||
+      /^\s*(?:mil(?:hao|hoes)?|bilhao|bilhoes|k)\b/.test(suffix)
+    ) {
+      result.push({ index, kind: "invalid", value: n });
       continue;
     }
-    const n = m[3]!;
-    if (!m[2] && m[4] && !/^(rea|brl)/.test(m[4])) {
-      result.push({ index, kind: "term", value: m[4] + ":" + n });
+    const date = n.includes("/");
+    const clock = /[:h]/.test(n);
+    if (date || clock || (unit && !/^(rea|brl)/.test(unit))) {
+      if (
+        m[1] ||
+        ((date || clock) && unit) ||
+        /^\s*(?:reais|real|brl)\b/.test(suffix.slice(unitText.length))
+      ) {
+        result.push({ index, kind: "invalid", value: n });
+        continue;
+      }
+      const key = date ? "date" : clock ? "time" : (unitAlias[unit] ?? unit);
+      if (
+        reply &&
+        /^(?:date|time|minutos|horas?|dias?|canal|canais|posts?)$/.test(key) &&
+        !/[.,]/.test(n) &&
+        conversationalNumber(s, index, end, key)
+      )
+        continue;
+      // O mesmo número não serve como comprovação de condições distintas
+      // (p. ex., 6 meses de fidelidade e 6 meses de desconto).
+      const following = suffix.slice(unitText.length);
+      const condition =
+        /\b(?:desconto|promocao)(?:\s+(?:por|de|durante|nos|em|por ate))?\s*$/.test(
+          before,
+        ) || /^\s*(?:de\s+)?(?:desconto|promocao|off)\b/.test(following)
+          ? "discount:"
+          : /\b(?:fidelidade(?: minima)?|permanencia minima|periodo minimo)(?:\s+(?:de|por))?[\s"“”*:]*$/.test(
+                before,
+              ) || /^\s*(?:de\s+)?fidelidade\b/.test(following)
+            ? "commitment:"
+            : "";
+      result.push({
+        index,
+        kind: "term",
+        value: condition + key + ":" + n,
+      });
       continue;
     }
     if (
-      !/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(n) ||
-      /(?:[$]\s*[-−]\s*|[-−])$/.test(s.slice(0, index)) ||
-      /^\s*(?:mil(?:hao|hoes)?|bilhao|bilhoes|k)\b/.test(
-        s.slice(index + m[0].length),
-      )
+      /\b(?:entrada|sinal|parcelas?|desconto|taxa)\s*(?:de|:|e)?\s*$/.test(
+        before,
+      ) ||
+      /^\s*de (?:entrada|sinal|desconto|taxa)\b/.test(suffix) ||
+      !/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(n)
     ) {
       result.push({ index, kind: "invalid", value: n });
       continue;
@@ -116,11 +247,16 @@ function claims(s: string) {
       value: String(Number(whole + fraction.padEnd(2, "0"))),
     });
   }
+  if (reply) {
+    for (const m of s.matchAll(new RegExp(free, "g")))
+      result.push({ index: m.index, kind: "money", value: "0" });
+    result.sort((a, b) => a.index - b.index);
+  }
   return result;
 }
 
 const commercial =
-  /r\$|brl\b|reais?\b|preco|valor|entrega|proposta|oferta|prazo|cust[ao]|quanto|promocao|desconto|pagamento|por mes|mensal|parcela|orcamento|%|\d[.,]\d{2}\b|\bpor\s+\d/;
+  /r\$|brl\b|\b(?:reais|real)\b|preco|valor|entreg\w*|proposta|oferta|prazo|cust[ao]|quanto|promocao|desconto|pagamento|por mes|mensal|parcela|orcamento|fidelidade|investimento|inclui|%|\d[.,]\d{2}\b|\bpor\s+\d/;
 const followUp =
   /^(?:e|o|a|os|as|de|do|da|quanto|que|qual|custa|fica|preco|valor|dele|dela|desse|dessa|este|esse|isso|mesmo|mesma|plano|pacote|servico|produto|investimento|prazo|mensal|por|favor|seria|sai|me|diga|informe|pode|informar|obrigado|certo|legal|ok)$/;
 function continuation(question: string) {
@@ -132,6 +268,12 @@ function continuation(question: string) {
   );
 }
 function personalOffer(question: string, answer: string) {
+  if (
+    /\b(?:minha|sua|nossa|essa|aquela) proposta\b|\bproposta (?:vigente|anterior|existente|atual|aprovada|enviada|assinada|aceita|em aberto)\b/.test(
+      question + " " + answer,
+    )
+  )
+    return true;
   // A request for a new quote or a follow-up invitation is not an existing proposal.
   const mentionsOffer = (s: string) =>
     /\bproposta\b/.test(
@@ -141,7 +283,7 @@ function personalOffer(question: string, answer: string) {
       ),
     );
   const withoutInvitation = answer.replace(
-    /\b(?:posso|podemos|quer que eu|deseja que eu)\s+(?:te |lhe )?(?:enviar?|envie|preparar?|prepare|montar?|monte|mandar?|mande) a proposta\b(?=[^.!?\n\d$]{0,60}\?)/g,
+    /\b(?:posso|podemos|quer que eu|deseja que eu)\s+(?:te |lhe )?(?:enviar?|envie|preparar?|prepare|montar?|monte|mandar?|mande|ajudar com(?= a proposta\s*\?)) a proposta\b(?=[^.!?\n\d$]{0,60}\?)/g,
     "",
   );
   return mentionsOffer(question) || mentionsOffer(withoutInvitation);
@@ -158,6 +300,15 @@ type Check = SourceContext & {
   history?: string[];
   shopLink?: { id: string; url: string } | false | null;
 };
+
+export function asksAboutDocument(text: string) {
+  // “Como contrato?” e “cadastro manual” não são pedidos de citação.
+  // Preserve uma eventual referência ao documento no restante da mensagem.
+  const topic = fold(text)
+    .replace(/\b(?:como(?: eu)?|eu|se eu|quando eu) contrato\b/g, " ")
+    .replace(/\b(?:cadastro|processo|preenchimento|atendimento|pagamento|envio|controle|trabalho) (?:e |sera |seria )?manual\b/g, " ");
+  return /\b(?:manual|documento|regulamento|politica|contrato)\b/.test(topic);
+}
 
 export function assessEvidence(input: Check): CommercialEvidence {
   const { catalog, entries, text, reply, hits, history, shopLink } = input;
@@ -181,18 +332,21 @@ export function assessEvidence(input: Check): CommercialEvidence {
   });
   if (shopLink === false) return block("product");
   if (
-    /\b(manual|documento|regulamento|política|politica|contrato)\b/i.test(
-      text,
-    ) &&
+    asksAboutDocument(text) &&
     !hits.some((h) => cited(h.part, reply))
   )
     return block("document");
   const question = fold(text);
   // Only a URL already matched by shopChoice can be excluded from numeric checks.
   const answer = fold(shopLink ? reply.replace(shopLink.url, "") : reply);
-  if (/(?:us\$|€|£|\b(?:usd|eur|gbp)\b)/i.test(answer))
+  if (
+    /(?:us\$|€|£|\b(?:usd|eur|gbp|dolares?|dolar|euros?|libras?)\b)/i.test(
+      answer,
+    )
+  )
     return block("currency");
-  if (!/\d/.test(answer)) return base;
+  if (!/\d/.test(answer) && !free.test(answer) && !wordCount.test(answer))
+    return base;
 
   const proposal = personalOffer(question, answer);
   const rows = entries.filter((r) => (r.kind === "proposal") === proposal);
@@ -207,7 +361,8 @@ export function assessEvidence(input: Check): CommercialEvidence {
   const named = find(answer);
   if (
     !commercial.test(question + " " + answer) &&
-    !(named.length && /(?:[:=]| - )\s*\d/.test(answer))
+    !named.length &&
+    !free.test(answer)
   )
     return base;
   const characters = answer.split("");
@@ -218,7 +373,7 @@ export function assessEvidence(input: Check): CommercialEvidence {
       .match(/(?:^|\n)[ \t]*\d{1,2}[.)][ \t]+(?:\*{1,2})?$/);
     characters.fill(" ", marker?.index ?? start, end);
   }
-  const requested = claims(characters.join(""));
+  const requested = claims(characters.join(""), true);
   if (!requested.length) return base;
   if (!rows.length) return block(proposal ? "proposal" : "no_catalog");
   if (requested.some((c) => c.kind === "invalid")) return block("price");
@@ -246,7 +401,14 @@ export function assessEvidence(input: Check): CommercialEvidence {
     if (shopLink && (item.kind !== "shop" || shopLink.id !== item.id))
       return "product";
     if (group.filter((c) => c.kind === "money").length > 1) return "price";
-    const terms = claims(fold(item.terms)).filter((t) => t.kind === "term");
+    // Um nome como “Suporte em Dois Canais” também pode declarar o limite.
+    // Preços, prazos e descontos continuam restritos às respectivas fontes.
+    const terms = [
+      ...claims(fold(item.terms)).filter((t) => t.kind === "term"),
+      ...claims(fold(item.name)).filter(
+        (t) => t.kind === "term" && /^(?:canal|canais|posts?):/.test(t.value),
+      ),
+    ];
     for (const c of group) {
       if (c.kind === "money") {
         if (

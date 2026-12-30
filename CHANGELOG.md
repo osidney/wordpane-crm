@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 6.11.4
+
+- Os agentes conferem o preço e as condições na descrição integral de cada item consultado. Duração de reunião, horário e quantidade de canais passam por verificações próprias. Um item sob consulta não é oferecido como gratuito.
+- Se o rascunho informar um valor incorreto, o CRM pode responder com o preço de tabela conferido quando a pergunta identifica um único item. Em caso de dúvida, pede esclarecimento. O Laboratório e as decisões recentes mostram o motivo da intervenção.
+- A Caixa de entrada diferencia pedidos de atendimento humano das pausas por regra, impedimento operacional e limites do agente. As pausas anteriores à atualização são preservadas.
+- Após a atualização, gere novamente as sugestões pendentes do Copiloto que usavam o catálogo anterior. Para retomar uma conversa pausada, confira o histórico e reative a IA quando apropriado.
+
 ## 6.11.3
 
 - Em Financeiro, o menu Mais agora aparece acima dos indicadores. Todas as opções ficam acessíveis no computador e no celular, sem acionar os filtros dos cartões por engano.
