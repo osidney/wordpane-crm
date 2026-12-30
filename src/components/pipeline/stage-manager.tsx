@@ -2,7 +2,7 @@
 import Link from "next/link"
 
 import { AppearanceButton, AppearanceEditor } from "./stage-appearance";
-import { defaultAppearance, type StageAppearance } from "@/lib/stage-appearance";
+import { defaultAppearance, isStageEmoji, type StageAppearance } from "@/lib/stage-appearance";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Columns3, Plus, Settings2, Trash2 } from "lucide-react";
 import type { StageDto } from "@/lib/types";
@@ -26,34 +26,50 @@ export function StageManager({
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editor, setEditor] = useState<{ id: string; original: StageAppearance } | null>(null);
+  const editing = editor?.id;
   const [draft, setDraft] = useState<StageAppearance>(defaultAppearance);
   const [newAppearance, setNewAppearance] = useState<StageAppearance>(defaultAppearance);
   const [saving, setSaving] = useState(false);
+  const editedStage = stages.find(stage => stage.id === editing);
+  const colorChanged = editor && draft.color !== editor.original.color;
+  const emojiChanged = editor && draft.emoji !== editor.original.emoji;
+  const dirty = !!(editedStage || editing === "new") && !!(colorChanged || emojiChanged);
+  const invalidEmoji = !!draft.emoji && !isStageEmoji(draft.emoji);
 
   function customize(stage?: StageDto) {
     if (saving) return;
     const id = stage?.id ?? "new";
-    setDraft(stage ? { color: stage.color ?? null, emoji: stage.emoji ?? null } : newAppearance);
-    setEditing(editing === id ? null : id);
+    const original = stage ? { color: stage.color ?? null, emoji: stage.emoji ?? null } : newAppearance;
+    setDraft(original);
+    setEditor(editing === id ? null : { id, original });
     setError(null);
   }
 
-  async function saveAppearance(stage: StageDto) {
+  async function saveAppearance(stage: StageDto, close = false) {
+    if (saving || invalidEmoji) return;
+    if (!dirty) {
+      setEditor(null);
+      return;
+    }
     setSaving(true);
     setError(null);
     const res = await fetch(`/api/pipeline/stages/${stage.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(draft),
+      body: JSON.stringify({
+        color: colorChanged ? draft.color : undefined,
+        emoji: emojiChanged ? draft.emoji : undefined,
+      }),
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) {
       setError("Não foi possível salvar a aparência da etapa.");
       return;
     }
-    setEditing(null);
+    setEditor(null);
     onChanged();
+    if (close) onClose();
   }
 
   async function rename(stage: StageDto, name: string) {
@@ -149,7 +165,14 @@ export function StageManager({
       onClose={onClose}
       busy={adding || saving}
       footer={
-        <Button variant="outline" size="sm" onClick={onClose} disabled={adding || saving}>Concluir</Button>
+        dirty && editedStage ? (
+          <Button size="sm" disabled={adding || saving || invalidEmoji}
+            onClick={() => void saveAppearance(editedStage, true)}>
+            {saving ? "Salvando…" : "Salvar e concluir"}
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" onClick={onClose} disabled={adding || saving || dirty}>Concluir</Button>
+        )
       }
     >
       <form
@@ -162,7 +185,7 @@ export function StageManager({
         <label className="block text-sm font-medium" htmlFor="new-stage-name">Nova etapa</label>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <AppearanceButton name="nova etapa" value={editing === "new" ? draft : newAppearance}
-            expanded={editing === "new"} onClick={() => customize()} />
+            disabled={saving || dirty} expanded={editing === "new"} onClick={() => customize()} />
           <Input
             id="new-stage-name"
             className="min-w-32 flex-1 bg-card"
@@ -176,14 +199,16 @@ export function StageManager({
           </Button>
         </div>
         {editing === "new" && <AppearanceEditor value={draft} change={setDraft} busy={adding}
-          onCancel={() => setEditing(null)} onSave={() => { setNewAppearance(draft); setEditing(null); }} />}
+          onCancel={() => setEditor(null)} onSave={() => { setNewAppearance(draft); setEditor(null); }} />}
       </form>
-      <p className="mb-2 text-xs text-text-2">Clique no ícone para escolher cor e emoji. Use as setas para reordenar.</p>
+      <p className="mb-2 text-xs text-text-2">{dirty
+        ? "Aplique ou cancele a alteração antes de editar outra etapa."
+        : "Clique no ícone para escolher cor e emoji. Use as setas para reordenar."}</p>
       <ul className="divide-y overflow-hidden rounded-xl border bg-card">
         {sorted.map((stage, index) => (
           <li key={stage.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2">
             <AppearanceButton name={stage.name} kind={stage.kind} value={editing === stage.id ? draft : stage}
-              expanded={editing === stage.id} onClick={() => customize(stage)} />
+              disabled={saving || dirty} expanded={editing === stage.id} onClick={() => customize(stage)} />
             <Input
               key={stage.name}
               aria-label={`Nome da etapa ${stage.name}`}
@@ -216,7 +241,7 @@ export function StageManager({
               </Button>
             </div>
             {editing === stage.id && <AppearanceEditor value={draft} change={setDraft} busy={saving}
-              onCancel={() => setEditing(null)} onSave={() => void saveAppearance(stage)} />}
+              onCancel={() => setEditor(null)} onSave={() => void saveAppearance(stage)} />}
           </li>
         ))}
       </ul>

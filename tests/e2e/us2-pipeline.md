@@ -158,3 +158,15 @@ testes. O Chromium do Playwright pode ser instalado com
    busca ativa e confira a lista completa. O destino de outra etapa retorna 404.
 6. Arraste para outra etapa e verifique o destino. Na etapa perdida, cancele o
    diálogo de motivo e confirme que a negociação continua na etapa original.
+
+## Cores das etapas
+
+No CRM de demonstração em `127.0.0.1:3220`, execute
+`node --env-file=.env.local-test scripts/local/testar-cores-etapas.mjs`.
+O teste cria uma etapa vazia, confere a faixa colorida com emoji, cancela uma
+alteração, aplica uma cor da paleta e verifica outra aba. Também testa uma cor
+personalizada com o ícone padrão, o bloqueio de emoji inválido, o tema escuro
+no celular e a restauração da cor padrão. A etapa temporária é removida ao final.
+
+Arraste uma negociação sobre uma etapa com cor e cancele com Esc.
+O realce de destino deve sumir e a faixa do cabeçalho deve permanecer.

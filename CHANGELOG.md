@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 6.11.6
+
+- O quadro do funil exibe a cor escolhida em uma faixa no topo e no fundo suave de cada etapa, inclusive nas que usam emoji. A opção **Cor padrão** restaura a aparência neutra.
+- Em **Etapas**, use **Aplicar** para continuar editando ou **Salvar e concluir** para gravar a aparência e fechar. As outras abas conectadas recebem as alterações do funil.
+- As cores já salvas voltam a aparecer sem recadastro ou migração de banco.
+
 ## 6.11.5
 
 - A Agenda e o Meu Dia mostram os eventos do calendário do Google conectado à empresa. Os bloqueios de dia inteiro aparecem no topo, inclusive quando atravessam a virada do ano. Para ver só esses compromissos, selecione Google Agenda nos filtros.

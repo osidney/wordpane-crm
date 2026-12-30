@@ -5,6 +5,7 @@ import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { publish } from "@/server/events/bus";
 import { relocateDetachedStageReferences, relocateLeadsFromStage } from "@/server/leads/stage-history";
 
 
@@ -34,6 +35,9 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
     )
     .returning();
   if (!updated[0]) return apiError(404, "not_found", "Etapa não encontrada");
+  if (body.data.color !== undefined || body.data.emoji !== undefined) {
+    publish(session.organizationId, { type: "pipeline.updated", data: {} });
+  }
   return Response.json({ stage: updated[0] });
 });
 
@@ -122,5 +126,6 @@ export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
         eq(schema.pipelineStage.id, id)
       )
     );
+  publish(session.organizationId, { type: "pipeline.updated", data: {} });
   return Response.json({ deleted: true, movedLeads: n });
 });

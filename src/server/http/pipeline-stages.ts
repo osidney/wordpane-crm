@@ -5,6 +5,7 @@ import { stageAppearanceFields } from "./stage-appearance";
 import { z } from "zod";
 import { parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
+import { publish } from "@/server/events/bus";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 
@@ -55,5 +56,6 @@ export const POST = conSesion(async (session, req: Request) => {
       kind: "open",
     })
     .returning();
+  publish(session.organizationId, { type: "pipeline.updated", data: {} });
   return Response.json({ stage: inserted[0] }, { status: 201 });
 });

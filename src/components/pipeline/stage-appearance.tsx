@@ -3,15 +3,16 @@ import { Button } from "@/components/ui/button";
 import { isStageEmoji, stageColors, stageEmojis, type StageAppearance } from "@/lib/stage-appearance";
 import type { StageDto } from "@/lib/types";
 
-export function AppearanceButton({ name, value, kind, expanded, onClick }: {
+export function AppearanceButton({ name, value, kind, expanded, disabled, onClick }: {
   name: string;
   value: Partial<StageAppearance>;
   kind?: StageDto["kind"];
   expanded: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button type="button" aria-expanded={expanded} title="Cor e emoji"
+    <button type="button" aria-expanded={expanded} disabled={disabled} title="Cor e emoji"
       aria-label={`Cor e emoji de ${name}`} onClick={onClick}
       className="grid size-9 shrink-0 place-items-center rounded-xl border bg-card text-text-2 hover:border-brand-text aria-expanded:ring-2 aria-expanded:ring-ring"
       style={value.color ? { borderColor: value.color, background: `color-mix(in srgb, ${value.color} 12%, var(--bg-raised))` } : undefined}>

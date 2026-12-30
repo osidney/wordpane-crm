@@ -239,7 +239,7 @@
   background: var(--bg-raised);
 }
 .stage[data-colored="true"] {
-  background:color-mix(in srgb,var(--bg-panel) 77%,var(--bg-raised));
+  background: color-mix(in srgb, var(--stage-color) 4%, var(--bg-raised));
 }
 .stage[data-colored="true"][data-over="true"] {
   background: color-mix(in srgb, var(--stage-color) 10%, var(--bg-raised));
@@ -250,8 +250,8 @@
   color: var(--stage-color);
 }
 .stage[data-colored="true"] .stageHeader {
-  background:transparent;
-  border:0;
+  background: color-mix(in srgb, var(--stage-color) 11%, var(--bg-raised));
+  box-shadow: inset 0 4px var(--stage-color);
 }
 .stage[data-colored="true"] .stageCount {
   background: var(--bg-raised);
