@@ -25,3 +25,14 @@ Reutilize o catálogo de teste da seção anterior. No Plano Aurora, coloque “
 2. Repita a pergunta e simule R$ 890,00 com uma ação de criar tarefa. Confira o aviso **Preço conferido no catálogo**, o valor de R$ 300,00 e a ausência de tarefa. No Copiloto, mude o preço antes de aprovar e confirme que a sugestão anterior perde a validade.
 3. Em uma nova conversa automática, envie “Ainda não temos uma rotina para acompanhar os pedidos” e simule um rascunho com preço inválido. Confira o pedido de esclarecimento, a decisão registrada sem o rascunho e a continuidade ao enviar “Olá?”.
 4. Confira que “Quero agendar com um atendente para amanhã” permite continuar o agendamento. Envie “Quero um atendente agora” e confirme a pausa por solicitação do cliente. Em outra conversa, pergunte o que consta em um contrato sem fonte e confirme a pausa para revisão documental.
+
+## 6.11.9 · Preços em conversas de prospecção
+
+Use uma empresa de teste com um agente que possa consultar o histórico e o catálogo. Cadastre Plano Aurora por R$ 300,00 e Plano Sol por R$ 450,00. Mantenha o envio e o provedor simulados.
+
+1. Simule a apresentação dos dois planos no mesmo contato. Envie “Qual o valor?” sem repetir os nomes. Responda pelo provedor com uma linha por plano, identificando o nome e o preço. Confira a mesma comparação na conversa e no Laboratório.
+2. Insira a pergunta automática antiga sobre o nome completo no histórico de saída. Retome com “E o valor?”. Confira que a entrada chega uma vez ao modelo e a pergunta automática não entra no contexto. Se o modelo repetir a frase antiga, a recuperação pode exibir os dois preços de tabela conferidos, sem criar tarefas.
+3. Pergunte “Como funciona o atendimento?”. Confirme que a nova resposta chega sem repetir a pergunta anterior nem pausar a IA. Confira que o histórico original permanece intacto e que dois despachos da mesma entrada resultam em apenas um envio.
+4. Inverta os valores, acrescente um desconto sem fonte ou use dois itens homônimos. Nenhum valor incorreto pode chegar ao contato. Retire a permissão de catálogo e confirme que a recuperação não reutiliza preços do histórico.
+
+Os cenários automatizados estão em `tests/unit/agent-team-postgres.test.ts`, `tests/unit/agent-prospect-pricing.test.ts`, `tests/unit/agent-commercial-lab.test.ts` e `tests/unit/agent-commercial-check.test.ts`.

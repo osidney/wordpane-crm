@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 6.11.9
+
+- Na prospecção, uma pergunta como “Qual o valor?” após a apresentação de vários pacotes permite comparar os preços no WhatsApp e no Laboratório. O CRM confere o nome e o valor de cada pacote no catálogo atual.
+- A pergunta automática antiga sobre o nome completo do serviço deixa de alimentar a IA nas conversas em andamento. Uma mudança de assunto não exige identificar um produto para continuar.
+- Atualize o aplicativo. Não é necessário apagar o histórico, recriar agentes nem recadastrar os serviços.
+
 ## 6.11.8
 
 - Agências e revendedores podem definir a identidade visual dos CRMs da sua carteira na Área de Clientes. Novas instalações podem herdar a marca padrão antes do primeiro cadastro.

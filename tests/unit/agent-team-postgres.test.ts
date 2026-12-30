@@ -80,7 +80,7 @@ const url = process.env.AGENT_TEST_DB;
 // Drizzle mantém o cliente em cache durante toda a suíte.
 let shared: ReturnType<typeof postgres> | undefined;
 afterAll(async () => { await shared?.end(); });
-it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático", "erro do provedor", "menção em agendamento", "reserva direta", "recuperação comercial", "preço de catálogo e revisão"])(
+it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático", "erro do provedor", "menção em agendamento", "reserva direta", "recuperação comercial", "preço de catálogo e revisão", "comparação de pacotes em uma prospecção em andamento"])(
   "%s com PostgreSQL isolado",
   async (scenario) => {
     vi.clearAllMocks();
@@ -142,11 +142,14 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
         expected: string,
         text = "Olá",
       ) {
-        const mid = crypto.randomUUID();
         team.channels[c!.channel] = mode;
         expect(await save(org, user, n, team)).toBe(true);
         expect(await save(org, user, n, team)).toBe(false);
         n++;
+        return receive(expected, text);
+      }
+      async function receive(expected: string, text: string) {
+        const mid = crypto.randomUUID();
         await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in',${text})`;
         const e = {
           organization: { id: org },
@@ -163,6 +166,44 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
           await pg`select state from agent_turn where organization_id=${org} and id=${mid}`;
         expect(row?.state).toBe(expected);
         return mid;
+      }
+      if (scenario === "comparação de pacotes em uma prospecção em andamento") {
+        team.agents[0]!.permissions.push("catalog");
+        await pg`insert into settings_module (organization_id, module)
+          values (${org}, 'proposals') on conflict do nothing`;
+        await pg`insert into proposal_product (id, organization_id, name, unit_cents, description) values
+          (gen_random_uuid(), ${org}, 'Plano Aurora', 30000, ''),
+          (gen_random_uuid(), ${org}, 'Plano Sol', 45000, '')`;
+        // Uma conversa que já recebeu a pergunta automática antes da correção.
+        await pg`insert into message(id,organization_id,conversation_id,direction,text,ai_generated,created_at) values
+          (${crypto.randomUUID()},${org},${id},'out','Temos o Plano Aurora e o Plano Sol.',true,now()-interval '3 minutes'),
+          (${crypto.randomUUID()},${org},${id},'in','Quanto custa?',false,now()-interval '2 minutes'),
+          (${crypto.randomUUID()},${org},${id},'out','Qual é o nome completo do produto ou serviço que você quer consultar?',true,now()-interval '1 minute')`;
+        const prices = "Plano Aurora custa R$ 300,00.\nPlano Sol custa R$ 450,00.";
+        const answer = "Atendemos por videochamada. Qual horário você prefere?";
+        for (const text of [prices, answer]) {
+          reply.mockResolvedValueOnce({
+            ok: true, data: { reply: text, action: "none", summary: "", detail: "" },
+          });
+        }
+        const first = await dispatch("auto", "sent", "Qual o valor?");
+        expect((await valid(org, first))?.r.result.sentReply).toBe(prices);
+        const firstPrompt = JSON.stringify(reply.mock.calls[0]);
+        expect(firstPrompt).toContain("Temos o Plano Aurora e o Plano Sol.");
+        expect(firstPrompt).not.toContain("Qual é o nome completo do produto");
+        expect(firstPrompt.match(/Qual o valor\?/g)).toHaveLength(1);
+        // O transporte é simulado. Persista a saída para o próximo turno da mesma revisão.
+        await pg`insert into message(id,organization_id,conversation_id,direction,text,ai_generated)
+          values(${crypto.randomUUID()},${org},${id},'out',${prices},true)`;
+        const next = await receive("sent", "Como funciona o atendimento?");
+        expect((await valid(org, next))?.r.result.sentReply).toBe(answer);
+        expect(reply).toHaveBeenCalledTimes(2);
+        expect(sent).toHaveBeenCalledTimes(2);
+        expect(sent.mock.calls.map(([input]) => input.text)).toEqual([prices, answer]);
+        const [state] = await pg`select ai_enabled,handoff_reason from conversation
+          where organization_id=${org} and id=${id}`;
+        expect(state).toMatchObject({ ai_enabled: true, handoff_reason: null });
+        return;
       }
       if (scenario === "preço de catálogo e revisão") {
         team.agents[0]!.permissions.push("catalog");

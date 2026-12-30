@@ -22,6 +22,13 @@ function render(patch: Partial<CommercialEvidence>) {
 }
 
 describe("Fontes comerciais do Laboratório", () => {
+  it("explica a comparação refeita sem atribuir um erro de preço ao modelo", () => {
+    const html = render({ outcome: "clarify", reason: "ambiguous", resolution: "catalog_price" });
+    expect(html).toContain("Preço conferido no catálogo");
+    expect(html).toContain("preços atuais do catálogo");
+    expect(html).not.toContain("preço divergente");
+  });
+
   it("distingue a correção do preço de uma pausa para revisão", () => {
     const html = render({ outcome: "blocked", reason: "price", resolution: "catalog_price" });
     expect(html).toContain("Preço conferido no catálogo");

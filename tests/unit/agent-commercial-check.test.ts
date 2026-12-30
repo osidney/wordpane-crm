@@ -141,6 +141,48 @@ it("não cria preços a partir do texto das descrições", () => {
   ).not.toBe("verified");
 });
 
+it("compara os itens citados mesmo em ordem inversa e sem reaproveitar os preços antigos", () => {
+  const history = ["Plano Aurora por R$ 199,00 ou Plano Sol por R$ 299,00?"];
+  const valid = check("Qual o valor?", "Plano Sol R$ 450,00\nPlano Aurora R$ 300,00", undefined, history);
+  expect(valid).toMatchObject({ outcome: "verified", matched: ["Plano Sol", "Plano Aurora"] });
+  for (const reply of [
+    "Plano Aurora R$ 450,00\nPlano Sol R$ 300,00",
+    "Plano Aurora R$ 199,00\nPlano Sol R$ 299,00",
+    "Plano Aurora R$ 300,00\nPlano Sol R$ 450,00 com 20% de desconto",
+    "Plano Aurora R$ 300,00\nPlano Sol entrega em 7 dias",
+    "Plano Aurora R$ 300,00\nPlano Aurora R$ 300,00",
+    "Plano Aurora R$ 300,00",
+    "R$ 300,00 ou R$ 450,00",
+  ]) expect(check("Qual o valor?", reply, undefined, history).outcome, reply).not.toBe("verified");
+});
+
+it("não libera uma comparação trocando um dos itens, com homônimos ou com produtos da loja", () => {
+  const history = ["Plano Aurora e Plano Sol"];
+  const prices = "Plano Aurora R$ 300,00\nPlano Sol R$ 450,00";
+  const moon = { ...sol, id: "moon", name: "Plano Lua" };
+  expect(check("Qual o valor?", prices.replace("Sol", "Lua"), [aurora, sol, moon], history)
+    .outcome).toBe("clarify");
+  expect(check("Qual o valor?", prices, [aurora, sol, { ...sol, id: "dup" }], history)
+    .outcome).toBe("clarify");
+  expect(check("Qual o valor?", prices, [aurora, { ...sol, kind: "shop" }], history)
+    .outcome).toBe("clarify");
+});
+
+it("confere seis pacotes após a prospecção e separa fidelidade da duração da reunião", () => {
+  const entries = ["Essencial", "Pro", "Avançado", "Plus", "Equipe", "Completo"].map((level, i) => ({
+    ...aurora, id: String(i), name: "Pacote " + level,
+    cents: (i + 1) * 10000, terms: "Fidelidade de 6 meses.",
+  }));
+  const history = ["Conheça os pacotes " + entries.map(item => item.name).join(", ")];
+  const reply = entries.map(item => item.name + " custa R$ " + item.cents / 100 + ",00, com fidelidade de 6 meses.")
+    .join("\n") + "\nPodemos conversar por 30 minutos?";
+  expect(check("Qual o valor?", reply, entries, history)).toMatchObject({
+    outcome: "verified", matched: entries.map(item => item.name),
+  });
+  expect(check("Qual o valor?", reply.replace("6 meses", "12 meses"), entries, history))
+    .toMatchObject({ outcome: "blocked", reason: "condition" });
+});
+
 it("confere produto e link da mesma loja sem tratar os dígitos do endereço como preço", () => {
   const item = { ...aurora, kind: "shop" as const, name: "Caderno / Verde" };
   const shopLink = { id: item.id, url: "https://example.invalid/p/1245" };

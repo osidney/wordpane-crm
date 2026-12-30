@@ -30,7 +30,7 @@ const configure = {
 
 const guidance = {
   ambiguous:
-    "Há mais de uma interpretação possível. Peça o nome completo do pacote ou serviço.",
+    "Não foi possível associar o valor a uma única opção. Compare os pacotes pelo nome completo e pelo preço de cada um ou pergunte qual é o objetivo do cliente.",
   price:
     "O preço não confere com a fonte. Confira o valor unitário e o item selecionado.",
   condition:
@@ -111,8 +111,10 @@ export function CommercialEvidencePanel({
       {advice && (
         <p className="border-t pt-1.5">
           {evidence.resolution === "catalog_price"
-            ? "O rascunho continha " + (reason === "condition" ? "uma condição sem confirmação" : "um preço divergente") +
-              ". O CRM refez a resposta apenas com o preço de tabela."
+            ? reason === "ambiguous"
+              ? "O CRM usou os preços atuais do catálogo para responder sobre as opções identificadas na conversa."
+              : "O rascunho continha " + (reason === "condition" ? "uma condição sem confirmação" : "um preço divergente") +
+                ". O CRM refez a resposta apenas com o preço de tabela."
             : ((evidence.resolution && outcome === "blocked") ? "Rascunho descartado. " : "") + advice}
         </p>
       )}

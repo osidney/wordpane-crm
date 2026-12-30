@@ -449,3 +449,51 @@ it("não escolhe um preço de tabela quando dois itens têm o mesmo nome", async
   expect(data.result?.reply).not.toMatch(/\d/);
   expect(data.commercial?.resolution).toBe("clarification");
 });
+
+const automaticQuestion = "Qual é o nome completo do produto ou serviço que você quer consultar?";
+const comparison = "Plano Aurora custa R$ 300,00.\nPlano Sol custa R$ 450,00.";
+const presented = "Temos o Plano Aurora e o Plano Sol.";
+
+it("permite uma comparação após o esclarecimento legado no Laboratório", async () => {
+  const previous = { ...prior, history: [
+    name + " · " + presented,
+    "Cliente · Qual o valor?",
+    name + " · " + automaticQuestion,
+  ] };
+  const data = await simulate("E o valor?", comparison, { previous });
+  expect(data.commercial?.outcome).toBe("verified");
+  expect(data.result?.reply).toBe(comparison);
+  expect(JSON.stringify(mocks.model.mock.calls[0]?.[1])).not.toContain(automaticQuestion);
+});
+
+it("refaz uma comparação recente pelo catálogo sem executar o plano descartado", async () => {
+  const previous = { ...prior, history: [name + " · " + presented] };
+  const data = await simulate("Qual o valor?", automaticQuestion, { previous, sequence: true });
+  expect(data.commercial?.resolution).toBe("catalog_price");
+  expect(data.result?.reply.replaceAll("\u00a0", " ")).toBe("Preços de tabela\n" + comparison);
+  expect(data.result?.plan).toBeUndefined();
+  expect(data.result?.action).toBe("none");
+});
+
+it.each([
+  ["assunto novo", [presented, "Agora quero saber do site."], {}],
+  ["contrato", ["Meu contrato do Plano Aurora e do Plano Sol venceu."], {}],
+  ["proposta", ["A minha proposta do Plano Aurora e Plano Sol."], {}],
+  ["item isolado", ["Tenho interesse no Plano Aurora."], {}],
+  ["itens repetidos", [presented], { items: [...catalog, { ...catalog[0]!, id: "dup" }] }],
+  ["sem preço", [presented], { items: [{ ...catalog[0]!, cents: 0 }, catalog[1]!] }],
+  ["sem permissão", [presented], { noCatalog: true }],
+  ["sem histórico autorizado", [presented], { noHistory: true }],
+] as const)("não monta uma tabela automaticamente com %s", async (_label, messages, options) => {
+  const previous = { ...prior, history: messages.map(line => "Cliente · " + line) };
+  const data = await simulate("Qual o valor?", automaticQuestion, { ...options, previous });
+  expect(data.commercial?.resolution).toBe("clarification");
+  expect(data.result?.reply).not.toMatch(/R\$|nome completo/);
+});
+
+it("preserva a pergunta do próprio cliente mesmo quando ela cita o texto automático", async () => {
+  const previous = { ...prior, history: ["Cliente · " + automaticQuestion] };
+  const data = await simulate("Oi", "Olá!", { previous });
+  expect(data.result?.reply).toBe("Olá!");
+  expect(JSON.stringify(mocks.model.mock.calls[0]?.[1])).toContain(automaticQuestion);
+});

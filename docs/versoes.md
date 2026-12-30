@@ -10,6 +10,7 @@ As versões [4.0.0](../CHANGELOG.md#400) e [4.7.0](../CHANGELOG.md#470) estão i
 
 | Publicação | Destaque | Notas por versão |
 |---|---|---|
+| 6.11.9 | Comparação de pacotes na prospecção e continuidade das conversas sobre preços | [6.11.9](../CHANGELOG.md#6119) |
 | 6.11.8 | Identidade visual gerenciada por agência ou revendedor | [6.11.8](../CHANGELOG.md#6118) |
 | 6.11.7 | Perfis reutilizáveis, convites com permissões e histórico de acesso | [6.11.7](../CHANGELOG.md#6117) |
 | 6.11.6 | Cores das etapas no quadro do funil e salvamento da aparência | [6.11.6](../CHANGELOG.md#6116) |

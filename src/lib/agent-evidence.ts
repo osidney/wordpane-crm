@@ -37,6 +37,14 @@ type Reason = NonNullable<CommercialEvidence["reason"]>;
 const fold = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const words = (s: string) => [...s.matchAll(/[\p{L}\p{N}]+/gu)];
+// Uma pergunta automática de versões anteriores pode voltar na saída do modelo.
+// Só removemos a frase do CRM, nunca perguntas livres sobre um produto.
+export function legacyCatalogQuestion(text: string) {
+  return /^qual e o nome completo do produto ou servico que voce quer consultar[?.!]*$/.test(
+    fold(clean(text)),
+  );
+}
+
 type Mention = { start: number; end: number; candidates: CommercialItem[] };
 
 // Work only with records returned by the authorized query. Text in descriptions,
@@ -78,6 +86,26 @@ function itemFinder(rows: CommercialItem[]) {
     }
     return result;
   };
+}
+
+function recentMentions(history: string[], find: ReturnType<typeof itemFinder>) {
+  for (const message of history.slice(-4).reverse()) {
+    const mentions = find(fold(message));
+    if (mentions.length) return mentions;
+  }
+  return [];
+}
+
+// Para refazer uma comparação usamos somente a apresentação imediatamente
+// anterior. Não procurar um pacote antigo quando o cliente mudou de assunto.
+export function catalogSelection(entries: CommercialItem[], message: string) {
+  const topic = fold(message);
+  if (asksAboutDocument(message) || /\b(?:proposta|meu|minha|desconto|parcelas?|oferta|promocao|orcamento|negociad[oa]|especial|vencid[oa]|anterior|antig[oa])\b|%|https?:/u.test(topic))
+    return [];
+  const mentions = itemFinder(entries)(topic);
+  if (mentions.some((m) => m.candidates.length !== 1 || m.candidates[0]!.kind !== "catalog"))
+    return [];
+  return [...new Set(mentions.map((m) => m.candidates[0]!))];
 }
 
 type Claim = {
@@ -345,6 +373,7 @@ export function assessEvidence(input: Check): CommercialEvidence {
     )
   )
     return block("currency");
+  if (legacyCatalogQuestion(reply)) return clarify();
   if (!/\d/.test(answer) && !free.test(answer) && !wordCount.test(answer))
     return base;
 
@@ -380,18 +409,20 @@ export function assessEvidence(input: Check): CommercialEvidence {
   let ask = find(question);
   if ([...ask, ...named].some((m) => !m.candidates.length))
     return block(proposal ? "proposal" : "unrecognized");
+  let comparingRecent = false;
   if (!ask.length && history && !proposal && continuation(question)) {
     // An elliptical follow-up may inherit a recent name, never an old price.
-    for (const recent of history.slice(-4).reverse()) {
-      const previous = find(fold(recent));
-      if (!previous.length) continue;
-      if (
-        previous.some((m) => m.candidates.length !== 1) ||
-        new Set(previous.map((m) => m.candidates[0])).size !== 1
-      )
+    ask = recentMentions(history, find);
+    if (ask.some((m) => m.candidates.length !== 1)) return clarify();
+    const subjects = new Set(ask.map((m) => m.candidates[0]!));
+    if (subjects.size > 1) {
+      // A comparação precisa identificar todas as opções da conversa, uma
+      // vez cada. Um valor avulso nunca escolhe um pacote pelo cliente.
+      const compared = new Set(named.map((m) => m.candidates[0]));
+      if (catalog !== "loaded" || named.length !== subjects.size ||
+          [...subjects].some(item => item.kind !== "catalog" || !compared.has(item)))
         return clarify();
-      ask = previous;
-      break;
+      comparingRecent = true;
     }
   }
   const verified = new Set<CommercialItem>();
@@ -430,6 +461,7 @@ export function assessEvidence(input: Check): CommercialEvidence {
         (c) => c.index >= span.end && c.index < end,
       );
       if (!group.length || span.candidates.length !== 1) return clarify();
+      if (comparingRecent && !group.some((c) => c.kind === "money")) return clarify();
       const error = verify(span.candidates[0]!, group);
       if (error) return block(error);
     }
