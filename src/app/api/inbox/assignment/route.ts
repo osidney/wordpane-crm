@@ -1,5 +1,6 @@
 import { connectionAllowed } from "@/server/channels/connection-access";
 import { conversationScope } from "@/server/access/scope";
+import { active, canReceiveInboxEmail, emailRecipientFields } from "@/server/team/access";
 import {randomUUID} from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -32,9 +33,11 @@ export const PUT = withAuth(async (session, request: Request) => {
   }
   const result = await getDb().transaction(async tx => {
     if (assignee) {
-      const [target] = await tx.select({id:member.id}).from(member)
-        .where(scoped(member.organizationId, org, eq(member.id, assignee))).for("key share");
-      if (!target) return apiError(422, "invalid_member", "Selecione um integrante da equipe.");
+      const [target] = await tx.select({id:member.id, ...(email ? emailRecipientFields(org) : {})}).from(member)
+        .where(and(active(org, true), eq(member.id, assignee))).for("share");
+      if (!target) return apiError(422, "invalid_member", "Selecione um integrante ativo com permissão para operar a Caixa de entrada.");
+      if (email && !canReceiveInboxEmail(target))
+        return apiError(422, "email_scope", "O perfil deste usuário não permite acessar as conversas de e-mail da Zernio.");
       const [account] = email
         ? [{key:"zernio:"+email.accountId}]
         : await tx.select({key:sql<string | null>`crm_contact_connection(${schema.contact.channel},${schema.contact.waIdentity})`})

@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { getEnv } from "@/lib/env";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { mismoOrigen } from "@/server/oauth/puerta";
@@ -8,10 +7,11 @@ import { profilePhoto } from "@/server/profile-photo";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
-import { getAuth, runInternalSignup } from "@/lib/auth";
+import { getAuth } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
-import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { createBody, invitationResponse } from "@/server/team-invites/http";
+import { createTeamAccount } from "@/server/team-invites/service";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +47,6 @@ export const GET = withAuth(async (session) => {
   });
 });
 
-const createSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  email: z.string().trim().email(),
-  password: z.string().min(8).max(128).optional(),
-});
-
 async function deliverInvitation(org: string, userId: string, email: string) {
   const delivery = { org, userId, delivered: false };
   try {
@@ -63,34 +57,19 @@ async function deliverInvitation(org: string, userId: string, email: string) {
   return delivery.delivered ? "accepted" : "failed";
 }
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withAuth((session, req: Request) => invitationResponse(async () => {
   if (session.role !== "owner" || !mismoOrigen(req))
     return apiError(403, "forbidden", "Apenas o proprietário pode criar contas.");
 
-  const body = await parseBody(req, createSchema);
+  const body = await parseBody(req, createBody);
   if (!body.ok) return body.response;
 
   const org = session.organizationId;
   const smtp = await smtpEnabled(org);
   const invited = body.data.password === undefined;
   if (invited && !smtp) return apiError(409, "smtp_required", "Ative o SMTP para enviar convites por e-mail.");
-  const email = body.data.email.toLowerCase();
-  let userId: string;
-  try {
-    const result = await runInternalSignup(() => getAuth().api.signUpEmail({
-      body: { name: body.data.name, email, password: body.data.password ?? randomBytes(36).toString("base64url") },
-    }));
-    userId = result.user.id;
-  } catch (error) {
-    if (error && typeof error === "object" && "body" in error &&
-        /ALREADY_EXISTS/.test(String((error.body as { code?: string } | undefined)?.code)))
-      return apiError(409, "duplicate", "Já existe uma conta com esse e-mail.");
-    return apiError(422, "invalid", "Não foi possível criar a conta.");
-  }
-
-  await getDb().insert(schema.member).values({
-    id: newId("member"), organizationId: org, userId, role: "member", teamInvitationPending: invited,
-  }).onConflictDoNothing();
+  const { email } = body.data;
+  const userId = await createTeamAccount(session, body.data);
 
   const delivery = invited
     ? await deliverInvitation(org, userId, email)
@@ -101,7 +80,7 @@ export const POST = withAuth(async (session, req: Request) => {
       }).then(sent => sent ? "accepted" : "failed", () => "failed")
       : "disabled";
   return Response.json({ ok: true, delivery }, { status: 201 });
-});
+}));
 
 export const PATCH = withAuth(async (session, req: Request) => {
   if (session.role !== "owner" || !mismoOrigen(req))

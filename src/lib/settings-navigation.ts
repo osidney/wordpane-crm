@@ -8,6 +8,7 @@ export function wameSettingsHref(accountKey?: string) {
 
 export type MenuOptions = Parameters<typeof settingsSections>[0] & {
   permissions?: boolean;
+  profiles?: boolean;
   calendar?: boolean;
   followups?: boolean;
   dataTools?: boolean;
@@ -72,12 +73,13 @@ export function centerSections(options: MenuOptions) {
       title: "Equipe e acesso",
       links: [
         ...entry("Usuários", "team"),
+        ...entry("Perfis de acesso", "team?aba=perfis", !!options.profiles),
         ...entry(
           "Departamentos",
           "departments",
           !!admin && !!options.permissions,
         ),
-        ...entry("Permissões", "team/permissions", !!options.permissions),
+        ...entry("Permissões individuais", "team/permissions", !!options.permissions),
         ...entry("Segurança", "security"),
       ],
     },
@@ -148,6 +150,8 @@ export function filterSettings(groups: SettingsSection[], q: string) {
       .replace(/[\u0300-\u036f]/g, "");
   const aliases: Record<string, string> = {
     branding: "logo login marca portal cores",
+    "team?aba=perfis": "modelos suporte gestor administrador acesso permissões equipe usuários",
+    team: "acesso convite cadastrar usuário equipe membros",
     appearance: "tema fonte densidade",
     apps: "instalar QR aparelhos dispositivos sessões celular Android iOS iPhone macOS Windows PWA",
     alerts: "som avisos grupos",

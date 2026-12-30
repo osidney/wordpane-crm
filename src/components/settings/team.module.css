@@ -1,43 +1,3 @@
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-}
-.metrics > div {
-  display: grid;
-  align-content: start;
-  gap: 0.5rem;
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  padding: 1rem;
-  border-radius: 1rem;
-}
-.metrics strong {
-  font-size: 1.75rem;
-  line-height: 1.25;
-  letter-spacing: -0.04em;
-}
-.metrics span {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.metrics svg {
-  flex: none;
-  padding: 0.43rem;
-  border-radius: 0.65rem;
-  width: 2rem;
-  height: 2rem;
-  color: var(--accent-text);
-  background: var(--accent-tint);
-}
-.metrics small {
-  color: var(--text-2);
-  font-size: 0.75rem;
-}
 .filters {
   display: flex;
   align-items: center;
@@ -76,10 +36,9 @@
 .row {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
-      0,
-      1fr
-    ) auto;
+  grid-template-columns:
+    minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+    auto;
   gap: 0.65rem;
   padding: 1rem 1.25rem;
   font-size: 0.825rem;
@@ -99,72 +58,109 @@
   font-weight: 600;
   padding-block: 0.75rem;
 }
+
+.filters {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  justify-content: flex-end;
+}
+.filters h2 {
+  margin-right: auto;
+  font-weight: 650;
+  font-size: 1rem;
+}
+.userActions,
+.profileName {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.userActions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.userActions button {
+  gap: 0.35rem;
+}
+.event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.event svg {
+  color: var(--accent-text);
+}
+.event time {
+  color: var(--text-2);
+  font-size: 0.75rem;
+}
+.event + .event {
+  border-top: 1px solid var(--border);
+}
+.row:not([data-invites="true"]) {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(
+      0,
+      0.9fr
+    ) 5.25rem 11rem;
+}
 .head span:last-child {
-  width: 2.25rem;
+  text-align: right;
 }
 @container (max-width:52rem) {
-  .metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
-  }
-}
-@container (max-width:45rem) {
-  .row {
-    grid-template-columns: 1fr auto;
+  .row:not([data-invites="true"]) {
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.6rem;
     padding: 0.9rem;
   }
-  .row > button {
-    grid-column: 2;
-    grid-row: 1;
-  }
   .row > span {
     grid-column: 1/-1;
+    font-size: 0.8rem;
   }
   .row > span::before {
     content: attr(data-key);
     color: var(--text-2);
     margin-right: 0.5rem;
   }
+  .userActions {
+    grid-row: 1;
+    grid-column: 2;
+  }
   .head {
     display: none;
   }
+  .filters h2 {
+    flex-basis: 100%;
+  }
+  .filters label {
+    max-width: none;
+  }
 }
-@container (max-width:28rem) {
-  .filters label,
+@container (max-width:32rem) {
+  .filters {
+    padding: 1rem;
+  }
   .filters select {
-    max-width: 100%;
     width: 100%;
   }
-  .metrics > div {
-    padding: 0.7rem;
+  .userActions {
+    grid-row: auto;
+    grid-column: 1/-1;
+    justify-content: space-between;
   }
-  .metrics span {
-    flex-wrap: wrap;
+  .event {
+    grid-template-columns: auto 1fr;
   }
-  .metrics small {
-    display: none;
+  .event time {
+    grid-column: 2;
   }
 }
-
-.methods {
-  display: grid;
-  gap: 0.5rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+.linkHint > svg {
+  flex: none;
 }
-.methods > button {
-  padding-inline: 0.45rem;
-  white-space: normal;
-  min-height: 2.5rem;
-  height: auto;
-}
-.methods > button[aria-pressed=true] {
-  background: var(--accent-tint);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.methods svg, .linkHint > svg { flex: none; }
 .linkHint,
 .linkRecipient {
   display: flex;
@@ -180,14 +176,20 @@
   display: block;
   margin-bottom: 0.15rem;
 }
-.linkHint strong, .linkHint svg { color: var(--accent-text); }
+.linkHint strong,
+.linkHint svg {
+  color: var(--accent-text);
+}
 .linkRecipient {
   flex-direction: column;
   min-width: 0;
   gap: 0.1rem;
   overflow-wrap: anywhere;
 }
-.linkRecipient strong { color: var(--text); font-size: 0.925rem; }
+.linkRecipient strong {
+  color: var(--text);
+  font-size: 0.925rem;
+}
 .linkRecipient span:last-child {
   display: flex;
   align-items: center;
@@ -213,33 +215,41 @@
   justify-content: flex-end;
   gap: 0.35rem;
 }
-.linkActions > button { padding-inline: 0.55rem; }
-.row[data-invites=true] {
-  grid-template-columns: minmax(0, 2fr) minmax(5rem, 0.8fr) minmax(8rem, 1fr) 6rem 14rem;
+.linkActions > button {
+  padding-inline: 0.55rem;
 }
-.row[data-invites=true] > button { justify-self: end; }
+.row[data-invites="true"] {
+  grid-template-columns: minmax(0, 2fr) minmax(5rem, 0.8fr) minmax(
+      8rem,
+      1fr
+    ) 6rem 14rem;
+}
+.row[data-invites="true"] > button {
+  justify-self: end;
+}
 @container (max-width: 51rem) {
-  .row[data-invites=true] {
+  .row[data-invites="true"] {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.6rem;
     padding: 0.9rem;
   }
-  .row[data-invites=true] > button {
+  .row[data-invites="true"] > button {
     grid-column: 2;
     grid-row: 1;
   }
-  .row[data-invites=true] > span {
+  .row[data-invites="true"] > span {
     grid-column: 1/-1;
   }
-  .row[data-invites=true] > span::before {
+  .row[data-invites="true"] > span::before {
     content: attr(data-key);
     color: var(--text-2);
     margin-right: 0.5rem;
   }
-  .head[data-invites=true] { display: none; }
-  .linkActions { grid-column: 1/-1; justify-content: start; }
-}
-@media (max-width: 35rem) {
-  .methods { grid-template-columns: minmax(0,1fr); }
-  .methods > button { justify-content: start; padding-inline: 0.85rem; }
+  .head[data-invites="true"] {
+    display: none;
+  }
+  .linkActions {
+    grid-column: 1/-1;
+    justify-content: start;
+  }
 }

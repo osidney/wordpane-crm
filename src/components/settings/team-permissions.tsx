@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { emailActions, moduleKeys, modules, permissions, permissionKeys, presets, type CrmPolicy } from "@/lib/auth/crm-access";
+import { emailActions, moduleKeys, modules, permissions, permissionKeys, type CrmPolicy } from "@/lib/auth/crm-access";
+import { builtinProfiles } from "@/lib/auth/access-profiles";
 
-type Member = { id: string; name: string; role: string; policy: CrmPolicy | null; groups: string[]; current: boolean };
+type Member = { id: string; name: string; role: string; policy: CrmPolicy | null; groups: string[]; current: boolean; profileId: string|null; revision: number };
 type Directory = { members: Member[]; groups: { id: string; name: string }[]; owner: boolean; support: boolean };
 
 const endpoint = "/api/settings/team-access";
@@ -30,13 +32,16 @@ export function TeamPermissions({initialMember}:{initialMember?:string}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [detach,setDetach] = useState(false);
+  const selected = data?.members.find(m => m.id === memberId);
   useEffect(() => {
     let active=true;
     void request().then(result => {
       if(!active)return;
       const directory=result as Directory;
       setData(directory);
-      const m=directory.members.find(m=>m.id===initialMember&&!m.current&&m.role!=="owner"&&(directory.owner||m.role!=="admin"));
+      const m=directory.members.find(m=>m.id===initialMember&&!m.current&&m.role!=="owner"&&(directory.owner||(m.role!=="admin"&&!m.profileId)));
+      setDetach(false);
       setMemberId(m?.id??"");setPolicy(m?.policy??null);setGroups(m?.groups??[]);
     }).catch(failure => {if(active)setError(failure.message)});
     return ()=>{active=false};
@@ -44,6 +49,7 @@ export function TeamPermissions({initialMember}:{initialMember?:string}) {
   function choose(id: string) {
     const member = data?.members.find(m => m.id === id);
     setMemberId(id);
+    setDetach(false);
     setPolicy(member?.policy ?? null);
     setGroups(member?.groups ?? []);
     setNotice(""); setError("");
@@ -52,16 +58,27 @@ export function TeamPermissions({initialMember}:{initialMember?:string}) {
     setBusy(true); setError(""); setNotice("");
     try {
       await request(payload);
-      setData(await request() as Directory);
+      const updated = await request() as Directory;
+      if ("name" in payload) {
+        // Preserve o rascunho e a revisão em que ele se baseia.
+        setData(current => current && { ...current, groups: updated.groups });
+        setName("");
+      } else {
+        setData(updated);
+        const next = updated.members.find(m => m.id === memberId);
+        setPolicy(next?.policy ?? null);
+        setGroups(next?.groups ?? []);
+        setDetach(false);
+      }
       setNotice(message);
-      if ("name" in payload) setName("");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Não foi possível salvar.");
     } finally { setBusy(false); }
   }
   return <div className="max-w-4xl space-y-4">
-    <PageHeader variant="featured" icon={ShieldCheck} title="Permissões da equipe"
-      description="Defina quais conversas cada pessoa vê e o que pode fazer no CRM." />
+    <PageHeader variant="featured" icon={ShieldCheck} title="Permissões individuais"
+      description="Configure exceções por pessoa e crie grupos de atendimento."
+      actions={<Link className="text-sm font-semibold text-brand-text" href={data?.owner?"/settings/team?aba=perfis":"/settings/team"}>{data?.owner?"Perfis de acesso":"Equipe"}</Link>} />
     <form className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4" onSubmit={event => {
       event.preventDefault(); void save({ op: "group", name }, "Grupo criado.");
     }}>
@@ -74,22 +91,26 @@ export function TeamPermissions({initialMember}:{initialMember?:string}) {
       <label className="block text-sm">Pessoa da equipe
         <select className={control} value={memberId} onChange={event => choose(event.target.value)} disabled={busy}>
           <option value="">Selecione um membro</option>
-          {data?.members.filter(m => !m.current && m.role !== "owner" && (data.owner || m.role !== "admin")).map(m => (
+          {data?.members.filter(m => !m.current && m.role !== "owner" && (data.owner || (m.role !== "admin" && !m.profileId))).map(m => (
             <option key={m.id} value={m.id}>{m.name}</option>
           ))}
         </select>
       </label>
       {memberId && <>
-        <label className="block text-sm">Aplicar perfil
+        {selected?.profileId && <label className="flex gap-2 rounded-xl border bg-surface p-3 text-sm">
+          <input type="checkbox" checked={detach} onChange={e=>setDetach(e.target.checked)} />
+          Desvincular do perfil ao salvar. Esta pessoa deixará de receber as alterações coletivas.
+        </label>}
+        <label className="block text-sm">Copiar permissões sem vínculo
           <select className={control} value="" onChange={event => {
             if (event.target.value === "legacy") setPolicy(null);
             else {
-              const preset = presets[event.target.value];
+              const preset = builtinProfiles.find(p => p.id === event.target.value && p.id !== "admin")?.policy;
               if (preset) setPolicy(preset);
             }
           }}>
             <option value="">Escolha um perfil para começar</option>
-            {Object.keys(presets).map(profile => <option key={profile}>{profile}</option>)}
+            {builtinProfiles.filter(p => p.id !== "admin").map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             {data?.owner && <option value="legacy">Permissões padrão do papel</option>}
           </select>
         </label>
@@ -155,7 +176,7 @@ export function TeamPermissions({initialMember}:{initialMember?:string}) {
             </fieldset>
           </>
         ) : <p className="text-sm text-text-2">Esta pessoa usa as permissões padrão do papel. Escolha um perfil para personalizar.</p>}
-        <Button type="button" disabled={busy} onClick={() => void save({ op: "member", memberId, policy, groups }, "Permissões atualizadas.")}>Salvar permissões</Button>
+        <Button type="button" disabled={busy || (!!selected?.profileId && !detach)} onClick={() => void save({ op: "member", memberId, policy, groups, revision:selected?.revision, detach }, "Permissões atualizadas.")}>Salvar permissões</Button>
       </>}
     </section>
     {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}

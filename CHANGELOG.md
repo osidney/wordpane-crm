@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 6.11.7
+
+- Em **Configurações → Equipe e acesso**, escolha um dos seis perfis de acesso ou crie modelos personalizados para a empresa. Os usuários existentes conservam seus acessos individuais até a troca.
+- Escolha o perfil ao convidar por link, enviar por e-mail ou cadastrar com senha. Para novos administradores, use o convite por e-mail. Ao trocar de perfil, revise as permissões, os departamentos, os grupos e as conexões.
+- Antes de alterar um modelo compartilhado, confira as pessoas e os convites afetados. O histórico registra quem fez cada alteração.
+- A transferência na Caixa de entrada considera integrantes ativos com permissão para operar o atendimento.
+
 ## 6.11.6
 
 - O quadro do funil exibe a cor escolhida em uma faixa no topo e no fundo suave de cada etapa, inclusive nas que usam emoji. A opção **Cor padrão** restaura a aparência neutra.

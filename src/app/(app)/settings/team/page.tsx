@@ -10,7 +10,7 @@ export default async function TeamSettingsPage() {
   const session = await getSessionOrNull();
   const manage = !!session && hasPermission(session, "managePermissions");
   const connections =
-    session && manage
+    session && manage && session.role !== "owner"
       ? await connectionAccessSettings(session.organizationId)
           .then(({ accounts }) =>
             accounts.map(({ name, channel, restricted, memberIds }) => ({

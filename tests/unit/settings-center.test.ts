@@ -35,8 +35,11 @@ describe("Central de configurações", () => {
       "Notificações",
     );
     expect(findSetting(admin, "/settings/team/permissions", null)?.label).toBe(
-      "Permissões",
+      "Permissões individuais",
     );
+    const owner = centerSections({ modules: true, permissions: true, profiles: true });
+    expect(findSetting(owner, "/settings/team", "perfis")?.label).toBe("Perfis de acesso");
+    expect(admin.flatMap(g=>g.links).some(l=>l.href.endsWith("?aba=perfis"))).toBe(false);
   });
   it("não cria atalhos de administração e canais ausentes", () => {
     const limited = centerSections({ modules: false });

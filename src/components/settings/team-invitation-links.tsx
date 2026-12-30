@@ -7,6 +7,7 @@ import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { ProfileAssignment } from "@/lib/auth/access-profiles";
 import styles from "./team.module.css";
 
 export type LinkInvite = {
@@ -14,6 +15,7 @@ export type LinkInvite = {
   name: string;
   email: string;
   expiresAt: string;
+  assignment?: ProfileAssignment;
 };
 export type IssuedLink = Omit<LinkInvite, "id"> & { url: string };
 export type LinkAction = { invite: LinkInvite; type: "renew" | "revoke" };
@@ -40,9 +42,9 @@ async function updateLink(method: "POST" | "DELETE", body: object) {
   return response;
 }
 
-export async function issueLink(contact: Pick<LinkInvite, "name" | "email"> & { id?: string }): Promise<IssuedLink> {
-  const { id, name, email } = contact;
-  const response = await updateLink("POST", id ? { id } : { name, email });
+export async function issueLink(contact: Pick<LinkInvite, "name" | "email" | "assignment"> & { id?: string }): Promise<IssuedLink> {
+  const { id, name, email, assignment } = contact;
+  const response = await updateLink("POST", id ? { id } : { name, email, assignment });
   const { url, expiresAt } = await response.json();
   return { name, email, url, expiresAt };
 }

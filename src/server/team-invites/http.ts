@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
+import { profileAssignmentSchema } from "@/lib/auth/access-profiles";
 import { AUTH_RATE_LIMIT, checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { mismoOrigen } from "@/server/oauth/puerta";
+import { ProfileError } from "@/server/team/access-profiles";
 import { InvitationError } from "./service";
 
 const identity = {
@@ -11,7 +13,9 @@ const identity = {
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export const invitationId = z.strictObject({ id: z.uuid() });
-export const issueBody = z.union([z.strictObject(identity), invitationId]);
+const enrollment = { ...identity, assignment: profileAssignmentSchema.optional() };
+export const issueBody = z.union([z.strictObject(enrollment), invitationId]);
+export const createBody = z.strictObject({ ...enrollment, password: z.string().min(8).max(128).optional() });
 export const previewBody = z.strictObject({ token });
 export const acceptBody = z.strictObject({
   ...identity,
@@ -25,7 +29,7 @@ export async function invitationResponse(handler: () => Promise<Response>) {
     response = await handler();
   } catch (error) {
     // Nunca enviar o erro cru, pois pode incluir parâmetros da consulta ou dados de acesso.
-    response = error instanceof InvitationError
+    response = error instanceof InvitationError || error instanceof ProfileError
       ? apiError(error.status, error.code, error.message)
       : apiError(500, "internal", "Não foi possível processar o convite. Tente novamente.");
   }

@@ -1,16 +1,28 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { profilePhoto } from "@/server/profile-photo";
 import { scoped } from "@/lib/db/tenant";
 import type { TeamDirectory } from "@/lib/work-queue";
+import { active, canReceiveInboxEmail, emailRecipientFields } from "./access";
 
-export async function teamDirectory(org: string, userId: string, photos=false): Promise<TeamDirectory> {
+export async function teamDirectory(org: string, userId: string, photos=false, mode: "all" | "inbox" = "all"): Promise<TeamDirectory> {
   const { member, user } = schema;
-  const rows = await getDb().select({ id: member.id, name: user.name, userId: user.id })
+  // A caixa também usa o diretório para identificar responsáveis antigos e conceder leitura.
+  const rows = await getDb().select({
+    id: member.id, name: user.name, userId: user.id,
+    ...(mode === "inbox" ? {
+      operator: sql<boolean>`coalesce(${active(org, true)}, false)`,
+      ...emailRecipientFields(org),
+    } : {}),
+  })
     .from(member).innerJoin(user, eq(user.id, member.userId))
     .where(scoped(member.organizationId, org)).orderBy(asc(user.name));
   const images = photos ? await memberPhotos(org,new Set(rows.map(r=>r.id))) : {};
   return { current: rows.find(row => row.userId === userId)?.id ?? "",
+    ...(mode === "inbox" ? {
+      inboxOperators: rows.filter(row => row.operator).map(row => row.id),
+      inboxEmailOperators: rows.filter(row => row.operator && canReceiveInboxEmail(row)).map(row => row.id),
+    } : {}),
     members: rows.map(({id, name}) => ({id, name,...(photos?{photo:images[id]}:{})})) };
 }
 

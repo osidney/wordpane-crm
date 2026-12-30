@@ -3,7 +3,6 @@ import { after } from "next/server";
 import { and, eq, like } from "drizzle-orm";
 import { invitationDelivery } from "@/server/mail/team-links";
 import { sendAccountEmail } from "@/server/mail/smtp";
-import { AsyncLocalStorage } from "node:async_hooks";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { betterAuth } from "better-auth";
@@ -23,33 +22,18 @@ import { isPublicSignupAllowed, needsInstallation } from "@/server/auth/registra
 import { emailLogin } from "@/server/auth/email-login";
 import { nativeLogin } from "@/server/auth/native-login";
 
-/**
- * Contexto interno del proceso: permite que el alta de cuentas de equipo
- * (owner → API) atraviese el gate de registro cerrado. No es alcanzable
- * desde fuera: solo envuelve llamadas server-side.
- */
-const globalForSignup = globalThis as unknown as {
-  __wordpanecrmInternalSignup?: AsyncLocalStorage<boolean>;
-};
-
-// En globalThis: los módulos pueden evaluarse más de una vez (una por ruta en
-// dev) y todas las copias deben compartir el mismo contexto.
-function internalSignupContext(): AsyncLocalStorage<boolean> {
-  if (!globalForSignup.__wordpanecrmInternalSignup) {
-    globalForSignup.__wordpanecrmInternalSignup = new AsyncLocalStorage<boolean>();
-  }
-  return globalForSignup.__wordpanecrmInternalSignup;
-}
-
-export function runInternalSignup<T>(fn: () => Promise<T>): Promise<T> {
-  return internalSignupContext().run(true, fn);
-}
-
-function isInternalSignup(): boolean {
-  return internalSignupContext().getStore() === true;
-}
-
 const RATE_LIMITED_PATHS = new Set(["/sign-in/email", "/sign-up/email"]);
+// Só a instalação e as rotas do CRM controlam proprietários, perfis e convites.
+// O plugin continua responsável pela sessão e pela organização ativa.
+const CRM_MANAGED_PATHS = new Set([
+  "/organization/create",
+  "/organization/delete",
+  "/organization/leave",
+  "/organization/invite-member",
+  "/organization/accept-invitation",
+  "/organization/update-member-role",
+  "/organization/remove-member",
+]);
 
 function createAuth() {
   const env = getEnv();
@@ -94,7 +78,8 @@ function createAuth() {
           return;
         }
         after(async () => {
-          const member = await resolveMembership(user.id);
+          // O convidado pode pedir outra mensagem mesmo antes do primeiro acesso.
+          const member = await resolveMembership(user.id, { includePending: true });
           if (member) await sendAccountEmail({
             org: member.organizationId, to: user.email, name: user.name, url: url.href, kind: "reset",
           }).catch(() => false);
@@ -119,6 +104,11 @@ function createAuth() {
     plugins: [organization({ creatorRole: "owner" }), emailLogin(), nativeLogin(), platformLogin()],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (CRM_MANAGED_PATHS.has(ctx.path)) {
+          throw new APIError("FORBIDDEN", {
+            message: "Gerencie os usuários e perfis nas configurações de equipe do CRM.",
+          });
+        }
         // Rate limit por IP en login/registro (FR-062): 10 / 10 min → 429.
         if (RATE_LIMITED_PATHS.has(ctx.path)) {
           const ip = clientIp(ctx.headers);
@@ -139,12 +129,12 @@ function createAuth() {
         // Registro público cerrado tras la primera organización (FR-060).
         if (ctx.path === "/sign-up/email") {
           const token = process.env.SETUP_TOKEN;
-          if (token && !isInternalSignup() && (await needsInstallation())) {
+          if (token && (await needsInstallation())) {
             const digest = (value: string) => createHash("sha256").update(value).digest();
             if (!timingSafeEqual(digest(token), digest(ctx.headers?.get("x-setup-token") ?? "")))
               throw new APIError("FORBIDDEN", { message: "Código de instalação inválido." });
           }
-          if (!isInternalSignup() && !(await isPublicSignupAllowed())) {
+          if (!(await isPublicSignupAllowed())) {
             throw new APIError("FORBIDDEN", {
               message:
                 "O cadastro está encerrado. Esta instalação já tem uma empresa.",

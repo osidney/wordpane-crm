@@ -26,6 +26,8 @@ export function Assignment({
     [error, setError] = useState("");
   const [transfer, setTransfer] = useState<{ target: string; readOnly: boolean } | null>(null);
   const [summary, setSummary] = useState("");
+  const available = email ? team.inboxEmailOperators ?? team.inboxOperators : team.inboxOperators;
+  const operators = available && new Set(available);
   const assignee = fullWidth && team.members.find((member) => member.id === owner);
   const recipient = team.members.find((member) => member.id === transfer?.target);
 
@@ -93,7 +95,7 @@ export function Assignment({
       <select
         className={fullWidth ? "h-10 w-full truncate rounded-lg border bg-card pr-6 " + (assignee ? "pl-11" : "pl-3") : "w-full truncate rounded-lg border bg-background px-1 py-1.5"}
         aria-label="Responsável pelo atendimento"
-        disabled={busy && !transfer}
+        disabled={!!transfer || busy || (operators && !operators.has(team.current))}
         value={owner ?? ""}
         onChange={(e) => {
           const value = e.target.value;
@@ -102,8 +104,8 @@ export function Assignment({
         }}
       >
         <option value="">Sem responsável</option>
-        {team.members.map((member) => (
-          <option key={member.id} value={member.id}>
+        {team.members.filter(member => !operators || operators.has(member.id) || member.id === owner).map((member) => (
+          <option key={member.id} value={member.id} disabled={operators && !operators.has(member.id)}>
             {member.id === team.current && !owner ? "Assumir atendimento" : member.name}
           </option>
         ))}

@@ -63,6 +63,7 @@ export default async function SettingsLayout({ children }: Readonly<{ children: 
       </header>
       <div className={styles.layout}>
         <SettingsNav
+          profiles={session?.role==="owner"}
           permissions={!!session&&hasPermission(session,"managePermissions")}
           dataTools={!!session&&canUseModule(session,"contacts")}
           calendar={agendaEnabled()}

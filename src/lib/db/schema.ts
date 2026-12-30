@@ -102,6 +102,15 @@ export const organization = pgTable("organization", {
   metadata: text("metadata"),
 });
 
+export const crmAccessProfile = pgTable("crm_access_profile", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  policy: jsonb("policy").notNull(),
+  version: integer("version").notNull().default(1),
+}, p => [uniqueIndex("crm_profile_name").on(p.organizationId, sql`lower(${p.name})`)]);
+
 export const member = pgTable("member", {
   menuOrder: text("menu_order").array().notNull().default(sql`'{}'::text[]`),
   id: text("id").primaryKey(),
@@ -113,6 +122,8 @@ export const member = pgTable("member", {
     .references(() => user.id, { onDelete: "cascade" }),
   role: text("role").notNull().default("member"),
   teamInvitationPending: boolean("team_invitation_pending").notNull().default(false),
+  crmProfileId: text("crm_profile_id"),
+  crmAccessRevision: integer("crm_access_revision").notNull().default(1),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (m) => [
   unique("member_org_id").on(m.organizationId, m.id),

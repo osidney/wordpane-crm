@@ -43,9 +43,12 @@ export async function saveConnectionAccess(org:string,input:{key:string;restrict
   if (!(await connections(org)).some(account=>account.key===input.key)) return false;
   const pg=getSql();
   return pg.begin(async tx=>{
+    // Um editor aberto antes da mudança de canais precisa rever a seleção.
+    await tx`select id from organization where id=${org} for no key update`;
     await tx`select pg_advisory_xact_lock(hashtextextended(${org+":"+input.key},0))`;
     if (!input.restricted) {
       await tx`delete from crm_connection_access where organization_id=${org} and connection_key=${input.key}`;
+      await tx`update member set crm_access_revision=crm_access_revision+1 where organization_id=${org} and role<>'owner'`;
       return true;
     }
     const ids=[...new Set(input.memberIds)];
@@ -56,6 +59,7 @@ export async function saveConnectionAccess(org:string,input:{key:string;restrict
     await tx`delete from crm_connection_user where organization_id=${org} and connection_key=${input.key}`;
     if (ids.length) await tx`insert into crm_connection_user(organization_id,connection_key,member_id)
       select ${org},${input.key},m.id from member m where m.organization_id=${org} and m.id=any(${tx.array(ids)}::text[])`;
+    await tx`update member set crm_access_revision=crm_access_revision+1 where organization_id=${org} and role<>'owner'`;
     return true;
   });
 }

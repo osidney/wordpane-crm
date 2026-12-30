@@ -9,7 +9,10 @@ import {
   ShieldCheck,
   Network,
   Search,
-  KeyRound,
+  Plus,
+  History,
+  Pencil,
+  LockKeyhole,
   MailPlus,
   Link2,
   RefreshCw,
@@ -28,7 +31,6 @@ import { MemberActivity } from "./member-activity";
 import styles from "./team.module.css";
 import {
   inviteDate,
-  issueLink,
   listLinkInvites,
   IssuedLinkDialog,
   LinkConfirmation,
@@ -37,7 +39,14 @@ import {
   type LinkAction,
 } from "./team-invitation-links";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useSearchParams } from "next/navigation";
+import { AccessProfiles, ProfileEditor, ProfileIcon } from "./access-profiles";
+import { AssignProfile } from "./assign-profile";
+import type {
+  AccessProfile,
+  ProfileDirectory,
+  ProfileMember,
+} from "@/lib/auth/access-profiles";
 
 type Member = {
   id: string;
@@ -54,7 +63,19 @@ type Directory = {
   smtpEnabled: boolean;
   canManage: boolean;
 };
-type Mode = "link" | "invite" | "manual";
+type FormView =
+  | {
+      type: "profile";
+      base: AccessProfile | null;
+      duplicate: boolean;
+      snapshot: ProfileDirectory;
+    }
+  | {
+      type: "person";
+      member?: ProfileMember;
+      initial?: string;
+      snapshot: ProfileDirectory;
+    };
 
 type Connection = {
   name: string;
@@ -70,22 +91,27 @@ export function TeamClient({
   connections?: Connection[];
 }) {
   const [directory, setDirectory] = useState<Directory>();
-  const [mode, setMode] = useState<Mode>("link");
   const [links, setLinks] = useState<LinkInvite[]>([]);
   const [linkError, setLinkError] = useState(false);
   const [issued, setIssued] = useState<IssuedLink>();
   const [confirm, setConfirm] = useState<LinkAction>();
   const request = useRef(0);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [tempPassword, setTempPassword] = useState("");
-  const [created, setCreated] = useState<{
-    email: string;
-    password: string;
-  } | null>(null);
+
+  const [data, setData] = useState<ProfileDirectory>();
+  const [loadError, setLoadError] = useState(false);
+  const [profileId, selectProfile] = useState("support");
+  const [form, setForm] = useState<FormView>();
+  const [selected, view] = useState<Member>();
+  const [query, search] = useState("");
+  const [role, filter] = useState("");
+  const route = useSearchParams().get("aba");
+  const section = directory?.canManage ? route : null;
+  const invites = section === "convites";
+  const profiles = section === "perfis";
+  const history = section === "historico";
+  const listing = !profiles && !history;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [saving, setSaving] = useState(false);
   const [resending, setResending] = useState("");
 
   const refetch = useCallback(async () => {
@@ -100,22 +126,39 @@ export function TeamClient({
     }
     const team: Directory = await res.json();
     if (request.current !== current) return;
-    setDirectory(team);
     if (!team.canManage) {
+      setForm(undefined);
       setIssued(undefined);
       setConfirm(undefined);
     }
-    const invitations = team.canManage
-      ? await listLinkInvites().catch(() => null)
-      : [];
+    const [invitations, directory] = team.canManage
+      ? await Promise.all([
+          listLinkInvites().catch(() => null),
+          fetch("/api/settings/access-profiles", { cache: "no-store" })
+            .then(async (res) =>
+              res.ok ? ((await res.json()) as ProfileDirectory) : undefined,
+            )
+            .catch(() => undefined),
+        ])
+      : ([[], undefined] as const);
     if (request.current !== current) return;
+    // Exiba usuários e perfis juntos, sem mostrar "Membro" durante a consulta.
+    setDirectory(team);
     setLinkError(invitations === null);
-    if (invitations) setLinks(invitations);
+    setLinks(invitations ? [...invitations] : []);
+    setLoadError(team.canManage && !directory);
+    setData(directory);
   }, []);
 
   useEffect(() => {
     void refetch();
   }, [refetch]);
+
+  // Inclui navegação pela barra de configurações e pelos botões do navegador.
+  useEffect(() => {
+    setForm(undefined);
+    view(undefined);
+  }, [route]);
 
   useEffect(() => {
     if (!directory?.canManage) return;
@@ -123,86 +166,6 @@ export function TeamClient({
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [directory?.canManage, refetch]);
-
-  const invitation = mode === "invite";
-  const manual = mode === "manual";
-
-  function generatePassword() {
-    const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    const bytes = new Uint32Array(14);
-    crypto.getRandomValues(bytes);
-    setTempPassword(
-      Array.from(bytes, (value) => alphabet[value % alphabet.length]).join(""),
-    );
-  }
-
-  async function create(event: React.FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setNotice("");
-    setCreated(null);
-    try {
-      if (mode === "link") {
-        const link = await issueLink({
-          name: name.trim(),
-          email: email.trim().toLowerCase(),
-        });
-        reset();
-        show(false);
-        setIssued(link);
-        pending(true);
-        search("");
-        filter("");
-        await refetch();
-        return;
-      }
-      const res = await fetch("/api/settings/team", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name,
-          email,
-          password: invitation ? undefined : tempPassword,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok)
-        throw new Error(
-          data.error?.message ?? "Não foi possível criar a conta.",
-        );
-      pending(invitation);
-      search("");
-      filter("");
-      if (!invitation) setCreated({ email, password: tempPassword });
-      if (data.delivery === "failed") {
-        setError(
-          invitation
-            ? "Conta criada. O SMTP não aceitou o convite. Confira a configuração e reenvie pela lista de membros."
-            : "Conta criada. O SMTP não aceitou o e-mail de boas-vindas.",
-        );
-      } else if (data.delivery === "accepted") {
-        setNotice(
-          invitation
-            ? "Convite aceito pelo servidor SMTP."
-            : "E-mail de boas-vindas aceito pelo servidor SMTP.",
-        );
-      }
-      if (invitation) show(false);
-      setName("");
-      setEmail("");
-      setTempPassword("");
-      await refetch();
-    } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Não foi possível criar a conta.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function resend(member: Member) {
     setResending(member.id);
@@ -231,52 +194,124 @@ export function TeamClient({
     }
   }
 
-  const [open, show] = useState(false);
-  const [selected, view] = useState<Member>();
-  const [invites, pending] = useState(false);
-  const [query, search] = useState("");
-  const [role, filter] = useState("");
   const members = directory?.members ?? [];
+  const memberDetails = new Map(data?.members.map((m) => [m.id, m]));
+  const profileOf = (id?: string | null) =>
+    data?.profiles.find((p) => p.id === id);
   const active = members.filter((m) => !m.invitationPending);
-  const visibleLinks = directory?.canManage ? links : [];
-  const inviteCount = members.length - active.length + visibleLinks.length;
-  const matchingLinks = invites && (!role || role === "member")
-    ? visibleLinks.filter((link) => menuMatches(link.name + " " + link.email, query))
+  const inviteCount = members.length - active.length + links.length;
+  const profileKey = (m: Member) => {
+    const item = memberDetails.get(m.id);
+    return item?.profileId ?? (item?.policy ? "individual" : m.role);
+  };
+  const matchingLinks = invites
+    ? links.filter(
+        (link) =>
+          (!role || role === (link.assignment?.profileId ?? "member")) &&
+          menuMatches(link.name + " " + link.email, query),
+      )
     : [];
   const results = members.filter(
     (m) =>
-      invites === m.invitationPending &&
-      (!role || m.role === role) &&
+      m.invitationPending === invites &&
+      (!role || role === profileKey(m)) &&
       menuMatches(m.name + " " + m.email, query),
   );
   const access = (m: Member) =>
-    connections?.filter(
-      (c) => m.role === "owner" || !c.restricted || c.memberIds.includes(m.id),
-    );
-  const count = (m: Member) => {
-    const n = access(m)?.length;
-    return n === undefined
-      ? "—"
-      : n === 0
-        ? "Nenhuma"
-        : n === connections?.length
-          ? "Todas"
-          : n + " " + (n === 1 ? "conexão" : "conexões");
-  };
+    data
+      ? data.connections.filter(
+          (c) =>
+            m.role === "owner" ||
+            !c.restricted ||
+            memberDetails.get(m.id)?.connections.includes(c.key),
+        )
+      : connections?.filter(
+          (c) =>
+            m.role === "owner" || !c.restricted || c.memberIds.includes(m.id),
+        );
   const roleName = (m: Member) =>
-    m.role === "owner"
+    profileOf(profileKey(m))?.name ??
+    (m.role === "owner"
       ? "Proprietário"
-      : m.role === "admin"
-        ? "Administrador"
-        : "Membro";
+      : profileKey(m) === "individual"
+        ? "Individual"
+        : m.role === "admin"
+          ? "Administrador"
+          : "Membro");
   function reset() {
-    setCreated(null);
     setError("");
     setNotice("");
-    setName("");
-    setEmail("");
-    setTempPassword("");
-    setMode("link");
+  }
+  function switchTab(aba: string, byProfile = "") {
+    const path = aba ? "/settings/team?aba=" + aba : "/settings/team";
+    window.history.pushState(null, "", path);
+    setForm(undefined);
+    view(undefined);
+    search("");
+    filter(byProfile);
+    reset();
+  }
+  function add(initial?: string, member?: ProfileMember) {
+    if (!data) return;
+    reset();
+    view(undefined);
+    setForm({ type: "person", member, initial, snapshot: data });
+  }
+  function editProfile(base: AccessProfile | null, duplicate: boolean) {
+    if (!data) return;
+    reset();
+    setForm({ type: "profile", base, duplicate, snapshot: data });
+  }
+  function rememberProfile(profile: AccessProfile) {
+    selectProfile(profile.id);
+    setData(
+      (old) =>
+        old && {
+          ...old,
+          profiles: [
+            ...old.profiles.filter((p) => p.id !== profile.id),
+            profile,
+          ],
+        },
+    );
+  }
+  if (form && directory?.canManage) {
+    const close = () => {
+      setForm(undefined);
+      void refetch();
+    };
+    if (form.type === "profile")
+      return (
+        <ProfileEditor
+          data={form.snapshot}
+          base={form.base}
+          duplicate={form.duplicate}
+          onCancel={close}
+          onSaved={(p) => {
+            rememberProfile(p);
+            switchTab("perfis");
+            setNotice("Perfil " + p.name + " salvo.");
+            void refetch();
+          }}
+        />
+      );
+    return (
+      <AssignProfile
+        data={form.snapshot}
+        smtpEnabled={directory.smtpEnabled}
+        member={form.member}
+        initialProfileId={form.initial}
+        onCancel={close}
+        onProfileCreated={rememberProfile}
+        onSuccess={(result) => {
+          switchTab(result.invites ? "convites" : "");
+          setIssued(result.issued);
+          setError(result.error ?? "");
+          setNotice(result.notice ?? "");
+          void refetch();
+        }}
+      />
+    );
   }
   function messages() {
     return (
@@ -294,270 +329,379 @@ export function TeamClient({
       </>
     );
   }
+
   return (
     <>
       <PageHeader
         variant="featured"
         icon={Users}
-        title="Equipe"
-        description="Gerencie os usuários, convites e acessos da empresa."
+        title="Equipe e acesso"
+        description="Escolha o que cada pessoa pode ver e fazer no CRM."
         actions={
-          <>
-            {manage && (
-              <Link
-                className={buttonVariants({ variant: "outline" })}
-                href="/settings/team/permissions"
-              >
-                <ShieldCheck size={16} />
-                Permissões
-              </Link>
-            )}
-            {directory?.canManage && (
-              <Button
-                onClick={() => {
-                  reset();
-                  show(true);
-                }}
-              >
-                <UserPlus size={16} />
-                Adicionar à equipe
-              </Button>
-            )}
-          </>
-        }
-      />
-      {!directory && (
-        <div role="status">
-          {error ? (
+          directory?.canManage && data ? (
             <>
-              {messages()}
               <Button
                 variant="outline"
-                onClick={() => {
-                  setError("");
-                  void refetch();
-                }}
+                onClick={() => editProfile(null, false)}
               >
-                Tentar novamente
+                <Plus size={16} />
+                Novo perfil
+              </Button>
+              <Button onClick={() => add(profiles ? profileId : undefined)}>
+                <UserPlus size={16} />
+                Adicionar usuário
               </Button>
             </>
-          ) : (
-            "Carregando equipe…"
-          )}
+          ) : undefined
+        }
+      />
+      {!directory && !error && <p role="status">Carregando equipe…</p>}
+      {!selected && messages()}
+      {((!directory && error) || loadError) && (
+        <div className="flex flex-wrap items-center gap-3 text-sm" role="alert">
+          {loadError &&
+            "Não foi possível carregar os perfis. Verifique a conexão antes de alterar acessos."}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              reset();
+              void refetch();
+            }}
+          >
+            Tentar novamente
+          </Button>
         </div>
       )}
       {directory && (
         <>
-          <div className={styles.metrics}>
-            <div>
-              <span>
-                <Users size={18} />
-                Membros ativos
-              </span>
-              <strong>{active.length}</strong>
-              <small>Sem convites pendentes</small>
-            </div>
-            <div>
-              <span>
-                <MailPlus size={18} />
-                Convites
-              </span>
-              <strong>{inviteCount}</strong>
-              <small>Aguardando aceite</small>
-            </div>
-            <div>
-              <span>
-                <ShieldCheck size={18} />
-                Administradores
-              </span>
-              <strong>
-                {
-                  active.filter((m) => m.role === "owner" || m.role === "admin")
-                    .length
-                }
-              </strong>
-              <small>Inclui o proprietário</small>
-            </div>
-            {manage ? (
-              <div>
-                <span>
-                  <Network size={18} />
-                  Conexões
-                </span>
-                <strong>{connections?.length ?? "—"}</strong>
-                <small>
-                  {connections
-                    ? "Configuráveis na equipe"
-                    : "Consulta indisponível"}
-                </small>
-              </div>
-            ) : (
-              <div>
-                <span>
-                  <Users size={18} />
-                  Membros
-                </span>
-                <strong>
-                  {active.filter((m) => m.role === "member").length}
-                </strong>
-                <small>Sem papel administrativo</small>
-              </div>
-            )}
-          </div>
           <nav
             className="wp-section-tabs flex-wrap"
             aria-label="Seções da equipe"
           >
-            <button aria-pressed={!invites} onClick={() => pending(false)}>
-              Membros <Badge variant="secondary">{active.length}</Badge>
+            <button
+              aria-pressed={listing && !invites}
+              onClick={() => switchTab("")}
+            >
+              <Users size={16} />
+              Usuários <Badge variant="secondary">{active.length}</Badge>
             </button>
-            <button aria-pressed={invites} onClick={() => pending(true)}>
-              Convites <Badge variant="secondary">{inviteCount}</Badge>
-            </button>
+            {directory.canManage && (
+              <button
+                aria-pressed={profiles}
+                onClick={() => switchTab("perfis")}
+              >
+                <ShieldCheck size={16} />
+                Perfis de acesso{" "}
+                {data && (
+                  <Badge variant="secondary">{data.profiles.length}</Badge>
+                )}
+              </button>
+            )}
+            {directory.canManage && (
+              <button
+                aria-pressed={invites}
+                onClick={() => switchTab("convites")}
+              >
+                <MailPlus size={16} />
+                Convites <Badge variant="secondary">{inviteCount}</Badge>
+              </button>
+            )}
+            {directory.canManage && (
+              <button
+                aria-pressed={history}
+                onClick={() => switchTab("historico")}
+              >
+                <History size={16} />
+                Histórico
+              </button>
+            )}
             {manage && (
-              <Link href="/settings/team/connections">Acesso às conexões</Link>
+              <Link href="/settings/team/connections">
+                <Network size={16} />
+                Conexões
+              </Link>
+            )}
+            {manage && !directory.canManage && (
+              <Link href="/settings/team/permissions">
+                Permissões individuais
+              </Link>
             )}
           </nav>
-          <div className={styles.filters}>
-            <label>
-              <Search size={16} />
-              <Input
-                className="pl-9"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-                aria-label="Buscar nome ou e-mail"
-                placeholder="Buscar nome ou e-mail"
-              />
-            </label>
-            <select
-              aria-label="Filtrar por perfil"
-              value={role}
-              onChange={(e) => filter(e.target.value)}
-            >
-              <option value="">Todos os perfis</option>
-              <option value="owner">Proprietário</option>
-              <option value="admin">Administrador</option>
-              <option value="member">Membro</option>
-            </select>
-          </div>
-          {!open && !selected && messages()}
-          {directory.canManage && linkError && (
-            <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
-              Não foi possível atualizar os convites por link.
-              <Button variant="outline" size="sm" onClick={() => void refetch()}>
-                Tentar novamente
-              </Button>
-            </div>
+          {profiles && data && (
+            <AccessProfiles
+              data={data}
+              selected={profileId}
+              onSelect={selectProfile}
+              onEdit={editProfile}
+              onUse={add}
+              onMembers={(id) => switchTab("", id)}
+            />
           )}
-          <div className={styles.table}>
-            <div aria-hidden className={styles.row + " " + styles.head} data-invites={invites}>
-              <span>Usuário</span>
-              <span>Perfil</span>
-              <span>{invites ? "Validade" : manage ? "Conexões" : "Cadastro"}</span>
-              <span>{invites ? "Convite" : "Status"}</span>
-              <span />
-            </div>
-            {matchingLinks.map((link) => (
-              <div key={link.id} className={styles.row} data-invites="true">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className={styles.linkIcon}><Link2 size={17} aria-hidden /></span>
-                  <div className="min-w-0">
-                    <p className="font-semibold">{link.name}</p>
-                    <p className="mt-1 text-xs text-text-2">{link.email}</p>
+          {history && data && (
+            <section className={styles.table}>
+              <div className={styles.filters}>
+                <h2>Histórico de acessos</h2>
+                <span className="text-xs text-text-2">
+                  Últimas 100 alterações
+                </span>
+              </div>
+              {!data.history.length && (
+                <p role="status" className="p-5 text-sm text-text-2">
+                  Ainda não há alterações de perfil registradas.
+                </p>
+              )}
+              {data.history.map((item) => (
+                <div className={styles.event} key={item.id}>
+                  <ShieldCheck size={18} aria-hidden />
+                  <div>
+                    <strong>{item.description}</strong>
+                    <p className="text-xs text-text-2">{item.actor}</p>
                   </div>
+                  <time dateTime={item.createdAt}>
+                    {new Date(item.createdAt).toLocaleString("pt-BR")}
+                  </time>
                 </div>
-                <span data-key="Perfil">Membro</span>
-                <span data-key="Validade">
-                  <time dateTime={link.expiresAt}>{inviteDate(link.expiresAt)}</time>
-                </span>
-                <span data-key="Convite">
-                  <Badge variant="warning" className="gap-1"><Clock size={13} />Por link</Badge>
-                </span>
-                <div className={styles.linkActions} role="group" aria-label={"Convite de " + link.name}>
+              ))}
+            </section>
+          )}
+          {listing && (
+            <div className={styles.table}>
+              <div className={styles.filters}>
+                <h2>{invites ? "Convites pendentes" : "Minha equipe"}</h2>
+                <label>
+                  <Search size={16} />
+                  <Input
+                    className="pl-9"
+                    value={query}
+                    onChange={(e) => search(e.target.value)}
+                    aria-label="Buscar nome ou e-mail"
+                    placeholder="Buscar nome ou e-mail"
+                  />
+                </label>
+                <select
+                  aria-label="Filtrar por perfil"
+                  value={role}
+                  onChange={(e) => filter(e.target.value)}
+                >
+                  <option value="">Todos os perfis</option>
+                  <option value="owner">Proprietário</option>
+                  {data ? (
+                    data.profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="admin">Administrador</option>
+                  )}
+                  {data && (
+                    <option value="individual">Permissões individuais</option>
+                  )}
+                  <option value="member">Membro</option>
+                </select>
+              </div>
+              {directory.canManage && linkError && (
+                <div
+                  className="flex flex-wrap items-center gap-2 p-3 text-sm"
+                  role="alert"
+                >
+                  Não foi possível atualizar os convites por link.
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-haspopup="dialog"
-                    onClick={() => setConfirm({ type: "renew", invite: link })}
+                    onClick={() => void refetch()}
                   >
-                    <RefreshCw size={14} /> Gerar novo link
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-danger-text hover:bg-danger-tint hover:text-danger-text"
-                    aria-haspopup="dialog"
-                    onClick={() => setConfirm({ type: "revoke", invite: link })}
-                  >
-                    <Unlink size={14} /> Revogar
+                    Tentar novamente
                   </Button>
                 </div>
+              )}
+
+              <div
+                aria-hidden
+                className={styles.row + " " + styles.head}
+                data-invites={invites}
+              >
+                <span>Usuário</span>
+                <span>Perfil</span>
+                <span>
+                  {invites ? "Validade" : data ? "Departamento" : "Cadastro"}
+                </span>
+                <span>{invites ? "Convite" : "Status"}</span>
+                <span>Ações</span>
               </div>
-            ))}
-            {results.map((member) => (
-              <div key={member.id} className={styles.row} data-invites={invites}>
-                <div className="flex min-w-0 items-center gap-3">
-                  <ContactAvatar
-                    src={member.photo}
-                    name={member.name}
-                    seed={member.id}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <p className="font-semibold">{member.name}</p>
-                    <p className="mt-1 text-xs text-text-2">{member.email}</p>
+              {matchingLinks.map((link) => (
+                <div key={link.id} className={styles.row} data-invites="true">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className={styles.linkIcon}>
+                      <Link2 size={17} aria-hidden />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold">{link.name}</p>
+                      <p className="mt-1 text-xs text-text-2">{link.email}</p>
+                    </div>
+                  </div>
+                  <span data-key="Perfil">
+                    {link.assignment
+                      ? (profileOf(link.assignment.profileId)?.name ??
+                        "Perfil vinculado")
+                      : "Membro"}
+                  </span>
+                  <span data-key="Validade">
+                    <time dateTime={link.expiresAt}>
+                      {inviteDate(link.expiresAt)}
+                    </time>
+                  </span>
+                  <span data-key="Convite">
+                    <Badge variant="warning" className="gap-1">
+                      <Clock size={13} />
+                      Por link
+                    </Badge>
+                  </span>
+                  <div
+                    className={styles.linkActions}
+                    role="group"
+                    aria-label={"Convite de " + link.name}
+                  >
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-haspopup="dialog"
+                      onClick={() =>
+                        setConfirm({ type: "renew", invite: link })
+                      }
+                    >
+                      <RefreshCw size={14} /> Gerar novo link
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-danger-text hover:bg-danger-tint hover:text-danger-text"
+                      aria-haspopup="dialog"
+                      onClick={() =>
+                        setConfirm({ type: "revoke", invite: link })
+                      }
+                    >
+                      <Unlink size={14} /> Revogar
+                    </Button>
                   </div>
                 </div>
-                <span data-key="Perfil">{roleName(member)}</span>
-                <span data-key={invites ? "Validade" : manage ? "Conexões" : "Cadastro"}>
-                  {invites
-                    ? "—"
-                    : manage
-                      ? count(member)
-                      : new Date(member.createdAt).toLocaleDateString("pt-BR")}
-                </span>
-                <span data-key={invites ? "Convite" : "Status"}>
-                  <Badge
-                    className="gap-1"
-                    variant={member.invitationPending ? "warning" : "success"}
-                  >
-                    {member.invitationPending ? (
-                      <>
-                        <MailPlus size={13} />
-                        E-mail
-                      </>
-                    ) : (
-                      <>
-                        <CircleCheck size={13} />
-                        Ativo
-                      </>
-                    )}
-                  </Badge>
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-haspopup="dialog"
-                  aria-label={"Gerenciar " + member.name}
-                  onClick={() => {
-                    reset();
-                    view(member);
-                  }}
+              ))}
+              {results.map((member) => (
+                <div
+                  key={member.id}
+                  className={styles.row}
+                  data-invites={invites}
                 >
-                  <Ellipsis size={18} />
-                </Button>
-              </div>
-            ))}
-            {!results.length && !matchingLinks.length && !(invites && linkError) && (
-              <p role="status" className="p-8 text-center text-sm text-text-2">
-                {query || role
-                  ? "Nenhum resultado com esses filtros."
-                  : invites
-                    ? "Nenhum convite pendente."
-                    : "Nenhum membro ativo."}
-              </p>
-            )}
-          </div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ContactAvatar
+                      src={member.photo}
+                      name={member.name}
+                      seed={member.id}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-semibold">{member.name}</p>
+                      <p className="mt-1 text-xs text-text-2">{member.email}</p>
+                    </div>
+                  </div>
+                  <span data-key="Perfil" className={styles.profileName}>
+                    {profileOf(profileKey(member)) && (
+                      <ProfileIcon profile={profileOf(profileKey(member))!} />
+                    )}
+                    {roleName(member)}
+                  </span>
+                  <span
+                    data-key={
+                      invites ? "Validade" : data ? "Departamento" : "Cadastro"
+                    }
+                  >
+                    {invites
+                      ? "—"
+                      : data
+                        ? data.departments
+                            .filter((d) =>
+                              memberDetails
+                                .get(member.id)
+                                ?.departments.includes(d.id),
+                            )
+                            .map((d) => d.name)
+                            .join(", ") || "—"
+                        : new Date(member.createdAt).toLocaleDateString(
+                            "pt-BR",
+                          )}
+                  </span>
+                  <span data-key={invites ? "Convite" : "Status"}>
+                    <Badge
+                      className="gap-1"
+                      variant={member.invitationPending ? "warning" : "success"}
+                    >
+                      {member.invitationPending ? (
+                        <>
+                          <MailPlus size={13} />
+                          E-mail
+                        </>
+                      ) : (
+                        <>
+                          <CircleCheck size={13} />
+                          Ativo
+                        </>
+                      )}
+                    </Badge>
+                  </span>
+                  <div className={styles.userActions}>
+                    {data &&
+                      directory.canManage &&
+                      member.editable &&
+                      memberDetails.has(member.id) && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            add(undefined, memberDetails.get(member.id))
+                          }
+                        >
+                          <Pencil size={14} />
+                          Alterar perfil
+                        </Button>
+                      )}
+                    {member.role === "owner" && (
+                      <span className="flex items-center gap-1 text-xs text-text-2">
+                        <LockKeyhole size={13} />
+                        Protegido
+                      </span>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-haspopup="dialog"
+                      aria-label={"Gerenciar " + member.name}
+                      onClick={() => {
+                        reset();
+                        view(member);
+                      }}
+                    >
+                      <Ellipsis size={18} />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              {!results.length &&
+                !matchingLinks.length &&
+                !(invites && linkError) && (
+                  <p
+                    role="status"
+                    className="p-8 text-center text-sm text-text-2"
+                  >
+                    {query || role
+                      ? "Nenhum resultado com esses filtros."
+                      : invites
+                        ? "Nenhum convite pendente."
+                        : "Nenhum membro ativo."}
+                  </p>
+                )}
+            </div>
+          )}
           {directory.canManage && confirm && (
             <LinkConfirmation
               action={confirm}
@@ -567,7 +711,9 @@ export function TeamClient({
                 setConfirm(undefined);
                 setIssued(link);
                 if (!link) {
-                  setLinks((items) => items.filter((item) => item.id !== confirm.invite.id));
+                  setLinks((items) =>
+                    items.filter((item) => item.id !== confirm.invite.id),
+                  );
                   setNotice("Convite revogado.");
                 }
                 void refetch();
@@ -575,7 +721,10 @@ export function TeamClient({
             />
           )}
           {directory.canManage && issued && (
-            <IssuedLinkDialog link={issued} onClose={() => setIssued(undefined)} />
+            <IssuedLinkDialog
+              link={issued}
+              onClose={() => setIssued(undefined)}
+            />
           )}
           {selected && (
             <CrmDialog
@@ -602,7 +751,7 @@ export function TeamClient({
                   Cadastro em{" "}
                   {new Date(selected.createdAt).toLocaleDateString("pt-BR")}
                 </p>
-                {connections && (
+                {(connections || data) && (
                   <section className="grid gap-2 rounded-xl border p-3">
                     <h3 className="font-semibold">Conexões permitidas</h3>
                     {access(selected)?.map((c, i) => (
@@ -635,7 +784,7 @@ export function TeamClient({
                           }
                         >
                           <ShieldCheck size={16} />
-                          Permissões
+                          Permissões individuais
                         </Link>
                       )}
                       <Link
@@ -660,162 +809,6 @@ export function TeamClient({
                     )}
                 </div>
               </div>
-            </CrmDialog>
-          )}
-          {open && directory.canManage && (
-            <CrmDialog
-              icon={UserPlus}
-              title="Adicionar à equipe"
-              busy={saving}
-              onClose={() => {
-                show(false);
-                reset();
-              }}
-              description={
-                mode === "link"
-                  ? "A pessoa convidada confere seus dados e cria a própria senha."
-                  : invitation
-                    ? "Convide a pessoa por e-mail para que ela defina a senha."
-                    : "Crie a conta e compartilhe a senha temporária diretamente com a pessoa."
-              }
-            >
-              <form className="space-y-4" onSubmit={create}>
-                {!created && (
-                  <>
-                    <div className={styles.methods} role="group" aria-label="Forma de criar a conta">
-                      {([
-                        ["link", "Convite por link", Link2],
-                        ["invite", "Convite por e-mail", MailPlus],
-                        ["manual", "Senha temporária", KeyRound],
-                      ] as const).map(([key, label, Icon]) =>
-                        key !== "invite" || directory.smtpEnabled ? (
-                          <Button
-                            key={key}
-                            type="button"
-                            variant="outline"
-                            aria-pressed={mode === key}
-                            disabled={saving}
-                            onClick={() => { setError(""); setMode(key); }}
-                          >
-                            <Icon size={16} aria-hidden /> {label}
-                          </Button>
-                        ) : null,
-                      )}
-                    </div>
-                    {mode === "link" && (
-                      <div className={styles.linkHint}>
-                        <Clock size={17} aria-hidden />
-                        <p>
-                          <strong>Uso único · 48 horas</strong>
-                          Envie o link apenas à pessoa convidada. Ela poderá editar o nome e o e-mail antes de entrar como membro.
-                        </p>
-                      </div>
-                    )}
-                    {manual && !directory.smtpEnabled && (
-                      <p className="text-sm text-muted-foreground">
-                        <Link className="font-medium text-brand-text hover:underline" href="/settings/smtp">
-                          Configurar SMTP
-                        </Link>{" "}
-                        para enviar convites e e-mails de boas-vindas.
-                      </p>
-                    )}
-                    <fieldset className="space-y-4" disabled={saving}>
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="team-name">Nome</Label>
-                          <Input
-                            id="team-name"
-                            required
-                            maxLength={120}
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="team-email">E-mail</Label>
-                          <Input
-                            id="team-email"
-                            type="email"
-                            maxLength={254}
-                            required
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                          />
-                        </div>
-                      </div>
-                      {manual && (
-                        <div className="space-y-2">
-                          <Label htmlFor="team-password">
-                            Senha temporária
-                          </Label>
-                          <div className="flex gap-2">
-                            <Input
-                              id="team-password"
-                              autoComplete="new-password"
-                              minLength={8}
-                              maxLength={128}
-                              required
-                              value={tempPassword}
-                              onChange={(e) => setTempPassword(e.target.value)}
-                              placeholder="Mínimo de 8 caracteres"
-                            />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={generatePassword}
-                            >
-                              Gerar
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </fieldset>
-                  </>
-                )}
-                {created && (
-                  <div className="rounded-lg border border-success-soft bg-success-tint p-3 text-sm text-success-text">
-                    <p className="font-medium">Conta criada</p>
-                    <p className="mt-1 break-all">
-                      Salve os dados agora. <code>{created.email}</code> · senha{" "}
-                      <code>{created.password}</code>
-                    </p>
-                  </div>
-                )}
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={saving}
-                    onClick={() => {
-                      show(false);
-                      reset();
-                    }}
-                  >
-                    {created ? "Concluir" : "Cancelar"}
-                  </Button>
-                  {!created && (
-                    <Button
-                      type="submit"
-                      disabled={
-                        saving ||
-                        !name.trim() ||
-                        !email.trim() ||
-                        (manual && tempPassword.length < 8)
-                      }
-                    >
-                      {mode === "link" ? <Link2 size={16} aria-hidden /> : <UserPlus size={16} aria-hidden />}
-                      {saving
-                        ? "Aguarde…"
-                        : mode === "link"
-                          ? "Gerar link"
-                          : invitation
-                            ? "Enviar convite"
-                            : "Criar conta"}
-                    </Button>
-                  )}
-                </div>
-                {messages()}
-              </form>
             </CrmDialog>
           )}
         </>
