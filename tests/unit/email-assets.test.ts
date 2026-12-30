@@ -18,7 +18,8 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/db", () => ({ getSql: vi.fn() }));
 vi.mock("@/lib/env", () => ({ getEnv: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: mocks.rate }));
-vi.mock("@/server/email-marketing/access", () => ({ marketingAccess: mocks.access }));
+vi.mock("@/server/email-marketing/access", () => ({ marketingPermissions: () => ({ create: mocks.access() }) }));
+vi.mock("@/server/email-marketing/module", () => ({ emailMarketingEnabled: async () => true }));
 vi.mock("@/server/oauth/puerta", () => ({ mismoOrigen: mocks.origin }));
 vi.mock("@/server/branding", () => ({ getBrandingContext: async () => ({ organizationId: "org" }) }));
 vi.mock("@/server/whatsapp/media", () => ({ saveMediaFile: mocks.save, readMediaFile: mocks.read }));

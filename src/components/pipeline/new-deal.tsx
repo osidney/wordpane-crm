@@ -22,19 +22,20 @@ type Options = {
 };
 
 export function NewDealButton({
-  contactId, contactName, phone, label = "Nova negociação", className, onCreated,
+  contactId, contactName, phone, label = "Nova negociação", className, variant, onCreated,
 }: {
   contactId: string;
   contactName: string;
   phone?: string | null;
   label?: string;
   className?: string;
+  variant?: "default" | "outline";
   onCreated?: (leadId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   return <>
-    <Button type="button" className={className} onClick={() => setOpen(true)}>
+    <Button type="button" variant={variant} className={className} onClick={() => setOpen(true)}>
       <Plus size={16} aria-hidden />{label}
     </Button>
     {open && <NewDealDialog key={contactId} contact={{ id: contactId, name: contactName, phone }}

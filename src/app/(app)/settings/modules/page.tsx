@@ -12,7 +12,7 @@ import { followupBuilderHref } from "@/lib/followup";
 import { mayManageRules } from "@/server/followup/service";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
-import { modulesFor } from "@/server/modules/catalog";
+import { canManageModules, modulesFor } from "@/server/modules/catalog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { activateModule } from "./actions";
 import { moduleIcons } from "./module-icons";
@@ -22,7 +22,10 @@ import styles from "./modules.module.css";
 export default async function Modules() {
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role)) notFound();
-  const modules = (await modulesFor(session.organizationId)).filter(m => m.id!=="marketing" || session.role==="owner");
+  const modules = (await modulesFor(session.organizationId)).filter(m =>
+    (m.id !== "marketing" || session.role === "owner") &&
+    (m.id !== "email_marketing" || canManageModules(session))
+  );
   const canBuildFollowups = canUseModule(session,"inbox") && mayManageRules(session);
   const groups = [
     { title: "Módulos ativos", items: modules.filter(m => m.active) },

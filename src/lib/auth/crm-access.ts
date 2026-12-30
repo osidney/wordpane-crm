@@ -6,13 +6,20 @@ export const modules = {
   agro: verticalCatalog.agro.name, projects: verticalCatalog.projects.name, agency: verticalCatalog.agency.name, aesthetics: verticalCatalog.aesthetics.name,
   barber: verticalCatalog.barber.name, petshop: verticalCatalog.petshop.name, clinic: verticalCatalog.clinic.name,
   legal: verticalCatalog.legal.name, food: verticalCatalog.food.name,
-  gym: "Academias", calendar: "Agenda", proposals: "Propostas", prospecting: "Prospecção", campaigns: "Campanhas",
+  gym: "Academias", calendar: "Agenda", proposals: "Propostas", prospecting: "Prospecção", campaigns: "Campanhas de WhatsApp", emailMarketing: "E-mail marketing",
   marketing:"Inteligência de Marketing", finance: "Financeiro", results: "Resultados", agent: "Agente de IA", lab: "Laboratório", settings: "Configurações",
 } as const;
 export const moduleKeys = Object.keys(modules) as (keyof typeof modules)[];
+export const emailActions = {
+  createEmailCampaigns: "Criar campanhas, listas e modelos",
+  editEmailCampaigns: "Editar rascunhos, listas e autorizações",
+  sendEmailCampaigns: "Enviar testes, agendar e disparar campanhas",
+  analyzeEmailCampaigns: "Analisar resultados e histórico de envios",
+} as const;
 export const permissions = {
+  ...emailActions,
   platformSupport: "Atender chamados da Área de Clientes",
-  exportContacts: "Exportar contatos", launchCampaigns: "Disparar ou retomar campanhas",
+  exportContacts: "Exportar contatos", launchCampaigns: "Disparar ou retomar campanhas de WhatsApp",
   cancelBilling: "Cancelar cobranças e assinaturas", managePermissions: "Alterar permissões da equipe",
 } as const;
 export const permissionKeys = Object.keys(permissions) as (keyof typeof permissions)[];
@@ -43,7 +50,7 @@ export const presets: Record<string, CrmPolicy> = {
   Gestor: {
     scope: "all", triage: true,
     modules: Object.fromEntries(moduleKeys.map(key => [key, key === "settings" ? "none" : "operate"])),
-    actions: ["exportContacts", "launchCampaigns", "cancelBilling"],
+    actions: ["exportContacts", "launchCampaigns", "cancelBilling", "createEmailCampaigns", "editEmailCampaigns", "sendEmailCampaigns", "analyzeEmailCampaigns"],
   },
 };
 
@@ -58,9 +65,9 @@ export function needsConversationFilter(user: User) {
 export function moduleLevel(user: User, module: CrmModule): AccessLevel {
   if (user.role === "owner") return "operate";
   if(module==="marketing") return "none";
-  if (needsConversationFilter(user) && ((isVerticalId(module) && module !== "legal") || ["gym", "prospecting", "proposals", "campaigns", "results", "agent", "lab"].includes(module))) return "none";
+  if (needsConversationFilter(user) && ((isVerticalId(module) && module !== "legal") || ["gym", "prospecting", "proposals", "campaigns", "emailMarketing", "results", "agent", "lab"].includes(module))) return "none";
   if (user.access?.policy) return user.access.policy.modules[module] ?? "none";
-  if (["settings", "finance", "campaigns"].includes(module) && user.role !== "admin") return "none";
+  if (["settings", "finance", "campaigns", "emailMarketing"].includes(module) && user.role !== "admin") return "none";
   return "operate";
 }
 
@@ -81,7 +88,7 @@ export function pageModule(path: string): CrmModule | undefined {
   if (path.endsWith("/cobrancas") || path.endsWith("/faturamento")) return "finance";
   return ({
     emails: "mailbox", inbox: "inbox", "follow-up": "inbox", "automacoes-instagram": "inbox", contacts: "contacts", contatos: "contacts", pipeline: "pipeline", tarefas: "tasks", agenda: "calendar", bookings: "calendar",
-    academias: "gym", propostas: "proposals", prospeccao: "prospecting", formularios: "settings", campanhas: "campaigns", "email-marketing": "campaigns", recorrencias: "finance",
+    academias: "gym", propostas: "proposals", prospeccao: "prospecting", formularios: "settings", campanhas: "campaigns", "email-marketing": "emailMarketing", recorrencias: "finance",
     cursos:"settings", inteligencia:"agent", "redes-sociais":"marketing", marketing:"marketing", results: "results", agent: "agent", lab: "lab", settings: "settings", onboarding: "settings",
   } as Record<string, CrmModule>)[path.split("/")[1] ?? ""];
 }

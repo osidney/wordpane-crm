@@ -42,6 +42,7 @@ import { useCallback, useEffect, useState, useRef, type ReactNode } from "react"
 import Link from "next/link";
 import {
   ArrowUpRight,
+  Layers,
   Flag,
   History,
   Radio,
@@ -741,22 +742,37 @@ export function ContactPanel({
             )}
           </div>
           <div className={styles.body} hidden={tab !== "Comercial"}>
-            {deals && <div className="grid gap-2 rounded-xl border bg-card p-3">
-              <Link className="flex items-center justify-between gap-2 font-semibold text-primary" href={"/contatos/servicos?contato=" + encodeURIComponent(contactId)}>
-                Serviços e negócios ({deals.length}) <ArrowUpRight size={16} aria-hidden />
+            {deals && <div className={styles.servicesCard} role="group" aria-label="Serviços e negócios">
+              <Link className={styles.servicesTitle} href={"/contatos/servicos?contato=" + encodeURIComponent(contactId)}>
+                <Layers size={16} aria-hidden />
+                Serviços e negócios
+                <span className={styles.servicesCount}>{deals.length}</span>
+                <ArrowUpRight size={16} aria-hidden />
               </Link>
-              {deals.length > 0 && <select ref={dealPicker} value={leadId ?? ""} className="h-10 w-full min-w-0 rounded-lg border bg-card px-2 text-sm" aria-label="Negociação em contexto"
-                onChange={e => {
-                  dealChoice.current = e.target.value;
-                  setEditandoMonto(false);
-                  setLeadId(null);
-                  setCurrentStageId(null);
-                  void refreshLive();
-                }}>
-                <option disabled value="">Escolha uma negociação</option>
-                {deals.map(d => <option key={d.id} value={d.id}>{d.title} · {d.stage}</option>)}
-              </select>}
-              {canCreateDeal && <NewDealButton contactId={contactId} contactName={conversation.contact.name} phone={conversation.contact.phone} onCreated={id => { dealChoice.current=id; setEditandoMonto(false); void refreshLive(); }} />}
+              {deals.length === 1 && deals[0]?.id === leadId ? (
+                <p className={styles.singleDeal}>{deals[0].title}</p>
+              ) : deals.length > 0 && (
+                <div className={styles.servicesPicker}>
+                  <select
+                    ref={dealPicker}
+                    value={leadId ?? ""}
+                    aria-label="Negociação em contexto"
+                    title={deals.find(deal => deal.id === leadId)?.title}
+                    onChange={e => {
+                      dealChoice.current = e.target.value;
+                      setEditandoMonto(false);
+                      setLeadId(null);
+                      setCurrentStageId(null);
+                      void refreshLive();
+                    }}
+                  >
+                    <option disabled value="">Escolha uma negociação</option>
+                    {deals.map(d => <option key={d.id} value={d.id}>{d.title} · {d.stage}</option>)}
+                  </select>
+                  <ChevronDown size={15} aria-hidden />
+                </div>
+              )}
+              {canCreateDeal && <NewDealButton variant="outline" className={styles.newDeal} contactId={contactId} contactName={conversation.contact.name} phone={conversation.contact.phone} onCreated={id => { dealChoice.current=id; setEditandoMonto(false); void refreshLive(); }} />}
             </div>}
             {leadUrl ? (
               <Link className={styles.deal} href={leadUrl}>

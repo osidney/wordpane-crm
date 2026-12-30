@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { EmailMarketingContext } from "./module-context";
+import { useContext, useEffect, useState, type FormEvent } from "react";
 import { MailCheck, MailMinus, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { todayInBrazil } from "@/lib/campaign-consent";
@@ -197,8 +198,10 @@ export function ConsentPanel({
 }
 
 export function ContactMarketing({ contactId, email }: { contactId: string; email: string }) {
+  const enabled = useContext(EmailMarketingContext);
   const [detail, setDetail] = useState<ContactDetail | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     const ac = new AbortController();
     requestAudience<ContactDetail>({ op: "contact", contactId }, ac.signal)
       .then((next) => {
@@ -208,7 +211,7 @@ export function ContactMarketing({ contactId, email }: { contactId: string; emai
         if (!ac.signal.aborted) setDetail(null);
       });
     return () => ac.abort();
-  }, [contactId]);
-  if (!detail || detail.contact.contactId !== contactId) return null;
+  }, [contactId, enabled]);
+  if (!enabled || !detail || detail.contact.contactId !== contactId) return null;
   return <ConsentPanel detail={detail} onChange={setDetail} profileEmail={email} />;
 }

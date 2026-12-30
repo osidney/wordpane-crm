@@ -1,10 +1,9 @@
 import { z } from "zod";
 import { withAuth, apiError, parseBody } from "@/lib/api";
 import { getSql } from "@/lib/db";
-import { canUseModule } from "@/lib/auth/crm-access";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { mismoOrigen } from "@/server/oauth/puerta";
-import { marketingAccess, salesAccess } from "@/server/email-marketing/access";
+import { hasEmailMarketing, marketingPermissions, salesAccess } from "@/server/email-marketing/access";
 import { mayManageJourneys } from "@/server/email-marketing/journey";
 import { AudienceError, audienceIndex } from "@/server/email-marketing/audience";
 import {
@@ -30,7 +29,7 @@ const id = z.uuid(),
 const command = z.discriminatedUnion("op", [
   z.object({ op: z.literal("save"), id: id.optional(), revision: revision.optional(), spec: specSchema }),
   z.object({ op: z.literal("review"), spec: specSchema, exclusions: z.boolean().optional() }),
-  z.object({ op: z.literal("test"), spec: specSchema, variant }),
+  z.object({ op: z.literal("test"), spec: specSchema, variant, id: id.optional(), revision: revision.optional() }),
   z.object({
     op: z.literal("launch"),
     spec: specSchema,
@@ -52,9 +51,10 @@ const command = z.discriminatedUnion("op", [
 ]);
 
 export const GET = withAuth(async (s, req: Request) => {
-  if (!marketingAccess(s)) return deny();
+  if (!(await hasEmailMarketing(s))) return deny();
   const org = s.organizationId,
     sql = getSql(),
+    permissions = marketingPermissions(s),
     q = new URL(req.url).searchParams;
   if (q.has("id")) {
     const [row] =
@@ -62,6 +62,7 @@ export const GET = withAuth(async (s, req: Request) => {
     return row ? json(row) : missing();
   }
   if (q.has("history")) {
+    if (!permissions.analyze) return deny();
     const page = Math.min(99999, Math.max(0, Number.parseInt(q.get("page") ?? "0") || 0));
     const rows =
       await sql`select name,email,variant,state,sent_at as sent,opened_at as opened,clicked_at as clicked,
@@ -70,7 +71,7 @@ export const GET = withAuth(async (s, req: Request) => {
     return json({ rows: rows.slice(0, 20), more: rows.length > 20 });
   }
   const [stats, settings, templates, { lists }] = await Promise.all([
-    reports(org, salesAccess(s)),
+    reports(org, salesAccess(s), permissions.analyze),
     mailSettings(org),
     sql`select id,name,blocks,kind from email_marketing_templates where organization_id=${org} order by created_at desc`,
     audienceIndex(org),
@@ -80,19 +81,35 @@ export const GET = withAuth(async (s, req: Request) => {
     settings,
     templates,
     lists,
-    canConfigure: canUseModule(s, "settings", true),
+    canConfigure: permissions.configure,
     canAutomate: mayManageJourneys(s),
   });
 });
 export const POST = withAuth(async (s, req: Request) => {
-  if (!mismoOrigen(req) || !marketingAccess(s)) return deny();
+  if (!mismoOrigen(req) || !(await hasEmailMarketing(s))) return deny();
   const data = await parseBody(req, command);
   if (!data.ok) return data.response;
   const q = data.data,
     org = s.organizationId,
     user = s.userId,
     sql = getSql();
-  if (["configure", "rotate", "dns"].includes(q.op) && !canUseModule(s, "settings", true)) return deny();
+  const { create, edit, send, configure } = marketingPermissions(s);
+  const allowed = {
+    save: q.op === "save" && q.id ? edit : create,
+    review: create || edit || send,
+    duplicate: create,
+    template: create,
+    deleteTemplate: edit,
+    test: send,
+    launch: send,
+    pause: send,
+    resume: send,
+    winner: send,
+    configure,
+    rotate: configure,
+    dns: configure,
+  } satisfies Record<typeof q.op, boolean>;
+  if (!allowed[q.op]) return deny();
   if ("spec" in q && q.spec.metric === "sales" && q.spec.mode !== "none" && !salesAccess(s)) return deny();
   try {
     switch (q.op) {
@@ -138,6 +155,12 @@ export const POST = withAuth(async (s, req: Request) => {
         return json(await checkDomain(org));
       }
       case "test": {
+        if (!create && !edit) {
+          if (!q.id || !q.revision) return deny();
+          const [saved] = await sql`select 1 from email_marketing_campaigns where organization_id=${org}
+            and id=${q.id} and state='draft' and revision=${q.revision} and spec=${JSON.stringify(q.spec)}::text::jsonb`;
+          if (!saved) return deny();
+        }
         if (!checkRateLimit("email-test:" + org, { max: 10, windowMs: 60000 }).allowed)
           return apiError(429, "limit", "Aguarde um minuto antes de outro teste.");
         const [me] = await sql<

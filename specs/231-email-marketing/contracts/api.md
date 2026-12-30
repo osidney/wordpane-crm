@@ -1,5 +1,9 @@
 # Interfaces de e-mail marketing
 
+## Permissões do módulo
+
+A API interna valida a instalação `email_marketing` da empresa da sessão e o nível `emailMarketing` do perfil. As ações são `createEmailCampaigns`, `editEmailCampaigns`, `sendEmailCampaigns` e `analyzeEmailCampaigns`. Sem permissão para modificar conteúdo, a operação `test` exige `id`, `revision` e `spec` idênticos ao rascunho persistido. As métricas e o histórico exigem permissão de análise. A desativação mantém as rotas públicas de eventos, imagens, rastreio e descadastro para mensagens anteriores.
+
 ## Eventos externos do provedor
 
 O integrador envia `POST /api/email-marketing/events` por HTTPS com `Content-Type: application/json` e `Authorization: Bearer <chave>`. A chave de 64 caracteres hexadecimais minúsculos identifica a empresa. A geração em Configurações mostra o valor uma vez. A troca invalida a anterior.

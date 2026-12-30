@@ -7,7 +7,8 @@ import { getEnv } from "@/lib/env";
 import { GET, HEAD, POST } from "@/app/api/email-marketing/t/[token]/route";
 import { POST as callback } from "@/app/api/email-marketing/events/route";
 import { canSendTo, setConsent } from "@/server/email-marketing/audience";
-import { rotateCallback, sendEmail } from "@/server/email-marketing/sender";
+import { pauseEmailMarketing } from "@/server/email-marketing/module";
+import { rotateCallback, sendEmail, SendingPaused } from "@/server/email-marketing/sender";
 
 // Chamadas diretas aos handlers. SMTP simulado antes de carregar o remetente.
 const smtp = vi.hoisted(() => {
@@ -81,8 +82,9 @@ describe.runIf(enabled)("Rastreamento e entrega de e-mails no PostgreSQL local",
       await db`insert into email_marketing_settings(organization_id,sender,from_email,daily_limit,interval_days,enabled)
         values(${id},${from.sender},${from.fromEmail},100,0,true)`;
     }
-    await db`insert into email_marketing_campaigns(organization_id,id,actor_id,name,spec,state)
-      values(${org},${campaign},${actor},${spec.name},${JSON.stringify(spec)}::text::jsonb,'completed')`;
+    await db`insert into settings_module(organization_id,module) values(${org},'email_marketing') on conflict do nothing`;
+    await db`insert into email_marketing_campaigns(organization_id,id,actor_id,name,spec,state,sender)
+      values(${org},${campaign},${actor},${spec.name},${JSON.stringify(spec)}::text::jsonb,'running',${JSON.stringify(from)}::text::jsonb)`;
     for (const [index, j] of [tracked, unsubscribed, delivered, revoked].entries()) {
       const profile = JSON.stringify(encryptSecret(JSON.stringify({ email: j.email })));
       await db`insert into contact(organization_id,id,name,wa_identity,directory_profile)
@@ -94,7 +96,7 @@ describe.runIf(enabled)("Rastreamento e entrega de e-mails no PostgreSQL local",
         evidence: { date: "2025-01-01", source: "Autorização de teste", confirmed: true },
       });
       await db`insert into email_marketing_jobs(organization_id,id,campaign_id,contact_id,email,name,token,variant,state,sent_at)
-        values(${org},${j.id},${campaign},${j.contact},${j.email},'Teste QA',${j.token},1,'sent',now())`;
+        values(${org},${j.id},${campaign},${j.contact},${j.email},'Teste QA',${j.token},1,${j === tracked ? "sending" : "sent"},now())`;
     }
   });
   afterAll(async () => {
@@ -107,6 +109,7 @@ describe.runIf(enabled)("Rastreamento e entrega de e-mails no PostgreSQL local",
     smtp.mail.mockResolvedValueOnce({ accepted: [tracked.email] }).mockResolvedValueOnce({ accepted: [] });
     const to = { email: tracked.email, name: "Teste QA" };
     expect(await sendEmail(org, from, to, content, tracked)).toBe(true);
+    await getSql()`update email_marketing_jobs set state='sent' where organization_id=${org} and id=${tracked.id}`;
     expect(smtp.createTransport).toHaveBeenCalledWith(
       expect.objectContaining({
         host: "smtp.example.test",
@@ -140,6 +143,14 @@ describe.runIf(enabled)("Rastreamento e entrega de e-mails no PostgreSQL local",
     smtp.mail.mockRejectedValueOnce(new Error("Transporte indisponível"));
     await expect(sendEmail(org, from, to, content)).rejects.toThrow("Transporte indisponível");
     expect(smtp.close).toHaveBeenCalledTimes(3);
+  });
+
+  it("impede o teste em outra empresa sem o módulo e não repete um envio já concluído", async () => {
+    const to = { email: tracked.email, name: "Teste QA" };
+    const count = smtp.createTransport.mock.calls.length;
+    await expect(sendEmail(other, from, to, content)).rejects.toBeInstanceOf(SendingPaused);
+    await expect(sendEmail(org, from, to, content, delivered)).rejects.toBeInstanceOf(SendingPaused);
+    expect(smtp.createTransport).toHaveBeenCalledTimes(count);
   });
 
   it("não contabiliza HEAD e redireciona apenas para o destino salvo na variante recebida", async () => {
@@ -226,5 +237,19 @@ describe.runIf(enabled)("Rastreamento e entrega de e-mails no PostgreSQL local",
     const reasons =
       await getSql()`select reason from email_marketing_suppressions where organization_id=${org} and reason in ('complaint','bounce') order by reason`;
     expect(reasons.map((item) => item.reason)).toEqual(["bounce", "complaint"]);
+  });
+
+  it("preserva o descadastro de mensagens anteriores após desativar o módulo", async () => {
+    const db = getSql();
+    await db.begin(async (tx) => {
+      await tx`delete from settings_module where organization_id=${org} and module='email_marketing'`;
+      await pauseEmailMarketing(tx, org);
+    });
+    const body = new URLSearchParams({ "List-Unsubscribe": "One-Click" });
+    expect((await POST(request(tracked, "", body), context(tracked))).status).toBe(200);
+    expect((await status(tracked)).unsubscribed_at).toBeTruthy();
+    expect(await canSendTo(org, tracked.contact, tracked.email)).toBe(false);
+    expect(await db`select enabled from email_marketing_settings where organization_id=${other}`)
+      .toMatchObject([{ enabled: true }]);
   });
 });

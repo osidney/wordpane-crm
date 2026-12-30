@@ -5,6 +5,7 @@ import { encryptSecret } from "@/lib/crypto";
 import { newJourney } from "@/lib/email-marketing/journey";
 import { journeyData, mutateJourney, processJourneys } from "@/server/email-marketing/journey";
 import { processEmailMarketing } from "@/server/email-marketing/worker";
+import { pauseEmailMarketing } from "@/server/email-marketing/module";
 import { sendEmail } from "@/server/email-marketing/sender";
 import { setConsent, suppress } from "@/server/email-marketing/audience";
 
@@ -49,7 +50,7 @@ describe.runIf(enabled)("Jornadas sobre os dados nativos do CRM", () => {
     await db`insert into organization(id,name,slug) values(${org},'Jornadas',${org})`;
     await db`insert into "user"(id,name,email) values(${user},'Equipe',${address(user)})`;
     await db`insert into member(id,user_id,organization_id,role) values(${member},${user},${org},'owner')`;
-    await db`insert into settings_module(organization_id,module) values(${org},'tasks'),(${org},'campaigns') on conflict do nothing`;
+    await db`insert into settings_module(organization_id,module) values(${org},'tasks'),(${org},'email_marketing') on conflict do nothing`;
     await db`insert into crm_label(id,organization_id,name,category,color) values
       (${tag},${org},'Interesse','Teste',1),(${follow},${org},'Retomar','Teste',2)`;
     const blocks = [
@@ -99,6 +100,14 @@ describe.runIf(enabled)("Jornadas sobre os dados nativos do CRM", () => {
     expect((await journeyData(org)).history).toHaveLength(0);
     expect(await mutateJourney(session, { op: "toggle", id, revision: 1, active: true })).toEqual({ id });
     await trigger(clicked, false);
+    // Uma instalação ausente também bloqueia o gatilho e a fila se restar um fluxo ativo.
+    const reinstall = () =>
+      db`insert into settings_module(organization_id,module) values(${org},'email_marketing')`;
+    await db`delete from settings_module where organization_id=${org} and module='email_marketing'`;
+    await trigger(clicked, true);
+    expect((await journeyData(org)).history).toHaveLength(0);
+    await trigger(clicked, false);
+    await reinstall();
     for (const contact of people) await trigger(contact, true);
     await trigger(clicked, false);
     await trigger(clicked, true);
@@ -115,16 +124,31 @@ describe.runIf(enabled)("Jornadas sobre os dados nativos do CRM", () => {
     const queued = await jobs();
     expect(queued).toHaveLength(5);
     expect(queued.some((j) => [blocked, expired].includes(j.contact_id))).toBe(false);
+
+    await db.begin(async (tx) => {
+      await tx`delete from settings_module where organization_id=${org} and module='email_marketing'`;
+      await pauseEmailMarketing(tx, org);
+    });
+    expect((await journeyData(org)).flows[0]).toMatchObject({ active: false, revision: 5 });
+    expect(await mutateJourney(session, { op: "toggle", id, revision: 5, active: true }))
+      .toMatchObject({ status: 403 });
+    await reinstall();
+    await db`update email_marketing_settings set enabled=true where organization_id=${org}`;
+    await processEmailMarketing(org);
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect((await jobs()).filter((j) => j.state === "pending")).toHaveLength(5);
+    expect((await journeyData(org)).history.filter((r) => r.state === "waiting")).toHaveLength(5);
+    expect(await mutateJourney(session, { op: "toggle", id, revision: 5, active: true })).toEqual({ id });
     await expire(lateExpiry);
     await db`update email_marketing_settings set from_email='novo@example.org' where organization_id=${org}`;
     await processEmailMarketing(org);
     expect(sendEmail).not.toHaveBeenCalled();
-    expect((await journeyData(org)).flows[0]).toMatchObject({ active: false, revision: 5 });
-    expect(await mutateJourney(session, { op: "toggle", id, revision: 5, active: true })).toMatchObject({
+    expect((await journeyData(org)).flows[0]).toMatchObject({ active: false, revision: 7 });
+    expect(await mutateJourney(session, { op: "toggle", id, revision: 7, active: true })).toMatchObject({
       status: 422,
     });
     await db`update email_marketing_settings set from_email='equipe@example.org' where organization_id=${org}`;
-    expect(await mutateJourney(session, { op: "toggle", id, revision: 5, active: true })).toEqual({ id });
+    expect(await mutateJourney(session, { op: "toggle", id, revision: 7, active: true })).toEqual({ id });
     await processEmailMarketing(org);
     expect(sendEmail).toHaveBeenCalledTimes(4);
     expect((await jobs()).find((j) => j.contact_id === lateExpiry)).toMatchObject({ state: "skipped" });

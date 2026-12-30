@@ -30,7 +30,7 @@ import { enabled as campaignsEnabled } from "@/server/campaigns/service";
 import { asaasEnabled } from "@/server/asaas/access";
 import { tasksEnabled } from "@/server/tasks/access";
 import { mailboxEnabled } from "@/server/mailbox/access";
-import { salesAccess } from "@/server/email-marketing/access";
+import { hasEmailMarketing, marketingPermissions, salesAccess } from "@/server/email-marketing/access";
 import { EmailWorkspace } from "@/components/email-marketing/workspace";
 import { ResultsClient } from "@/components/results/results-client";
 
@@ -46,9 +46,10 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
     if(!stores)notFound();
     return <StoreReport viewer={session} days={days==="7"?7:days==="90"?90:30}/>;
   }
+  const showEmail = salesAccess(session) && await hasEmailMarketing(session);
   if(tab==="email-marketing"){
-    if(!salesAccess(session))notFound();
-    return <EmailWorkspace globalReport/>;
+    if(!showEmail)notFound();
+    return <EmailWorkspace permissions={marketingPermissions(session)} globalReport/>;
   }
   const org=session.organizationId;
   const pipeline=canUseModule(session,"pipeline");
@@ -70,7 +71,7 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
   const training = await trainingSummary(session);
   const portal=await portalVisible(session)?await portalStats(org):null;
   const channels = await enabledChannelsForOrg(org, { includeWame: true, viewer: session });
-  return <ResultsClient stores={stores} emailMarketing={salesAccess(session)} telegram={channels.has("telegram")} missions={session.role==="owner" && canUseModule(session,"agent")} portal={portal&&<BusinessSection title="Portal do cliente · visão geral independente dos filtros"
+  return <ResultsClient stores={stores} emailMarketing={showEmail} telegram={channels.has("telegram")} missions={session.role==="owner" && canUseModule(session,"agent")} portal={portal&&<BusinessSection title="Portal do cliente · visão geral independente dos filtros"
     actions={<Link href="/inbox?canal=portal" className={buttonVariants({variant:"outline",size:"sm"})}>Ver solicitações</Link>}>
     <BusinessSummary>
       <BusinessMetric label="Pendentes agora" value={portal.pending} icon={MessageSquareText}/>

@@ -9,8 +9,14 @@ import { smtpInput } from "@/lib/smtp";
 import { settingsSchema, type MailSettings } from "@/lib/email-marketing/campaign";
 import { renderEmail, personalize, type EmailBlock } from "@/lib/email-marketing/blocks";
 import { z } from "zod";
+import { emailMarketingEnabled, MarketingError, requireEmailMarketing } from "./module";
 
-export class MarketingError extends Error {}
+export { MarketingError };
+export class SendingPaused extends MarketingError {
+  constructor() {
+    super("O envio de e-mail marketing foi pausado.");
+  }
+}
 export const configInput = settingsSchema.extend({
   selector: z
     .string()
@@ -22,7 +28,9 @@ export const configInput = settingsSchema.extend({
 export async function mailSettings(org: string): Promise<MailSettings> {
   const sql = getSql();
   const [[row], smtp, branding] = await Promise.all([
-    sql`select sender,reply_to,enabled,from_email,daily_limit,interval_days,selector,transport is not null dedicated,callback_hash is not null callback
+    sql`select sender,reply_to,enabled and exists(select from settings_module
+     where organization_id=${org} and module='email_marketing') as enabled,
+     from_email,daily_limit,interval_days,selector,transport is not null dedicated,callback_hash is not null callback
    from email_marketing_settings where organization_id=${org}`,
     smtpSettings(org),
     getBranding(org),
@@ -56,11 +64,14 @@ export async function saveConfig(org: string, s: z.infer<typeof configInput>) {
   const cipher = useCustom
     ? JSON.stringify(encryptSecret(JSON.stringify({ ...useCustom, enabled: true })))
     : null;
-  await getSql()`insert into email_marketing_settings(organization_id,sender,reply_to,from_email,daily_limit,interval_days,enabled,transport,selector)
+  await getSql().begin(async (tx) => {
+    await requireEmailMarketing(tx, org);
+    await tx`insert into email_marketing_settings(organization_id,sender,reply_to,from_email,daily_limit,interval_days,enabled,transport,selector)
  values(${org},${s.sender},${s.replyTo},${email},${s.dailyLimit},${s.intervalDays},${s.enabled},${cipher}::text::jsonb,${s.selector})
  on conflict(organization_id) do update set sender=excluded.sender, reply_to=excluded.reply_to,from_email=excluded.from_email,
  daily_limit=excluded.daily_limit,interval_days=excluded.interval_days,enabled=excluded.enabled,selector=excluded.selector,updated_at=now(),
  transport=case when ${keep} then email_marketing_settings.transport else excluded.transport end`;
+  });
 }
 export async function rotateCallback(org: string) {
   const token = randomBytes(32).toString("hex");
@@ -94,6 +105,21 @@ export async function checkDomain(org: string) {
 export type Sender = Pick<MailSettings, "sender" | "replyTo" | "fromEmail">;
 export const identity = ({ sender, replyTo, fromEmail }: Sender) => ({ sender, replyTo, fromEmail });
 
+// A reserva pode anteceder uma pausa. Confirme o estado imediatamente antes
+// de chamar o SMTP, sem manter transações abertas durante o transporte.
+async function sendingAllowed(org: string, jobId?: string) {
+  if (!jobId) return emailMarketingEnabled(org);
+  const [row] = await getSql()`select 1 from email_marketing_jobs j
+    join settings_module m on m.organization_id=j.organization_id and m.module='email_marketing'
+    join email_marketing_settings s on s.organization_id=j.organization_id and s.enabled
+    join email_marketing_campaigns c on c.organization_id=j.organization_id and c.id=j.campaign_id
+    where j.organization_id=${org} and j.id=${jobId} and j.state='sending'
+      and c.state in ('running','testing','journey') and c.sender->>'fromEmail'=s.from_email
+      and (c.journey_id is null or exists(select 1 from email_marketing_journeys f
+        where f.organization_id=c.organization_id and f.active and f.id::text||':'||f.version::text=c.journey_id))`;
+  return !!row;
+}
+
 export async function sendEmail(
   org: string,
   from: Sender,
@@ -103,7 +129,10 @@ export async function sendEmail(
 ) {
   const [row] = await getSql()<
     { transport: EncryptedValue | null; enabled: boolean; from_email: string }[]
-  >`select transport,enabled,from_email from email_marketing_settings where organization_id=${org}`;
+  >`select s.transport,s.enabled,s.from_email from settings_module m
+    left join email_marketing_settings s on s.organization_id=m.organization_id
+    where m.organization_id=${org} and m.module='email_marketing'`;
+  if (!row || (job && !row.enabled)) throw new SendingPaused();
   const settings = row?.transport
     ? smtpInput.parse(JSON.parse(decryptSecret(row.transport)))
     : await smtpSettings(org);
@@ -111,7 +140,7 @@ export async function sendEmail(
     !settings?.enabled ||
     !settings.fromEmail ||
     from.fromEmail !== settings.fromEmail ||
-    (job && (!row?.enabled || row.from_email !== from.fromEmail))
+    (job && row.from_email !== from.fromEmail)
   )
     throw new MarketingError("Revise o remetente e a ativação do SMTP.");
   const password =
@@ -134,6 +163,7 @@ export async function sendEmail(
     track: job ? (_, n) => url + "?link=" + n : undefined,
   });
   const { default: nodemailer } = await import("nodemailer");
+  if (!(await sendingAllowed(org, job?.id))) throw new SendingPaused();
   const transporter = nodemailer.createTransport({
     host: settings.host,
     port: settings.port,

@@ -5,7 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { moduleKeys, modules, permissions, permissionKeys, presets, type CrmPolicy } from "@/lib/auth/crm-access";
+import { emailActions, moduleKeys, modules, permissions, permissionKeys, presets, type CrmPolicy } from "@/lib/auth/crm-access";
 
 type Member = { id: string; name: string; role: string; policy: CrmPolicy | null; groups: string[]; current: boolean };
 type Directory = { members: Member[]; groups: { id: string; name: string }[]; owner: boolean; support: boolean };
@@ -117,14 +117,37 @@ export function TeamPermissions({initialMember}:{initialMember?:string}) {
             <div className="grid gap-3 sm:grid-cols-2">
               {moduleKeys.filter(key=>key!=="marketing").map(key => <label className="text-sm" key={key}>{modules[key]}
                 <select className={control} value={policy.modules[key] ?? "none"} onChange={event =>
-                  setPolicy({ ...policy, modules: { ...policy.modules, [key]: event.target.value as "none" | "read" | "operate" } })}>
+                  setPolicy({ ...policy, modules: { ...policy.modules, [key]: event.target.value as "none" | "read" | "operate" },
+                    actions: key === "emailMarketing" && event.target.value !== "operate"
+                      ? policy.actions.filter(action => !(action in emailActions) || (event.target.value === "read" && action === "analyzeEmailCampaigns"))
+                      : policy.actions })}>
                   <option value="none">Sem acesso</option><option value="read">Somente visualizar</option><option value="operate">Pode operar</option>
                 </select>
               </label>)}
             </div>
+            {policy.modules.emailMarketing && policy.modules.emailMarketing !== "none" && (
+              <fieldset className="space-y-2 rounded-xl border p-3">
+                <legend className="px-1 text-sm font-semibold">E-mail marketing</legend>
+                <p className="text-xs text-text-2">
+                  O acesso exige operar Contatos e visualizar todas as conversas e conexões.
+                  Automações exigem edição e envio, além de acesso a Tarefas e Funis.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {permissionKeys.filter(key => key in emailActions).map(key => {
+                    const disabled = policy.modules.emailMarketing !== "operate" && key !== "analyzeEmailCampaigns";
+                    return <label key={key} className="flex items-start gap-2 text-sm">
+                      <input type="checkbox" disabled={disabled} checked={!disabled && policy.actions.includes(key)}
+                        onChange={event => setPolicy({ ...policy, actions: event.target.checked
+                          ? [...policy.actions, key] : policy.actions.filter(action => action !== key) })} />
+                      {permissions[key]}
+                    </label>;
+                  })}
+                </div>
+              </fieldset>
+            )}
             <fieldset className="space-y-2 rounded-xl border p-3">
               <legend className="px-1 text-sm font-semibold">Ações sensíveis</legend>
-              {permissionKeys.filter(key => key === "platformSupport" ? data?.support : data?.owner || key !== "managePermissions").map(key => <label className="flex gap-2 text-sm" key={key}>
+              {permissionKeys.filter(key => !(key in emailActions)).filter(key => key === "platformSupport" ? data?.support : data?.owner || key !== "managePermissions").map(key => <label className="flex gap-2 text-sm" key={key}>
                 <input type="checkbox" checked={policy.actions.includes(key)} onChange={event =>
                   setPolicy({ ...policy, actions: event.target.checked ? [...policy.actions, key] : policy.actions.filter(action => action !== key) })} />
                 {permissions[key]}

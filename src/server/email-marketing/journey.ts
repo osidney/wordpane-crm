@@ -1,13 +1,14 @@
 import type { TransactionSql } from "postgres";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
-import { canUseModule, hasPermission } from "@/lib/auth/crm-access";
+import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 import { readCrmAccess } from "@/server/access/scope";
 import { createTask } from "@/server/tasks/service";
 import { tasksEnabled } from "@/server/tasks/access";
 import { DEFAULT_TIMEZONE } from "@/server/agenda/settings";
-import { marketingAccess, canRunMarketing } from "./access";
+import { canSendMarketing, marketingPermissions } from "./access";
+import { emailMarketingEnabled } from "./module";
 import { canSendTo, getRecipient } from "./audience";
 import { enqueueJourney } from "./queue";
 import { emailBlocksSchema, emailLinkLabels, validateEmailContent } from "@/lib/email-marketing/blocks";
@@ -35,8 +36,8 @@ export const journeyMutation = z.discriminatedUnion("op", [
 ]);
 export function mayManageJourneys(session: SessionContext) {
   return (
-    marketingAccess(session) &&
-    hasPermission(session, "launchCampaigns") &&
+    canSendMarketing(session) &&
+    marketingPermissions(session).edit &&
     canUseModule(session, "contacts", true) &&
     canUseModule(session, "tasks", true) &&
     canUseModule(session, "pipeline")
@@ -91,9 +92,16 @@ export async function journeyData(org: string): Promise<JourneyData> {
   return { ...catalog, flows, history };
 }
 export async function mutateJourney(session: SessionContext, input: z.infer<typeof journeyMutation>) {
+  return getSql().begin(async (tx) => {
+    if (!mayManageJourneys(session) || !(await emailMarketingEnabled(session.organizationId, tx)))
+      return { error: "Acesso às automações de e-mail indisponível.", status: 403 };
+    return writeJourney(tx, session, input);
+  });
+}
+
+async function writeJourney(db: TransactionSql, session: SessionContext, input: z.infer<typeof journeyMutation>) {
   const org = session.organizationId,
-    actor = session.userId,
-    db = getSql();
+    actor = session.userId;
   const changed = { error: "Este fluxo mudou. Atualize a página e confira a versão atual.", status: 409 };
   if (input.op === "toggle") {
     const [journey] = await db<{ config: JourneyConfig }[]>`select config from email_marketing_journeys
@@ -107,7 +115,7 @@ export async function mutateJourney(session: SessionContext, input: z.infer<type
         join email_marketing_journeys j on j.organization_id=s.organization_id and j.id=${input.id}
         left join email_marketing_campaigns c on c.organization_id=j.organization_id
           and c.journey_id=j.id::text||':'||j.version::text
-        where s.organization_id=${org} and s.enabled`;
+        where s.organization_id=${org} and s.enabled for share of s`;
       if (!sender)
         return { error: "Ative os envios em Configurações de e-mail antes de iniciar o fluxo.", status: 422 };
       if (sender.original && sender.original !== sender.from_email)
@@ -129,16 +137,14 @@ export async function mutateJourney(session: SessionContext, input: z.infer<type
     return { id: String(row!.id) };
   }
   const { id, revision } = input.current;
-  return db.begin(async (tx) => {
-    // Pausar preserva as esperas. Editar cria uma nova versão sem reinterpretar cliques antigos.
-    const [row] = await tx`update email_marketing_journeys set actor_id=${actor},name=${input.name},
-      config=${cfg}::text::jsonb,version=version+1,revision=revision+1,updated_at=now()
-      where organization_id=${org} and id=${id} and revision=${revision} and not active returning version`;
-    if (!row) return changed;
-    await tx`update email_marketing_journey_runs set state='skipped',summary='Versão anterior encerrada',finished_at=now()
-      where organization_id=${org} and journey_id=${id} and state in ('queued','waiting')`;
-    return { id };
-  });
+  // Pausar preserva as esperas. Editar cria uma nova versão sem reinterpretar cliques antigos.
+  const [row] = await db`update email_marketing_journeys set actor_id=${actor},name=${input.name},
+    config=${cfg}::text::jsonb,version=version+1,revision=revision+1,updated_at=now()
+    where organization_id=${org} and id=${id} and revision=${revision} and not active returning version`;
+  if (!row) return changed;
+  await db`update email_marketing_journey_runs set state='skipped',summary='Versão anterior encerrada',finished_at=now()
+    where organization_id=${org} and journey_id=${id} and state in ('queued','waiting')`;
+  return { id };
 }
 
 type Run = {
@@ -153,7 +159,6 @@ type Run = {
   job: string | null;
 };
 async function permission(tx: TransactionSql, r: Run): Promise<SessionContext | null> {
-  if (!(await canRunMarketing(r.org, r.actor))) return null;
   const [m] = await tx`select role from member where organization_id=${r.org}
     and user_id=${r.actor} and not team_invitation_pending`;
   if (!m) return null;
@@ -222,13 +227,15 @@ export async function hasJourneyLabel(tx: TransactionSql, org: string, contact: 
 async function advance(org: string, id: string) {
   const db = getSql();
   await db.begin(async (tx) => {
+    if (!(await emailMarketingEnabled(org, tx))) return;
     const [r] = await tx<Run[]>`select r.id,r.organization_id org,r.journey_id journey,r.version,
       r.contact_id contact,r.job_id job,j.actor_id actor,j.name,j.config
       from email_marketing_journey_runs r
       join email_marketing_journeys j on j.organization_id=r.organization_id and j.id=r.journey_id
         and j.active and j.version=r.version
+      join email_marketing_settings s on s.organization_id=r.organization_id and s.enabled
       where r.organization_id=${org} and r.id=${id} and r.state in ('queued','waiting') and r.next_at<=now()
-      for update of r skip locked for share of j skip locked`;
+      for update of r skip locked for share of j,s skip locked`;
     if (!r) return;
     const c = r.config;
     const finish = (summary: string, state: "skipped" | "done" = "skipped") => tx`
@@ -239,8 +246,7 @@ async function advance(org: string, id: string) {
     if (!r.job) {
       if (!(await hasJourneyLabel(tx, org, r.contact, c.tag)) || !(await getRecipient(org, r.contact)))
         return finish("Etiqueta ou autorização de e-mail indisponível");
-      // A mesma chave acompanha todas as tentativas, inclusive após uma queda entre as duas gravações.
-      const job = await enqueueJourney({
+      const job = await enqueueJourney(tx, {
         org,
         journeyId: r.journey + ":" + r.version,
         key: id,
@@ -290,6 +296,8 @@ export async function processJourneys(org?: string): Promise<void> {
     { org: string; id: string }[]
   >`select r.organization_id org,r.id from email_marketing_journey_runs r
     join email_marketing_journeys j on j.organization_id=r.organization_id and j.id=r.journey_id and j.version=r.version
+    join settings_module m on m.organization_id=r.organization_id and m.module='email_marketing'
+    join email_marketing_settings s on s.organization_id=r.organization_id and s.enabled
     where j.active and r.state in ('queued','waiting') and r.next_at<=now() ${org ? db`and r.organization_id=${org}` : db``}
     order by r.next_at,r.id limit 50`;
   for (const job of jobs) {
@@ -300,7 +308,8 @@ export async function processJourneys(org?: string): Promise<void> {
         next_at=now()+interval '5 minutes',state=case when attempts>=2 then 'error' else state end,
         finished_at=case when attempts>=2 then now() end,
         summary=case when attempts>=2 then 'Revise a configuração do fluxo' else 'Nova tentativa em 5 minutos' end
-        where organization_id=${job.org} and id=${job.id} and state in ('queued','waiting') and next_at<=now()`;
+        where organization_id=${job.org} and id=${job.id} and state in ('queued','waiting') and next_at<=now()
+          and exists(select from settings_module where organization_id=${job.org} and module='email_marketing')`;
     }
   }
 }

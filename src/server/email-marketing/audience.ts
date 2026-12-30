@@ -255,6 +255,7 @@ export async function audienceDetail(
   org: string,
   contactId: string,
   canEdit: boolean,
+  showActivity = true,
 ): Promise<ContactDetail> {
   const sql = getSql();
   const [contact] = await directory(org, directoryFilter, [contactId]);
@@ -267,7 +268,7 @@ export async function audienceDetail(
     { reason: Reason; at: string | Date }[]
   >`select reason,created_at as at from email_marketing_suppressions
     where organization_id=${org} and address_hash=${hash}`;
-  const activity = await sql<{ at: string | Date; action: string; name: string }[]>`
+  const activity = !showActivity ? [] : await sql<{ at: string | Date; action: string; name: string }[]>`
     select e.at,e.action,c.name from email_marketing_jobs j
     join email_marketing_campaigns c on c.organization_id=j.organization_id and c.id=j.campaign_id
     cross join lateral(values

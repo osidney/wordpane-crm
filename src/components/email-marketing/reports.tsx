@@ -43,7 +43,8 @@ type ReportProps = {
   selected: string | null;
   onReport: (id: string) => void;
   onCampaigns: () => void;
-  onNew: () => void;
+  onNew?: () => void;
+  canSend?: boolean;
 };
 type Day = Report["days"][number];
 type Display = Pick<ReportProps, "currency" | "includeSales">;
@@ -635,7 +636,7 @@ function TestStats({
 }: {
   item: Report;
   includeSales: boolean;
-  onCampaigns: () => void;
+  onCampaigns?: () => void;
 }) {
   const c = item.campaign;
   const metric = c.metric === "sales" && !includeSales ? "clicks" : c.metric;
@@ -666,7 +667,7 @@ function TestStats({
           Os números acumulados incluem interações após o fim do teste. A escolha automática considera apenas
           a janela de avaliação.
         </p>
-        {manual && (
+        {manual && onCampaigns && (
           <button type="button" className="textAction" onClick={onCampaigns}>
             Escolher versão em Campanhas <ArrowRight size={15} />
           </button>
@@ -798,6 +799,7 @@ function Details({
   items,
   currency,
   includeSales,
+  canSend = true,
   onReport,
   onCampaigns,
 }: ReportProps & { item: Report }) {
@@ -837,7 +839,11 @@ function Details({
         {c.mode === "none" ? (
           <LinkStats item={item} />
         ) : (
-          <TestStats item={item} onCampaigns={onCampaigns} includeSales={includeSales} />
+          <TestStats
+            item={item}
+            onCampaigns={canSend ? onCampaigns : undefined}
+            includeSales={includeSales}
+          />
         )}
       </div>
       {includeSales && <Sales item={item} currency={currency} />}
@@ -984,33 +990,52 @@ function FirstCampaign({ items, currency, includeSales, onNew, onCampaigns, view
       <Cards stats={stats} overview={[]} currency={currency} includeSales={includeSales} />
       <div className="repPair">
         <section className="panel repGettingStarted">
-          <Header icon={Route} title={hasDrafts ? "Prepare seu primeiro envio" : "Sua primeira campanha"} />
-          <ol>
-            <li>
-              <b>Confirme o remetente</b>
-              <p className="sub">Em Configurações, confira o nome, o e-mail e o servidor SMTP.</p>
-            </li>
-            <li>
-              <b>Escolha quem vai receber</b>
-              <p className="sub">
-                Em Público, crie uma lista com os contatos do CRM que autorizaram o envio.
-              </p>
-            </li>
-            <li>
-              <b>Personalize e teste o e-mail</b>
-              <p className="sub">Edite um modelo e envie um teste para você antes de agendar a campanha.</p>
-            </li>
-          </ol>
+          <Header
+            icon={Route}
+            title={
+              onNew
+                ? hasDrafts
+                  ? "Prepare seu primeiro envio"
+                  : "Sua primeira campanha"
+                : "Aguardando o primeiro envio"
+            }
+          />
+          {onNew ? (
+            <ol>
+              <li>
+                <b>Confirme o remetente</b>
+                <p className="sub">
+                  Confirme com a equipe se o remetente e o servidor SMTP já estão configurados.
+                </p>
+              </li>
+              <li>
+                <b>Escolha quem vai receber</b>
+                <p className="sub">
+                  Em Público, crie uma lista com os contatos do CRM que autorizaram o envio.
+                </p>
+              </li>
+              <li>
+                <b>Personalize o e-mail</b>
+                <p className="sub">
+                  Confira a prévia e salve o rascunho para a equipe revisar antes do envio.
+                </p>
+              </li>
+            </ol>
+          ) : (
+            <p className="sub">Os resultados aparecerão aqui assim que a equipe enviar uma campanha.</p>
+          )}
           <div className="row wrap">
             {hasDrafts && (
               <button type="button" className="act green" onClick={onCampaigns}>
                 Ver rascunhos <ArrowRight size={16} />
               </button>
             )}
-            <button type="button" className={hasDrafts ? "act" : "act green"} onClick={onNew}>
-              <Plus size={16} />
-              {view === "crm" ? "Abrir editor" : "Criar campanha agora"}
-            </button>
+            {onNew && (
+              <button type="button" className={hasDrafts ? "act" : "act green"} onClick={onNew}>
+                <Plus size={16} />
+                {view === "crm" ? "Abrir editor" : "Criar campanha agora"}
+              </button>
+            )}
           </div>
         </section>
         <Funnel stats={stats} includeSales={includeSales} />

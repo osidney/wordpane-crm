@@ -1,6 +1,6 @@
 # E-mail marketing no WordPane CRM
 
-Abra **E-mail marketing** pelo buscador de módulos ou pelo endereço `/email-marketing` da instalação. A equipe monta listas a partir dos contatos do CRM, prepara campanhas, acompanha interações e identifica negociações e vendas relacionadas.
+Em **Configurações → Módulos**, escolha **E-mail marketing** e ative o módulo para a empresa atual. Confira o remetente, o SMTP e o DNS na tela de configuração. Você também pode abrir **Marketing → E-mail marketing** no menu ou buscar o módulo pelo nome. A equipe monta listas a partir dos contatos do CRM, prepara campanhas, acompanha interações e identifica negociações e vendas relacionadas.
 
 Para conhecer o fluxo sem disparar uma campanha, prepare um rascunho e use a prévia e as simulações. **Enviar teste usa o SMTP de verdade** e envia uma mensagem apenas ao endereço cadastrado do usuário conectado.
 
@@ -8,12 +8,22 @@ Para conhecer o fluxo sem disparar uma campanha, prepare um rascunho e use a pr�
 
 | Atividade | Acesso necessário |
 | --- | --- |
-| Entrar no módulo e trabalhar com campanhas | Operar Campanhas e Contatos, ter permissão para lançar campanhas e acesso sem restrição de conversas ou conexões |
-| Configurar remetente, consultar DNS e gerar a chave de eventos | Também operar Configurações |
-| Ver atribuição comercial e usar Compras como critério de teste | Também consultar Resultados e Funis de vendas |
-| Gerenciar automações | Também operar Tarefas e consultar Funis de vendas. Ative o módulo Tarefas na empresa |
+| Consultar campanhas e público | Visualizar E-mail marketing, operar Contatos e ter acesso sem restrição de conversas ou conexões |
+| Criar campanhas, listas e modelos | Operar E-mail marketing e ter permissão de criação. Para alterar depois do primeiro salvamento, habilite também a edição |
+| Editar rascunhos, listas e autorizações | Operar E-mail marketing e ter permissão de edição |
+| Enviar teste, agendar, pausar ou retomar | Operar E-mail marketing e ter permissão de envio |
+| Consultar métricas e histórico | Permissão de análise, inclusive para perfis de leitura |
+| Configurar remetente, consultar DNS e gerar a chave de eventos | Operar E-mail marketing e Configurações |
+| Ver atribuição comercial e usar Compras como critério de teste | Analisar e-mail marketing e consultar Resultados e Funis de vendas |
+| Gerenciar automações | Editar e enviar campanhas de e-mail, operar Tarefas e consultar Funis de vendas. Ative o módulo Tarefas na empresa |
 
 Se uma opção estiver ausente, confira o perfil na empresa atual. O CRM verifica novamente as permissões de quem lançou a campanha e a autorização do contato antes de enviar.
+
+### Pausa e reativação
+
+Ao desativar o módulo, o CRM oculta o menu, desliga o envio e pausa as campanhas e automações. Os rascunhos, listas, modelos, autorizações, histórico e fila permanecem salvos. Os links de descadastro já enviados continuam válidos. Mensagens já aceitas pelo servidor de e-mail ainda podem chegar.
+
+Ao reativar, confira o remetente, habilite o envio e retome as campanhas e automações que desejar. Na atualização da versão 6.11.1, a migração 0259 ativa o módulo para empresas que já tinham dados dele e mantém as permissões personalizadas compatíveis.
 
 ### Remetente e domínio
 

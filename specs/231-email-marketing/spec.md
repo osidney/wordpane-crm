@@ -4,7 +4,7 @@ O time comercial pode selecionar contatos com autorização específica, criar m
 
 ## Critérios de aceite
 
-1. O operador acessa **E-mail marketing** em `/email-marketing`. A equipe só opera campanhas quando pode operar Campanhas e Contatos, lançar campanhas e acessar o conjunto de conversas sem restrição. Configurar o remetente exige acesso de operação a Configurações.
+1. A empresa ativa **E-mail marketing** em Configurações → Módulos. A página e as APIs autenticadas exigem o módulo ativo, acesso ao E-mail marketing, operação de Contatos e ausência de restrição de conversas ou conexões. O perfil define separadamente criação, edição, envio e análise. Configurar o remetente exige operar E-mail marketing e Configurações. Desativar preserva dados e descadastros, desliga o envio e pausa campanhas e jornadas até a retomada explícita.
 2. Em **Público**, combinar até cinco condições por etiqueta, compras, recência e UF. Salvar condições dinâmicas e explicar exclusões. Registrar evidência na ficha do contato ou em Público. A autorização vale para aquele endereço e contato dentro da empresa e independe do WhatsApp.
 3. Montar o conteúdo com blocos arrastáveis, salvar blocos e modelos, personalizar o texto e conferir prévias para celular e computador. O teste SMTP vai apenas ao usuário autenticado e fica fora dos relatórios.
 4. Conferir novamente público, remetente e conteúdo ao confirmar. Enviar agora ou agendar em horário de Brasília. Uma campanha manual aceita uma única mensagem por endereço. Pausar e retomar preservam as entregas anteriores.

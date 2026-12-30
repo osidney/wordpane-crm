@@ -35,6 +35,7 @@ import {
   type Preview,
 } from "@/lib/email-marketing/audience";
 import { ConsentPanel, requestAudience, errorText } from "./contact";
+import type { EmailPermissions } from "./client";
 import "./audience.css";
 
 const fields = {
@@ -326,7 +327,7 @@ function Summary({ counts }: { counts: Preview["counts"] }) {
         {size
           ? "Somente e-mails autorizados. Um envio por endereço."
           : counts.missing
-            ? "Abra um contato para registrar uma autorização de e-mail."
+            ? "Consulte a autorização de e-mail na ficha de cada contato."
             : "Revise os critérios ou os e-mails dos contatos."}
       </div>
     </aside>
@@ -335,10 +336,14 @@ function Summary({ counts }: { counts: Preview["counts"] }) {
 
 export function Audience({
   listId,
+  permissions,
+  canUse,
   onSelect,
   onContinue,
 }: {
   listId: string | null;
+  permissions: EmailPermissions;
+  canUse: boolean;
   onSelect: (id: string) => void;
   onContinue: () => void;
 }) {
@@ -446,6 +451,7 @@ export function Audience({
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!name.trim() || saving || !naming) return;
+    if (naming === "edit" ? !permissions.edit || !originalId : !permissions.create) return;
     setSaving(true);
     setSaveError("");
     try {
@@ -471,18 +477,20 @@ export function Audience({
     <div className="auPage">
       <div className="between auHeading">
         <h2>Público do CRM</h2>
-        <button
-          className="act green"
-          disabled={!preview?.counts.yes || saving || loading || !!error}
-          onClick={() => {
-            if (saved) {
-              onSelect(selected);
-              onContinue();
-            } else startNaming("use");
-          }}
-        >
-          Usar na campanha <ArrowRight size={16} />
-        </button>
+        {canUse && (saved || permissions.create) && (
+          <button
+            className="act green"
+            disabled={!preview?.counts.yes || saving || loading || !!error}
+            onClick={() => {
+              if (saved) {
+                onSelect(selected);
+                onContinue();
+              } else startNaming("use");
+            }}
+          >
+            Usar na campanha <ArrowRight size={16} />
+          </button>
+        )}
       </div>
       {error && (
         <p role="alert" className="hint">
@@ -567,18 +575,20 @@ export function Audience({
                 <span className="sub">5 condições</span>
               )}
               <div className="row wrap">
-                {current && (
+                {permissions.edit && current && (
                   <button className="textAction" onClick={() => startNaming("edit")}>
                     Editar lista
                   </button>
                 )}
-                <button
-                  className="act small"
-                  aria-expanded={naming !== null}
-                  onClick={() => startNaming("new")}
-                >
-                  <Save size={15} /> Salvar lista dinâmica
-                </button>
+                {permissions.create && (
+                  <button
+                    className="act small"
+                    aria-expanded={naming !== null}
+                    onClick={() => startNaming("new")}
+                  >
+                    <Save size={15} /> Salvar lista dinâmica
+                  </button>
+                )}
               </div>
             </div>
             {naming && (

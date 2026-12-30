@@ -15,6 +15,7 @@ import type { Branding } from "@/lib/branding";
 import type { Apariencia } from "@/lib/temas";
 import type { ResolvedCommit } from "@/lib/version";
 import type { VerticalId } from "@/lib/verticals";
+import { EmailMarketingContext } from "@/components/email-marketing/module-context";
 import { ProposalsModuleContext } from "@/components/proposals/module-context";
 import { FollowupModuleContext } from "@/components/followup/workspace";
 import { TasksModuleContext } from "@/components/tasks/module-context";
@@ -136,7 +137,7 @@ export function AppShell({
   return (
     // 061 · D1 — El marco: en escritorio la app son tarjetas separadas sobre
     // un fondo suave; en el teléfono la pantalla entera es la tarjeta.
-    <ProposalsModuleContext.Provider value={proposals}><TasksModuleContext.Provider value={tasks}><FollowupModuleContext.Provider value={followup}><SnoozeProvider key={userKey} userKey={userKey}><RemindersProvider>
+    <EmailMarketingContext.Provider value={emailMarketing}><ProposalsModuleContext.Provider value={proposals}><TasksModuleContext.Provider value={tasks}><FollowupModuleContext.Provider value={followup}><SnoozeProvider key={userKey} userKey={userKey}><RemindersProvider>
     <InboxWorkspace.Provider value={{ userKey, focus: esBandeja && focus, setFocus }}>
     <div className="app-marco app-escala flex overflow-hidden lg:gap-[var(--hueco)] lg:p-[var(--hueco)]">
       {navOpen && (
@@ -229,6 +230,6 @@ export function AppShell({
       </div>
     </div>
     </InboxWorkspace.Provider>
-    </RemindersProvider></SnoozeProvider></FollowupModuleContext.Provider></TasksModuleContext.Provider></ProposalsModuleContext.Provider>
+    </RemindersProvider></SnoozeProvider></FollowupModuleContext.Provider></TasksModuleContext.Provider></ProposalsModuleContext.Provider></EmailMarketingContext.Provider>
   );
 }

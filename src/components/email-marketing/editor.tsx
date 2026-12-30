@@ -78,8 +78,8 @@ type EditorProps = Library & {
   onSettings: () => void;
   onContinue: () => void;
   onTemplates: () => void;
-  onSave: (item: Omit<SavedEmailItem, "id">) => Promise<void>;
-  onTest: () => Promise<void>;
+  onSave?: (item: Omit<SavedEmailItem, "id">) => Promise<void>;
+  onTest?: () => Promise<void>;
   dirty: boolean;
   onDraft: () => Promise<void>;
   variant?: number;
@@ -337,7 +337,7 @@ export function EmailTemplates({
   onUse,
   onEditor,
   onDelete,
-}: Library & { onUse: (blocks: EmailBlock[]) => void; onEditor: () => void }) {
+}: Library & { onUse?: (blocks: EmailBlock[]) => void; onEditor?: () => void }) {
   const mine = templates.filter((t) => t.kind === "template");
   const [onlySaved, setOnlySaved] = useState(false);
   const [preview, setPreview] = useState<Template>();
@@ -345,7 +345,7 @@ export function EmailTemplates({
   const options: Template[] = onlySaved ? mine : [...mine, ...emailTemplates];
   const applyTemplate = (t: Template) => {
     setPreview(undefined);
-    onUse(t.blocks.map((b) => ({ ...b })));
+    onUse?.(t.blocks.map((b) => ({ ...b })));
   };
   return (
     <div className="stack studioTemplates">
@@ -389,9 +389,11 @@ export function EmailTemplates({
                     onClick={() => setRemove(mine.find((m) => m.id === t.id))}
                   />
                 )}
-                <button type="button" className="act small" onClick={() => applyTemplate(t)}>
-                  <ArrowRight size={15} /> Usar modelo
-                </button>
+                {onUse && (
+                  <button type="button" className="act small" onClick={() => applyTemplate(t)}>
+                    <ArrowRight size={15} /> Usar modelo
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -399,13 +401,15 @@ export function EmailTemplates({
       </div>
       {!options.length && (
         <div className="panel pad stack">
-          Salve um modelo no editor para usá-lo novamente.
-          <div>
-            <button type="button" className="act green" onClick={onEditor}>
-              <Pencil size={15} />
-              Abrir editor
-            </button>
-          </div>
+          {onEditor ? "Salve um modelo no editor para usá-lo novamente." : "Nenhum modelo salvo."}
+          {onEditor && (
+            <div>
+              <button type="button" className="act green" onClick={onEditor}>
+                <Pencil size={15} />
+                Abrir editor
+              </button>
+            </div>
+          )}
         </div>
       )}
       {preview && (
@@ -415,9 +419,11 @@ export function EmailTemplates({
           onClose={() => setPreview(undefined)}
           wide
           footer={
-            <button type="button" className="act green" onClick={() => applyTemplate(preview)}>
-              Usar modelo <ArrowRight size={15} />
-            </button>
+            onUse && (
+              <button type="button" className="act green" onClick={() => applyTemplate(preview)}>
+                Usar modelo <ArrowRight size={15} />
+              </button>
+            )
           }
         >
           <EmailPreview blocks={preview.blocks} sender="Nome do remetente" />
@@ -516,7 +522,7 @@ function Properties({
   block?: EmailBlock;
   update: (value: EmailBlock, group?: string) => void;
   onDelete: () => void;
-  onSave: () => void;
+  onSave?: () => void;
   busy: boolean;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
@@ -751,11 +757,15 @@ function Properties({
             />
           </div>
         )}
-        <hr />
-        <button type="button" className="textAction" onClick={onSave} disabled={busy}>
-          <BookmarkPlus size={16} />
-          Salvar bloco
-        </button>
+        {onSave && (
+          <>
+            <hr />
+            <button type="button" className="textAction" onClick={onSave} disabled={busy}>
+              <BookmarkPlus size={16} />
+              Salvar bloco
+            </button>
+          </>
+        )}
       </div>
     </>
   );
@@ -764,7 +774,7 @@ type Snapshot = { blocks: EmailBlock[]; selected: number };
 type DragSource = { index: number } | { block: EmailBlock };
 
 export function EmailEditor(props: EditorProps) {
-  const { blocks, onChange, sender, templates, onDelete } = props;
+  const { blocks, onChange, sender, templates, onDelete, onSave, onTest } = props;
   const [mobile, setMobile] = useState(false);
   const [selectedIndex, select] = useState(Math.max(0, blocks.length - 1));
   const selected = Math.min(selectedIndex, blocks.length - 1);
@@ -975,15 +985,17 @@ export function EmailEditor(props: EditorProps) {
             <Eye size={15} />
             Prévia
           </button>
-          <button
-            className="act small"
-            type="button"
-            disabled={!blocks.length || busy}
-            onClick={() => showSave("template")}
-          >
-            <Bookmark size={15} />
-            Salvar modelo
-          </button>
+          {onSave && (
+            <button
+              className="act small"
+              type="button"
+              disabled={!blocks.length || busy}
+              onClick={() => showSave("template")}
+            >
+              <Bookmark size={15} />
+              Salvar modelo
+            </button>
+          )}
           <button
             className="act small"
             type="button"
@@ -1017,7 +1029,9 @@ export function EmailEditor(props: EditorProps) {
               : paletteTypes.filter((type) => type !== "logo").map((type) => tile(defaultEmailBlocks[type]))}
           </div>
           {saved && !library.length && (
-            <div className="sub">Selecione um bloco e use “Salvar bloco” para reutilizá-lo.</div>
+            <div className="sub">
+              {onSave ? "Selecione um bloco e use “Salvar bloco” para reutilizá-lo." : "Nenhum bloco salvo."}
+            </div>
           )}
           {full && <div className="sub">Limite de {MAX_EMAIL_BLOCKS} blocos.</div>}
           <div className="toolsBottom">
@@ -1137,7 +1151,7 @@ export function EmailEditor(props: EditorProps) {
               )
             }
             busy={busy}
-            onSave={() => showSave("block")}
+            onSave={onSave ? () => showSave("block") : undefined}
             onDelete={discard}
           />
         </aside>
@@ -1152,17 +1166,19 @@ export function EmailEditor(props: EditorProps) {
           footer={
             <div className="between wrap edPreviewFooter">
               <span className="sub">
-                Prévia personalizada para Ana Martins. O teste será enviado ao seu e-mail.
+                Prévia personalizada para Ana Martins.{onTest && " O teste será enviado ao seu e-mail."}
               </span>
-              <button
-                type="button"
-                className="act green"
-                disabled={!!issue || busy}
-                onClick={() => void run(props.onTest, "E-mail de teste enviado.")}
-              >
-                <Send size={15} />
-                Enviar teste
-              </button>
+              {onTest && (
+                <button
+                  type="button"
+                  className="act green"
+                  disabled={!!issue || busy}
+                  onClick={() => void run(onTest, "E-mail de teste enviado.")}
+                >
+                  <Send size={15} />
+                  Enviar teste
+                </button>
+              )}
             </div>
           }
         >
@@ -1181,7 +1197,7 @@ export function EmailEditor(props: EditorProps) {
           </div>
         </CrmDialog>
       )}
-      {saving && (
+      {saving && onSave && (
         <CrmDialog
           icon={Bookmark}
           title={saving === "block" ? "Salvar bloco" : "Salvar como modelo"}
@@ -1203,7 +1219,7 @@ export function EmailEditor(props: EditorProps) {
                 blocks: saving === "block" && current ? [current] : blocks,
               };
               const success = await run(
-                () => props.onSave(data),
+                () => onSave(data),
                 saving === "block" ? "Bloco salvo na biblioteca." : "Modelo salvo na biblioteca.",
               );
               if (success) {

@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 6.11.2
+
+- Ative E-mail marketing em Configurações → Módulos. Empresas com configurações, listas, campanhas ou outros registros de e-mail preservam o módulo na atualização. A migração 0259 separa as permissões de WhatsApp e e-mail.
+- A equipe pode criar, editar, disparar e analisar campanhas conforme o perfil. Desativar o módulo pausa as campanhas e automações e mantém modelos, listas, histórico e descadastros. Ao reativar, revise o remetente e retome cada envio ou fluxo manualmente.
+- Na Caixa de entrada, a aba Comercial separa o cartão Serviços e negócios das abas, destaca o número de negociações e alinha a seleção e a criação com o funil.
+
 ## 6.11.1
 
 ### Atendimento e pedidos

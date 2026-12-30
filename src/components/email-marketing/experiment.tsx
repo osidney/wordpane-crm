@@ -21,11 +21,13 @@ import {
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { chooseWinner, distribution, metrics, version, type Spec } from "@/lib/email-marketing/campaign";
 import { EmailPreview } from "./editor";
-import { api, failure, number, pct, type StudioData, type Review } from "./client";
+import { failure, number, pct, type StudioData, type Review } from "./client";
 const letters = ["A", "B", "C"];
 const modes = { subject: "Assunto", content: "Conteúdo", none: "Sem teste" };
 const slot = [4, 12, 24, 48, 72];
 type Props = {
+  canWrite: boolean;
+  onTestVersion?: (index: number) => Promise<void>;
   spec: Spec;
   data: StudioData;
   update: (change: Partial<Spec>) => void;
@@ -34,7 +36,7 @@ type Props = {
   busy: boolean;
   onEdit: (k: number) => void;
   onDetails: () => void;
-  onSender: () => void;
+  onSender?: () => void;
   onAudience: () => void;
   onTest: () => void;
   onReview: () => void;
@@ -47,11 +49,11 @@ export function Experiment(p: Props) {
   const [testBusy, setTestBusy] = useState(false),
     [feedback, setFeedback] = useState("");
   async function tryVersion(k: number) {
-    if (testBusy) return;
+    if (testBusy || !p.onTestVersion) return;
     setFeedback("");
     setTestBusy(true);
     try {
-      await api({ op: "test", spec: s, variant: k });
+      await p.onTestVersion(k);
       setFeedback("Teste aceito pelo servidor de e-mail. Confira sua caixa de entrada.");
     } catch (e) {
       setFeedback(failure(e));
@@ -68,7 +70,8 @@ export function Experiment(p: Props) {
     { each, total, remaining } = distribution(count, s);
   const content = s.mode === "content",
     test = s.mode !== "none";
-  const group = data.lists.find((l) => l.id === s.listId)?.name || "Selecionar público";
+  const group =
+    data.lists.find((l) => l.id === s.listId)?.name || (p.canWrite ? "Selecionar público" : "A definir");
   const when = schedule && date ? new Date(date + ":00-03:00") : null;
   const invalidDate = schedule && (!when || !(when.getTime() > Date.now()));
   const problems = review?.errors ?? [];
@@ -91,7 +94,7 @@ export function Experiment(p: Props) {
     }
     update({ mode, versions });
   }
-  const row = (label: string, value: string, Icon: typeof Users, action: () => void) => (
+  const row = (label: string, value: string, Icon: typeof Users, action?: () => void) => (
     <div className="reviewLine">
       <span className="tagIcon">
         <Icon size={17} />
@@ -100,12 +103,14 @@ export function Experiment(p: Props) {
         <p className="sub">{label}</p>
         <b>{value}</b>
       </div>
-      <button className="iconBtn" aria-label={"Editar " + label} onClick={action}>
-        <Pencil size={15} />
-      </button>
+      {action && (
+        <button className="iconBtn" aria-label={"Editar " + label} onClick={action}>
+          <Pencil size={15} />
+        </button>
+      )}
     </div>
   );
-  const save = (
+  const save = p.canWrite && (
     <button className="act small" disabled={p.busy} onClick={p.onSave}>
       Salvar rascunho
     </button>
@@ -130,7 +135,7 @@ export function Experiment(p: Props) {
               {save}
               <button className="act small" onClick={p.onTest}>
                 <ArrowLeft size={15} />
-                Voltar ao teste
+                {p.canWrite ? "Voltar ao teste" : "Voltar à prévia"}
               </button>
             </div>
           </div>
@@ -146,7 +151,7 @@ export function Experiment(p: Props) {
               <div className="reviewPad">
                 {row(
                   "Remetente",
-                  data.settings.sender + " · " + (data.settings.fromEmail || "Configurar SMTP"),
+                  data.settings.sender + " · " + (data.settings.fromEmail || "SMTP não configurado"),
                   UserRound,
                   p.onSender,
                 )}
@@ -158,14 +163,19 @@ export function Experiment(p: Props) {
                     (count === 1 ? " destinatário" : " destinatários") +
                     (review?.excluded ? " · " + number(review.excluded) + " fora do envio" : ""),
                   Users,
-                  p.onAudience,
+                  p.canWrite ? p.onAudience : undefined,
                 )}
-                {row("Assunto principal", s.subjects[0] || "Definir assunto", Type, p.onDetails)}
+                {row(
+                  "Assunto principal",
+                  s.subjects[0] || "Sem assunto",
+                  Type,
+                  p.canWrite ? p.onDetails : undefined,
+                )}
                 {row(
                   "Conteúdo",
                   s.versions[0].length + " blocos · Rodapé de descadastro incluído",
                   PanelTop,
-                  () => p.onEdit(0),
+                  p.canWrite ? () => p.onEdit(0) : undefined,
                 )}
                 {row(
                   "Teste A/B/C",
@@ -180,13 +190,17 @@ export function Experiment(p: Props) {
                         " h"
                     : "Sem teste",
                   FlaskConical,
-                  p.onTest,
+                  p.canWrite ? p.onTest : undefined,
                 )}
                 <div className="between wrap">
-                  <button className="act small" onClick={() => setPreview(0)}>
-                    <Eye size={15} /> Ver prévia
-                  </button>
-                  <span className="sub">Atribuição de vendas por clique em até 7 dias</span>
+                  {(test ? letters : ["A"]).map((letter, k) => (
+                    <button key={letter} className="act small" onClick={() => setPreview(k)}>
+                      <Eye size={15} /> {test ? "Prévia " + letter : "Ver prévia"}
+                    </button>
+                  ))}
+                  {data.includeSales && (
+                    <span className="sub">Atribuição de vendas por clique em até 7 dias</span>
+                  )}
                 </div>
               </div>
             </section>
@@ -249,10 +263,14 @@ export function Experiment(p: Props) {
                 <ArrowLeft size={16} />
                 Voltar ao editor
               </button>
-              <button className="act green" onClick={p.onReview}>
-                Revisar envio
-                <ArrowRight size={16} />
-              </button>
+              {p.onTestVersion ? (
+                <button className="act green" onClick={p.onReview}>
+                  Revisar envio
+                  <ArrowRight size={16} />
+                </button>
+              ) : (
+                <span className="sub">Seu perfil permite preparar o e-mail. O envio requer permissão.</span>
+              )}
             </div>
           </div>
           <div className="cols testGrid">
@@ -341,8 +359,8 @@ export function Experiment(p: Props) {
                           onChange={(e) => update({ metric: e.target.value as Spec["metric"] })}
                         >
                           {Object.entries(metrics).map(([k, v]) =>
-                            k === "sales" && !data.includeSales ? null : (
-                              <option value={k} key={k}>
+                            k === "sales" && !data.includeSales && s.metric !== k ? null : (
+                              <option value={k} key={k} disabled={k === "sales" && !data.includeSales}>
                                 {v}
                               </option>
                             ),
@@ -465,10 +483,12 @@ export function Experiment(p: Props) {
             <b>{version(s, preview).subject}</b>
             <p className="sub">{s.preheader}</p>
             <EmailPreview blocks={version(s, preview).blocks} sender={data.settings.sender} />
-            <button className="act" disabled={testBusy} onClick={() => void tryVersion(preview)}>
-              <Send size={15} />
-              Enviar esta versão para meu e-mail
-            </button>
+            {p.onTestVersion && (
+              <button className="act" disabled={testBusy} onClick={() => void tryVersion(preview)}>
+                <Send size={15} />
+                Enviar esta versão para meu e-mail
+              </button>
+            )}
             {feedback && (
               <div role="status" className="hint">
                 {feedback}

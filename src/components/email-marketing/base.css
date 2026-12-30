@@ -1217,6 +1217,11 @@
 .wp-email .cmGrid.cmRow {
   grid-template-columns: minmax(0, 2.5fr) minmax(90px, 1fr) 0.8fr 0.93fr 0.78fr 0.65fr minmax(82px, 1fr) 138px;
 }
+@container content (min-width: 941px) {
+  .wp-email .cmNoMetrics .cmGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(132px, 25%) 138px;
+  }
+}
 @container content (max-width: 940px) {
   .wp-email .cmGrid.cmLabels {
     display: none;

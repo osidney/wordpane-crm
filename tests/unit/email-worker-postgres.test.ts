@@ -7,7 +7,8 @@ import { saveList, setConsent, suppress } from "@/server/email-marketing/audienc
 import { control, launch, review, saveDraft, selectWinner } from "@/server/email-marketing/queue";
 import { processEmailMarketing } from "@/server/email-marketing/worker";
 import { campaigns, reports, sampleStats } from "@/server/email-marketing/reports";
-import { sendEmail } from "@/server/email-marketing/sender";
+import { emailMarketingEnabled, pauseEmailMarketing } from "@/server/email-marketing/module";
+import { mailSettings, saveConfig, sendEmail, SendingPaused } from "@/server/email-marketing/sender";
 
 // Banco local migrado. Nenhum transporte externo é construído.
 vi.mock("@/server/mail/smtp", () => ({
@@ -37,7 +38,7 @@ describe.runIf(enabled)("Fila de e-mail com contatos e negociações reais do Po
     await db`insert into organization(id,name,slug) values(${org},'Fila',${org})`;
     await db`insert into "user"(id,name,email) values(${user},'Equipe',${address(user)})`;
     await db`insert into member(id,user_id,organization_id,role) values(${member},${user},${org},'owner')`;
-    await db`insert into settings_module(organization_id,module) values(${org},'campaigns') on conflict do nothing`;
+    await db`insert into settings_module(organization_id,module) values(${org},'email_marketing') on conflict do nothing`;
     await db`insert into email_marketing_settings(organization_id,sender,from_email,daily_limit,interval_days,enabled)
       values(${org},'QA','equipe@example.test',1000,0,true)`;
     await db`insert into pipeline_stage(id,organization_id,name,position,kind) values(${stage},${org},'Ganha',1,'won')`;
@@ -210,5 +211,78 @@ describe.runIf(enabled)("Fila de e-mail com contatos e negociações reais do Po
     await processEmailMarketing(org);
     expect(mock.mock.calls.map((call) => call[2].email)).toEqual([address(last)]);
     expect((await campaigns(org)).find((c) => c.id === id)?.state).toBe("completed");
+  });
+
+  it("preserva a reserva interrompida e aguarda retomada explícita após reinstalar o módulo", async () => {
+    const db = getSql(),
+      mock = vi.mocked(sendEmail);
+    mock.mockClear();
+    const config = { ...(await mailSettings(org)), intervalDays: 0, transport: "system" as const };
+    await saveConfig(org, config);
+    const active = await saveDraft(org, user, base);
+    const scheduled = await saveDraft(org, user, base);
+    const draft = await saveDraft(org, user, base);
+    const { summary } = await review(org, base);
+    const submit = (c: typeof draft, date: string | null = null) =>
+      launch(org, user, c.id, c.revision, base, summary.token, date);
+    await submit(active);
+    await submit(scheduled, new Date(Date.now() + 3_600_000).toISOString());
+
+    // A desativação acontece após a reserva e antes do transporte.
+    mock.mockImplementationOnce(async () => {
+      await db.begin(async (tx) => {
+        await tx`delete from settings_module where organization_id=${org} and module='email_marketing'`;
+        await pauseEmailMarketing(tx, org);
+      });
+      throw new SendingPaused();
+    });
+    await processEmailMarketing(org);
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(await emailMarketingEnabled(org)).toBe(false);
+    expect(await db`select enabled from email_marketing_settings where organization_id=${org}`)
+      .toMatchObject([{ enabled: false }]);
+    const states = await db`select id,state,previous_state from email_marketing_campaigns
+      where organization_id=${org} and id in (${active.id},${scheduled.id},${draft.id})`;
+    expect(states).toEqual(expect.arrayContaining([
+      { id: active.id, state: "paused", previous_state: "running" },
+      { id: scheduled.id, state: "paused", previous_state: "scheduled" },
+      { id: draft.id, state: "draft", previous_state: null },
+    ]));
+    await expect(control(org, user, active.id, "resume")).rejects.toThrow("Ative o módulo");
+    await expect(saveConfig(org, config)).rejects.toThrow("Ative o módulo");
+    await expect(submit(draft)).rejects.toThrow();
+    mock.mockClear();
+    await processEmailMarketing(org);
+    await db`insert into settings_module(organization_id,module) values(${org},'email_marketing')`;
+    expect((await mailSettings(org)).enabled).toBe(false);
+    await saveConfig(org, config);
+    await processEmailMarketing(org);
+    expect(mock).not.toHaveBeenCalled();
+    expect(await db`select id from email_marketing_jobs where organization_id=${org}
+      and campaign_id=${active.id} and state='pending' and claimed_at is null`).toHaveLength(summary.count);
+    await control(org, user, active.id, "resume");
+    await processEmailMarketing(org);
+    expect(mock).toHaveBeenCalledTimes(summary.count);
+    expect((await campaigns(org)).find((c) => c.id === scheduled.id)?.state).toBe("paused");
+  }, 30000);
+
+  it("revalida o autor no envio quando ele mantém apenas a permissão de disparar no WhatsApp", async () => {
+    const db = getSql(),
+      mock = vi.mocked(sendEmail);
+    mock.mockClear();
+    const { id, revision } = await saveDraft(org, user, base);
+    const { summary } = await review(org, base);
+    await launch(org, user, id, revision, base, summary.token, null);
+    const policy = {
+      scope: "all", triage: true,
+      modules: { campaigns: "operate", contacts: "operate", emailMarketing: "operate" },
+      actions: ["launchCampaigns"],
+    };
+    await db`update member set role='member',crm_policy=${JSON.stringify(policy)}::text::jsonb
+      where organization_id=${org} and id=${member}`;
+    await processEmailMarketing(org);
+    expect(mock).not.toHaveBeenCalled();
+    expect(await db`select id from email_marketing_jobs where organization_id=${org} and campaign_id=${id}
+      and state='skipped' and detail='Autorização ou acesso indisponível'`).toHaveLength(summary.count);
   });
 });

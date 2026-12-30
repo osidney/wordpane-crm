@@ -10,7 +10,7 @@ const apiModules: Record<string, CrmModule> = {
   conversations: "inbox", inbox: "inbox", zernio: "inbox", templates: "inbox", "quick-replies": "inbox", uazapi: "inbox", media: "inbox",
   labels: "contacts", contacts: "contacts", "contact-lookup": "contacts", "contact-registration": "contacts", pipeline: "pipeline", "sales-tools": "pipeline",
   tasks: "tasks", bookings: "calendar", agenda: "calendar", calendar: "calendar",
-  agro: "agro", proposals: "proposals", prospecting: "prospecting", campaigns: "campaigns", "email-marketing": "campaigns", asaas: "finance", "billing-registration": "finance",
+  agro: "agro", proposals: "proposals", prospecting: "prospecting", campaigns: "campaigns", "email-marketing": "emailMarketing", asaas: "finance", "billing-registration": "finance",
   analytics: "results", intelligence: "agent", agent: "agent", kb: "agent", lab: "lab", settings: "settings", onboarding: "settings", seed: "settings",
 };
 
@@ -60,6 +60,11 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
   if (resource === "agent" && id === "brain-status" && !write && scoped)
     return denied(); // Status inclui configuração interna do agente.
 
+  // O público também usa POST para consultar a ficha e simular filtros.
+  if (resource === "email-marketing" && id === "audience" && !part && req.method === "POST") {
+    const { op } = await bodyOf(req);
+    if (op === "contact" || op === "preview") return canUseModule(session, "emailMarketing") ? undefined : denied();
+  }
   let section = apiModules[resource];
   if (resource === "contacts" && part === "billing" || resource === "tasks" && id === "charges") section = "finance";
   if (resource === "contacts" && part === "start-conversation") section = "inbox";

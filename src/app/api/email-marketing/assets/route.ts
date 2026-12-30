@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { apiError, withAuth } from "@/lib/api";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { marketingAccess } from "@/server/email-marketing/access";
+import { emailMarketingEnabled } from "@/server/email-marketing/module";
+import { marketingPermissions } from "@/server/email-marketing/access";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { getBrandingContext } from "@/server/branding";
 import { prepareAsset } from "@/server/marketing/social-creative-assets";
@@ -13,7 +14,8 @@ const storageKey = (id: string) => "email-campaign-" + id;
 const limit = 5 * 1024 * 1024;
 
 export const PUT = withAuth(async (session, req: Request) => {
-  if (!mismoOrigen(req) || !marketingAccess(session))
+  const { create, edit } = marketingPermissions(session);
+  if (!mismoOrigen(req) || !(create || edit) || !(await emailMarketingEnabled(session.organizationId)))
     return apiError(403, "permission", "Você não pode enviar imagens de campanha.");
   const org = session.organizationId;
   if (!checkRateLimit("email-art:" + org, { max: 16, windowMs: 60000 }).allowed)

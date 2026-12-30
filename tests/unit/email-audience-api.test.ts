@@ -15,7 +15,7 @@ vi.mock("@/lib/api", async (actual) => ({
     handler(fixture.session, r),
 }));
 vi.mock("@/server/oauth/puerta", () => ({ mismoOrigen: () => fixture.sameOrigin }));
-vi.mock("@/server/email-marketing/access", () => ({ marketingAccess: () => fixture.access }));
+vi.mock("@/server/email-marketing/access", () => ({ hasEmailMarketing: () => fixture.access, marketingPermissions: () => ({ edit: true, analyze: true }) }));
 vi.mock("@/lib/auth/crm-access", () => ({
   canUseModule: () => true,
   needsConversationFilter: () => fixture.restricted,
@@ -40,7 +40,7 @@ describe("Autorização de público de e-mail", () => {
     fixture.sameOrigin = true;
     fixture.restricted = false;
   });
-  it("nega consulta e alteração quando o escopo é limitado ou o perfil não pode lançar campanhas", async () => {
+  it("nega consulta e alteração quando o escopo é limitado ou o perfil não tem acesso ao módulo", async () => {
     fixture.restricted = true;
     expect((await GET(new Request(url))).status).toBe(403);
     expect((await post(req)).status).toBe(403);
@@ -63,6 +63,6 @@ describe("Autorização de público de e-mail", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(fixture.grant).toHaveBeenCalledWith("org", "operator", { ...req, email: "nome@example.com" });
-    expect(fixture.detail).toHaveBeenCalledWith("org", "ct", true);
+    expect(fixture.detail).toHaveBeenCalledWith("org", "ct", true, true);
   });
 });

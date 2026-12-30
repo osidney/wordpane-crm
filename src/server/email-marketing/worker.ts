@@ -2,9 +2,10 @@ import { getSql } from "@/lib/db";
 import { chooseWinner, version, type Spec } from "@/lib/email-marketing/campaign";
 import { canRunMarketing } from "./access";
 import { canSendTo } from "./audience";
+import { emailMarketingEnabled } from "./module";
 import { sampleStats } from "./reports";
 import { selectWinner } from "./queue";
-import { sendEmail, type Sender, MarketingError } from "./sender";
+import { sendEmail, type Sender, MarketingError, SendingPaused } from "./sender";
 import { hasJourneyLabel, processJourneys } from "./journey";
 
 type Job = {
@@ -23,6 +24,7 @@ type Job = {
 async function reserve(org: string): Promise<Job | "skipped" | null> {
   const sql = getSql();
   return sql.begin(async (tx) => {
+    if (!(await emailMarketingEnabled(org, tx))) return null;
     const [s] = await tx`select daily_limit,interval_days,from_email from email_marketing_settings
     where organization_id=${org} and enabled for update`;
     if (!s) return null;
@@ -73,8 +75,17 @@ async function deliver(org: string, job: Job) {
       );
       status = accepted ? "sent" : "failed";
       detail = accepted ? null : "Destinatário recusado";
+    } else if (!(await emailMarketingEnabled(org))) {
+      throw new SendingPaused();
     }
   } catch (error) {
+    // Uma pausa comprovada antes do SMTP devolve a reserva à fila. Nunca
+    // recolocar automaticamente uma mensagem cujo envio pode ter começado.
+    if (error instanceof SendingPaused) {
+      await sql`update email_marketing_jobs set state='pending',claimed_at=null,detail=null
+        where organization_id=${org} and id=${job.id} and state='sending'`;
+      return;
+    }
     const e = error as { responseCode?: number; command?: string };
     const bounce = e.command === "RCPT TO" && [550, 551, 553].includes(e.responseCode ?? 0);
     if (bounce) {
@@ -147,6 +158,7 @@ async function pauseChangedSenders(org: string) {
 }
 
 export async function processEmailMarketing(org: string, limit = 25) {
+  if (!(await emailMarketingEnabled(org))) return;
   await pauseChangedSenders(org);
   await advance(org);
   for (let i = 0; i < limit; i++) {
@@ -155,7 +167,7 @@ export async function processEmailMarketing(org: string, limit = 25) {
     if (job === "skipped") continue;
     await deliver(org, job);
   }
-  await advance(org);
+  if (await emailMarketingEnabled(org)) await advance(org);
 }
 const runtime = globalThis as typeof globalThis & { emailTimer?: ReturnType<typeof setInterval> };
 export function startEmailMarketing() {
@@ -167,7 +179,9 @@ export function startEmailMarketing() {
     try {
       const orgs = await getSql()<
         { org: string }[]
-      >`select organization_id org from email_marketing_settings where enabled`;
+      >`select s.organization_id org from email_marketing_settings s
+        join settings_module m on m.organization_id=s.organization_id and m.module='email_marketing'
+        where s.enabled`;
       for (const { org } of orgs) {
         try {
           await processJourneys(org);

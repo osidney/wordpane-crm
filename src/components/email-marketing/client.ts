@@ -1,6 +1,13 @@
 import type { MailSettings, Report } from "@/lib/email-marketing/campaign";
 import type { AudienceList } from "@/lib/email-marketing/audience";
 import type { SavedEmailItem } from "./editor";
+export type EmailPermissions = {
+  create: boolean;
+  edit: boolean;
+  send: boolean;
+  analyze: boolean;
+  configure: boolean;
+};
 export type StudioData = {
   items: Report[];
   currency: string;

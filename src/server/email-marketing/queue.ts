@@ -1,8 +1,10 @@
 import { createHmac, randomInt } from "node:crypto";
+import type { TransactionSql } from "postgres";
 import { getSql } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { blankSpec, distribution, issues, specSchema, type Spec } from "@/lib/email-marketing/campaign";
 import { getRecipient, recipientSnapshot } from "./audience";
+import { requireEmailMarketing } from "./module";
 import { identity, mailSettings, MarketingError } from "./sender";
 
 const changed = () => new MarketingError("A campanha mudou. Reabra o rascunho antes de continuar.");
@@ -55,6 +57,10 @@ export async function launch(
   const { total } = distribution(rows.length, spec);
   const sql = getSql();
   return sql.begin(async (tx) => {
+    await requireEmailMarketing(tx, org);
+    const [enabled] = await tx`select 1 from email_marketing_settings
+      where organization_id=${org} and enabled and from_email=${sender.fromEmail} for share`;
+    if (!enabled) throw new MarketingError("Revise o remetente e a ativação do envio.");
     const result =
       await tx`update email_marketing_campaigns set state='scheduled',scheduled_at=coalesce(${date}::timestamptz,now()),
    sender=${JSON.stringify(identity(sender))}::text::jsonb,actor_id=${user},revision=revision+1,updated_at=now()
@@ -81,7 +87,8 @@ export async function launch(
   });
 }
 
-export async function enqueueJourney(data: {
+// O fluxo mantém o módulo e a versão da jornada ativos até gravar o job e a espera.
+export async function enqueueJourney(tx: TransactionSql, data: {
   org: string;
   journeyId: string;
   key: string;
@@ -92,31 +99,29 @@ export async function enqueueJourney(data: {
   actorId: string;
 }) {
   const { org, journeyId, key, name, contactId, templateId, subject, actorId } = data;
-  const sql = getSql();
   const [sender, contact, [template]] = await Promise.all([
     mailSettings(org),
     getRecipient(org, contactId),
-    sql`select blocks from email_marketing_templates where organization_id=${org} and id=${templateId} and kind='template'`,
+    tx`select blocks from email_marketing_templates where organization_id=${org} and id=${templateId} and kind='template'`,
   ]);
   if (!sender.enabled || !contact || !template)
     throw new MarketingError("Verifique SMTP, autorização do contato e modelo.");
   const spec = specSchema.parse({ ...blankSpec(name, template.blocks), subjects: [subject, "", ""] });
   if (issues(spec, 1).length) throw new MarketingError("Revise o modelo da automação.");
-  return sql.begin(async (tx) => {
-    const [c] =
-      await tx`insert into email_marketing_campaigns(organization_id,actor_id,journey_id,name,state,spec,sender,scheduled_at)
+  const [c] =
+    await tx`insert into email_marketing_campaigns(organization_id,actor_id,journey_id,name,state,spec,sender,scheduled_at)
    values(${org},${actorId},${journeyId},${name},'journey',${JSON.stringify(spec)}::text::jsonb,${JSON.stringify(identity(sender))}::text::jsonb,now())
    on conflict(organization_id,journey_id)do update set updated_at=now() returning id`;
-    const [job] =
-      await tx`insert into email_marketing_jobs(organization_id,campaign_id,journey_key,contact_id,email,name,state,variant)
+  const [job] =
+    await tx`insert into email_marketing_jobs(organization_id,campaign_id,journey_key,contact_id,email,name,state,variant)
    values(${org},${c!.id},${key},${contactId},${contact.email},${contact.name},'pending',0)
    on conflict(organization_id,journey_key)do update set journey_key=excluded.journey_key returning id`;
-    return job!.id as string;
-  });
+  return job!.id as string;
 }
 export async function selectWinner(org: string, id: string, variant: number, auto = false) {
   const sql = getSql();
   return sql.begin(async (tx) => {
+    await requireEmailMarketing(tx, org);
     const [c] =
       await tx`update email_marketing_campaigns set winner=${variant},state='running',updated_at=now()
    where organization_id=${org} and id=${id} and state=${auto ? "testing" : "review"} and winner is null
@@ -135,12 +140,15 @@ export async function control(org: string, user: string, id: string, op: "resume
     const spec = specSchema.parse(c.spec);
     return saveDraft(org, user, { ...spec, name: ("Cópia de " + spec.name).slice(0, 100) });
   }
-  const result =
-    op === "pause"
-      ? await sql`update email_marketing_campaigns set previous_state=state,state='paused',updated_at=now()
+  return sql.begin(async (tx) => {
+    await requireEmailMarketing(tx, org);
+    const result =
+      op === "pause"
+        ? await tx`update email_marketing_campaigns set previous_state=state,state='paused',updated_at=now()
  where organization_id=${org} and id=${id} and state in ('scheduled','running','testing') returning id`
-      : await sql`update email_marketing_campaigns set state=previous_state,actor_id=${user},updated_at=now()
+        : await tx`update email_marketing_campaigns set state=previous_state,actor_id=${user},updated_at=now()
  where organization_id=${org} and id=${id} and state='paused' and previous_state is not null returning id`;
-  if (!result.length) throw changed();
-  return { id };
+    if (!result.length) throw changed();
+    return { id };
+  });
 }

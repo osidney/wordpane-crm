@@ -1,3 +1,4 @@
+import { emailMarketingEnabled } from "@/server/email-marketing/module";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import {
@@ -15,13 +16,13 @@ const denied = () =>
   );
 
 export const GET = withAuth(async (session) => {
-  if (!mayManageJourneys(session)) return denied();
+  if (!mayManageJourneys(session) || !(await emailMarketingEnabled(session.organizationId))) return denied();
   return Response.json(await journeyData(session.organizationId), {
     headers: { "Cache-Control": "no-store" },
   });
 });
 export const POST = withAuth(async (session, request: Request) => {
-  if (!mismoOrigen(request) || !mayManageJourneys(session)) return denied();
+  if (!mismoOrigen(request) || !mayManageJourneys(session) || !(await emailMarketingEnabled(session.organizationId))) return denied();
   const body = await parseBody(request, journeyMutation);
   if (!body.ok) return body.response;
   const result = await mutateJourney(session, body.data);

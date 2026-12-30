@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ChartNoAxesCombined,
   Check,
+  Eye,
   FlaskConical,
   LayoutDashboard,
   Mail,
@@ -23,12 +24,12 @@ import { emailTemplates, seedEmail, type EmailBlock } from "@/lib/email-marketin
 import "./base.css";
 import { Audience } from "./audience";
 import { Journey } from "./journey";
-import { EmailEditor, EmailTemplates, type SavedEmailItem } from "./editor";
+import { EmailEditor, EmailPreview, EmailTemplates, type SavedEmailItem } from "./editor";
 import { EmailSettings } from "./settings";
 import { EmailReports } from "./reports";
 import { Experiment } from "./experiment";
 import { Campaigns } from "./campaigns";
-import { api, failure, type StudioData, type Review } from "./client";
+import { api, failure, type EmailPermissions, type StudioData, type Review } from "./client";
 
 const menu = [
   ["overview", "Visão geral", LayoutDashboard],
@@ -152,15 +153,17 @@ function Details({
 }
 
 export function EmailWorkspace({
+  permissions,
   globalReport = false,
   initialCampaign,
   initialView,
 }: {
+  permissions: EmailPermissions;
   globalReport?: boolean;
   initialCampaign?: string;
   initialView?: string;
 }) {
-  const [view, setView] = useState<View>(
+  const [requestedView, setView] = useState<View>(
     globalReport
       ? "crm"
       : initialCampaign
@@ -174,8 +177,14 @@ export function EmailWorkspace({
     [dirty, mark] = useState(false),
     [index, variant] = useState(0),
     [busy, lock] = useState(false);
-  const [modal, show] = useState<Modal>(null),
-    [notice, message] = useState(""),
+  const [modal, show] = useState<Modal>(
+      !globalReport && permissions.configure && initialView === "configuracoes" ? "settings" : null,
+    ),
+    [notice, message] = useState(
+      initialView === "configuracoes" && !permissions.configure
+        ? "Seu perfil não permite configurar o remetente."
+        : "",
+    ),
     [error, fail] = useState("");
   const [summary, setSummary] = useState<Review | null>(null),
     [checking, check] = useState(false),
@@ -184,6 +193,29 @@ export function EmailWorkspace({
     inFlight = useRef(false),
     sequence = useRef(0),
     edits = useRef(0);
+  const canWrite = draft ? permissions.edit : permissions.create;
+  const canSend = permissions.send && (!!draft || canWrite);
+  const canConfigure = permissions.configure && !!data?.canConfigure;
+  const canAutomate = permissions.edit && permissions.send && !!data?.canAutomate;
+  function accessible(v: View) {
+    switch (v) {
+      case "overview":
+      case "results":
+      case "crm":
+        return permissions.analyze;
+      case "editor":
+        return canWrite || !!draft;
+      case "test":
+        return canWrite;
+      case "review":
+        return canSend;
+      case "journey":
+        return canAutomate;
+      default:
+        return true;
+    }
+  }
+  const view = accessible(requestedView) ? requestedView : "campaigns";
   const refresh = useCallback(async () => {
     const id = ++sequence.current;
     const next = await api<StudioData>();
@@ -238,6 +270,7 @@ export function EmailWorkspace({
     return () => clearTimeout(timer);
   }, [notice]);
   function update(change: Partial<Spec>) {
+    if (!canWrite) return;
     edits.current++;
     if (change.mode) variant(0);
     mark(true);
@@ -271,6 +304,8 @@ export function EmailWorkspace({
     }
   }
   async function save(s = spec, target = draft) {
+    if (!(target ? permissions.edit : permissions.create))
+      throw new Error("Seu perfil não permite salvar este rascunho.");
     const at = edits.current;
     const result = await api<Draft>({ op: "save", spec: s, ...target });
     setDraft(result);
@@ -279,16 +314,28 @@ export function EmailWorkspace({
   }
   async function persist() {
     await save();
+    if (view === "test" && !permissions.edit) go("editor");
     await refresh();
     message("Rascunho salvo.");
   }
+  function mayLeaveDraft() {
+    return (
+      !dirty ||
+      permissions.edit ||
+      window.confirm(
+        "Salvar o rascunho atual e continuar? Após salvar, seu perfil só poderá consultar esta campanha.",
+      )
+    );
+  }
   function onNew() {
+    if (!permissions.create || !mayLeaveDraft()) return;
     void guarded(async () => {
       if (dirty) await persist();
       show("new");
     });
   }
   function openDraft(id: string) {
+    if (!mayLeaveDraft()) return;
     void guarded(async () => {
       if (dirty) await save();
       const row = await api<Draft & { spec: Spec }>(undefined, "?id=" + encodeURIComponent(id));
@@ -308,6 +355,10 @@ export function EmailWorkspace({
     const saved = await api<SavedEmailItem>({ op: "template", ...item });
     setData((x) => x && { ...x, templates: [saved, ...x.templates] });
   }
+  async function testVersion(k: number) {
+    if (!canSend) throw new Error("Seu perfil não permite enviar testes.");
+    await api({ op: "test", spec, variant: k, ...draft });
+  }
   function onDelete(id: string) {
     void guarded(async () => {
       await api({ op: "deleteTemplate", id });
@@ -324,7 +375,7 @@ export function EmailWorkspace({
     go("results");
   }
   function navigate(v: View) {
-    if (v === "campaigns" && dirty) {
+    if (v === "campaigns" && dirty && permissions.edit) {
       void guarded(async () => {
         await persist();
         go(v);
@@ -336,7 +387,7 @@ export function EmailWorkspace({
       refresh().catch((e) => fail(failure(e)));
   }
   function send(date: string | null) {
-    if (!summary) return;
+    if (!canSend || !summary) return;
     void guarded(async () => {
       const saved = dirty || !draft ? await save() : draft;
       await api({ op: "launch", ...saved, spec, date, token: summary.token });
@@ -349,7 +400,7 @@ export function EmailWorkspace({
       await refresh();
     });
   }
-  const settings = () => show("settings"),
+  const settings = canConfigure ? () => show("settings") : undefined,
     details = () => show("details"),
     close = () => show(null);
   const errorBox = error && (
@@ -388,7 +439,11 @@ export function EmailWorkspace({
             <p>
               {globalReport
                 ? "Acompanhe as vendas por origem e abra o relatório de cada campanha."
-                : "Crie campanhas e acompanhe as vendas no CRM."}
+                : permissions.create && permissions.analyze && data.includeSales
+                  ? "Crie campanhas e acompanhe as vendas no CRM."
+                  : permissions.create || permissions.edit || permissions.send
+                    ? "Gerencie as campanhas de e-mail da sua equipe."
+                    : "Consulte campanhas, públicos e modelos de e-mail."}
             </p>
           </div>
           {globalReport ? (
@@ -404,31 +459,50 @@ export function EmailWorkspace({
             </div>
           ) : (
             <div className="topActions">
-              <button className="act" onClick={settings} aria-label="Configurações de e-mail">
-                <Settings2 size={16} />
-                <span className="navCaption">Configurações</span>
-              </button>
-              <button className="act green" onClick={onNew} disabled={busy}>
-                <Plus size={16} />
-                Criar<span className="navCaption">campanha</span>
-              </button>
+              {settings && (
+                <button
+                  className="act"
+                  onClick={settings}
+                  disabled={busy}
+                  aria-label="Configurações de e-mail"
+                >
+                  <Settings2 size={16} />
+                  <span className="navCaption">Configurações</span>
+                </button>
+              )}
+              {permissions.create && (
+                <button className="act green" onClick={onNew} disabled={busy}>
+                  <Plus size={16} />
+                  Criar<span className="navCaption">campanha</span>
+                </button>
+              )}
             </div>
           )}
         </header>
         {!globalReport && (
           <nav id="wp-tabs" aria-label="E-mail marketing">
             {menu
-              .filter(([v]) => v !== "journey" || data.canAutomate)
+              .filter(([v]) => accessible(v))
               .map(([key, label, Icon]) => (
                 <button
                   key={key}
                   disabled={busy}
                   className="navLink"
-                  aria-current={key === (view === "review" ? "test" : view) ? "page" : undefined}
+                  aria-current={
+                    key === (view === "review" ? (canWrite ? "test" : "editor") : view) ? "page" : undefined
+                  }
                   onClick={() => navigate(key)}
                 >
-                  <Icon size={15} />
-                  {label}
+                  {key === "editor" && !canWrite ? (
+                    <>
+                      <Eye size={15} /> Prévia
+                    </>
+                  ) : (
+                    <>
+                      <Icon size={15} />
+                      {label}
+                    </>
+                  )}
                 </button>
               ))}
           </nav>
@@ -442,13 +516,20 @@ export function EmailWorkspace({
             </button>
           </div>
         )}
-        <div id="wp-main">
+        <div id="wp-main" inert={busy && !permissions.edit} aria-busy={busy}>
+          {canWrite && !permissions.edit && (view === "editor" || view === "test") && (
+            <p className="hint">
+              Você pode criar campanhas. Depois de salvar o rascunho, só quem tem permissão de edição poderá
+              alterá-lo.
+            </p>
+          )}
           {(view === "overview" || view === "results" || view === "crm") && (
             <EmailReports
               view={view}
               items={data.items}
               currency={data.currency}
               includeSales={data.includeSales}
+              canSend={permissions.send}
               selected={selected}
               onReport={viewReport}
               onCampaigns={() =>
@@ -456,48 +537,93 @@ export function EmailWorkspace({
                   ? window.location.assign("/email-marketing?aba=campaigns")
                   : navigate("campaigns")
               }
-              onNew={() => (globalReport ? window.location.assign("/email-marketing?aba=editor") : onNew())}
+              onNew={
+                permissions.create
+                  ? () => (globalReport ? window.location.assign("/email-marketing?aba=editor") : onNew())
+                  : undefined
+              }
             />
           )}
           {view === "campaigns" && (
             <Campaigns
               data={data}
+              permissions={permissions}
               onSettings={settings}
               refresh={refresh}
               onNew={onNew}
               onEdit={openDraft}
               onReport={viewReport}
-              onJourney={() => go("journey")}
+              onJourney={canAutomate ? () => go("journey") : undefined}
             />
           )}
           {view === "audience" && (
             <Audience
+              permissions={permissions}
+              canUse={canWrite}
               listId={spec.listId}
               onSelect={(listId) => {
-                update({ listId });
+                if (canWrite) update({ listId });
                 void refresh().catch((e) => fail(failure(e)));
               }}
               onContinue={() => go("editor")}
             />
           )}
-          {view === "journey" &&
-            (data.canAutomate ? (
-              <Journey />
-            ) : (
-              <div className="panel pad">Acesso a tarefas e funil necessário para gerenciar automações.</div>
-            ))}
+          {view === "journey" && <Journey />}
           {view === "templates" && (
             <EmailTemplates
               templates={data.templates}
-              onDelete={onDelete}
-              onEditor={() => go("editor")}
-              onUse={(blocks) => {
-                setBlocks(blocks);
-                go("editor");
-              }}
+              onDelete={permissions.edit ? onDelete : undefined}
+              onEditor={canWrite && permissions.create ? () => go("editor") : undefined}
+              onUse={
+                canWrite
+                  ? (blocks) => {
+                      setBlocks(blocks);
+                      go("editor");
+                    }
+                  : undefined
+              }
             />
           )}
-          {view === "editor" && (
+          {view === "editor" && !canWrite && (
+            <section className="panel pad stack">
+              <div className="between wrap">
+                <div className="row wrap">
+                  <h2>{spec.name}</h2>
+                  <span className="badge gray">Somente leitura</span>
+                </div>
+                <div className="row wrap">
+                  <button className="act" onClick={() => navigate("campaigns")}>
+                    <ArrowLeft size={15} /> Campanhas
+                  </button>
+                  {canSend && (
+                    <button className="act green" onClick={() => go("review")}>
+                      <Send size={15} /> Revisar envio
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="between wrap">
+                <div>
+                  <h3>{version(spec, index).subject || "Sem assunto"}</h3>
+                  <p className="sub">{spec.preheader}</p>
+                  <p className="sub">
+                    Público · {data.lists.find((l) => l.id === spec.listId)?.name || "A definir"}
+                  </p>
+                </div>
+                {spec.mode !== "none" && (
+                  <div className="switches">
+                    {["A", "B", "C"].map((label, k) => (
+                      <button key={label} aria-pressed={index === k} onClick={() => variant(k)}>
+                        Versão {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <EmailPreview blocks={version(spec, index).blocks} sender={data.settings.sender} />
+            </section>
+          )}
+          {view === "editor" && canWrite && (
             <EmailEditor
               key={(draft?.id || "blank") + "-" + index}
               name={spec.name}
@@ -519,14 +645,12 @@ export function EmailWorkspace({
                 }
               }}
               onChange={setBlocks}
-              onDelete={onDelete}
+              onDelete={permissions.edit ? onDelete : undefined}
               onSettings={details}
               onContinue={() => go("test")}
-              onSave={saveTemplate}
+              onSave={permissions.create ? saveTemplate : undefined}
               onTemplates={() => go("templates")}
-              onTest={async () => {
-                await api({ op: "test", spec, variant: index });
-              }}
+              onTest={canSend ? () => testVersion(index) : undefined}
               variant={index}
               onVariant={spec.mode === "content" ? variant : undefined}
             />
@@ -534,6 +658,8 @@ export function EmailWorkspace({
           {(view === "test" || view === "review") && (
             <Experiment
               spec={spec}
+              canWrite={canWrite}
+              onTestVersion={canSend ? testVersion : undefined}
               update={(change) => {
                 check(true);
                 update(change);
@@ -543,7 +669,7 @@ export function EmailWorkspace({
               busy={busy}
               review={summary}
               final={view === "review"}
-              onTest={() => go("test")}
+              onTest={() => go(canWrite ? "test" : "editor")}
               onReview={() => go("review")}
               onEdit={(k) => {
                 variant(k);
@@ -557,10 +683,10 @@ export function EmailWorkspace({
             />
           )}
         </div>
-        {modal === "settings" && (
+        {modal === "settings" && canConfigure && (
           <EmailSettings
             settings={data.settings}
-            canConfigure={data.canConfigure}
+            canConfigure={canConfigure}
             onSaved={(s) => {
               setData({ ...data, settings: s });
               close();
@@ -570,7 +696,7 @@ export function EmailWorkspace({
             onClose={close}
           />
         )}
-        {(modal === "new" || modal === "details") && (
+        {((modal === "new" && permissions.create) || (modal === "details" && canWrite)) && (
           <Details
             data={data}
             spec={spec}
@@ -579,6 +705,15 @@ export function EmailWorkspace({
             onChange={(s) => {
               if (modal === "new") {
                 close();
+                // Sem edição, o primeiro salvamento encerra a criação.
+                if (!permissions.edit) {
+                  setDraft(undefined);
+                  setSpec(s);
+                  mark(true);
+                  variant(0);
+                  go("editor");
+                  return;
+                }
                 void guarded(async () => {
                   const row = await api<Draft>({ op: "save", spec: s });
                   setDraft(row);

@@ -26,11 +26,12 @@ import { mayManageRules } from "@/server/followup/service";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
-import { modulesFor } from "@/server/modules/catalog";
+import { canManageModules, modulesFor } from "@/server/modules/catalog";
 import { UazapiSettings } from "@/components/settings/uazapi-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ProspectingSettings } from "@/components/prospecting/settings";
 import Calendar from "../calendar-settings";
+import { EmailMarketingSettings } from "../email-marketing-settings";
 import Portal from "../portal-settings";
 import Forms from "../forms-settings";
 import Asaas from "../asaas-settings";
@@ -48,6 +49,7 @@ export default async function ModulePage({
   const s = await getSessionOrNull();
   if (!s || !canConfigure(s.role)) notFound();
   const { id } = await params;
+  if (id === "email_marketing" && !canManageModules(s)) notFound();
   const company=id==="proposals"?(await readPreference(s.organizationId,"company")).data:null
   const info=company?.section==="company"?company.value:null
   const suggested=info?{companyName:info.legal||info.trade,cnpj:info.document.replace(/[^A-Za-z0-9]/g,"").length===14?info.document:"",address:[info.address,info.city,info.state,info.zip].filter(Boolean).join(", "),email:info.email,phone:info.phone}:null
@@ -97,6 +99,16 @@ export default async function ModulePage({
         )}
       </header>}
 
+      {!selected.active && selected.id === "email_marketing" && (
+        <section className="space-y-2 rounded-2xl border bg-card p-5">
+          <h2 className="font-semibold">E-mail marketing desativado</h2>
+          <p className="text-sm text-text-2">
+            Ative o módulo para configurar o remetente e preparar campanhas. Os envios permanecem
+            desabilitados até você habilitá-los nas configurações de e-mail. Retome cada campanha ou
+            automação pausada quando quiser.
+          </p>
+        </section>
+      )}
       {!selected.active && selected.id === "followup" && (
         <section className="space-y-2 rounded-2xl border bg-card p-5">
           <h2 className="font-semibold">Follow-up desativado</h2>
@@ -151,6 +163,8 @@ export default async function ModulePage({
                 templates={await feedbackTemplates(s.organizationId)} connections={await feedbackConnections(s.organizationId)} />
               <form action={deactivateModule.bind(null,"feedback")}><Button variant="outline" type="submit">Desativar módulo</Button></form>
             </section>
+          ) : selected.id === "email_marketing" ? (
+            <EmailMarketingSettings session={s} />
           ) : selected.id === "mailbox" ? (
             <>
               <MailboxSettings

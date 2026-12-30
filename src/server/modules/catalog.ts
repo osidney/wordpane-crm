@@ -1,4 +1,7 @@
 import { WORDPANE_CLIENT_AREA } from "@/lib/clientfence-label";
+import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
+import { canConfigure } from "@/lib/auth/roles";
+import type { SessionContext } from "@/lib/auth/session";
 import { verticalCatalog } from "@/lib/verticals";
 import { getSql } from "@/lib/db";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -15,6 +18,10 @@ export const catalog = {
   shop_orders: { name: "Lojas integradas", description: "Consulte pedidos, pagamentos e rastreio na conversa com o cliente." },
   feedback: { name: "Avaliações de atendimento", description: "Peça uma nota ao concluir a conversa e acompanhe a satisfação dos clientes." },
   mailbox: { name: "Caixa de e-mail", description: "Receba, responda e acompanhe e-mails do atendimento e comercial." },
+  email_marketing: {
+    name: "E-mail marketing",
+    description: "Crie campanhas para públicos do CRM, automatize envios e acompanhe os resultados.",
+  },
   proposals: { name: "Propostas", description: "Monte propostas comerciais, compartilhe pelo WhatsApp e acompanhe o aceite e a cobrança." },
   tasks: {name:"Tarefas",description:"Organize compromissos, delegue tarefas e acompanhe o trabalho da equipe."},
   prospecting: {name:"Prospecção",description:"Encontre empresas, qualifique oportunidades e organize a abordagem comercial."},
@@ -48,6 +55,11 @@ export const catalog = {
   },
 } as const;
 export type ModuleId = keyof typeof catalog;
+
+export function canManageModules(session: SessionContext) {
+  return canConfigure(session.role) && canUseModule(session, "settings", true) && !needsConversationFilter(session);
+}
+
 export function availableModules() {
   const flags: Record<ModuleId, boolean> = {
     sla: true,
@@ -55,6 +67,7 @@ export function availableModules() {
     followup:true,
     shop_orders:true,
     mailbox:true,
+    email_marketing: true,
     marketing:true, commerce:true, fiscal:true, proposals:true,
     tasks:true,
     prospecting:true,
@@ -77,6 +90,14 @@ export async function modulesFor(org: string) {
   const sql = getSql();
   const [row] = await sql`select
  array(select module from settings_module where organization_id=${org}) installed,
+ exists(
+   select 1 from email_marketing_settings e
+   where e.organization_id=${org} and e.enabled and e.from_email <> ''
+     and (e.transport is not null or exists(
+       select 1 from smtp_settings s
+       where s.organization_id=e.organization_id and s.enabled and s.from_email=e.from_email
+     ))
+ ) email_sending,
  exists(select 1 from calendar_settings where organization_id=${org}) calendar,
  exists(select 1 from google_credentials where organization_id=${org}) google,
  exists(select 1 from zoom_credentials where organization_id=${org}) zoom,
@@ -95,6 +116,7 @@ export async function modulesFor(org: string) {
     followup:false,
     shop_orders:false,
     mailbox:false,
+    email_marketing: false,
     marketing:false, commerce:false, fiscal:false, proposals:false,
     tasks:false,
     prospecting:false,
@@ -116,6 +138,9 @@ export async function modulesFor(org: string) {
     shop_orders:"Pedidos no atendimento",
     feedback:"Pesquisas, notas e acompanhamento",
     mailbox:"Contas individuais e compartilhadas",
+    email_marketing: row.installed.includes("email_marketing") && row.email_sending
+      ? "Envio por SMTP habilitado"
+      : "Envio por SMTP desabilitado",
     marketing:"Mídia paga e tráfego orgânico · Proprietário", commerce:"Planos, contratos e renovação", fiscal:"Asaas e Notaas",
     proposals:"Catálogo, propostas e cobranças por aceite",
     tasks:"Planejamento e colaboração da equipe",

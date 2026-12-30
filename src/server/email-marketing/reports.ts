@@ -76,12 +76,12 @@ export async function sampleStats(org: string, id: string, deadline: Date, inclu
   return v;
 }
 
-export async function reports(org: string, includeSales: boolean) {
+export async function reports(org: string, includeSales: boolean, analyze = true) {
   const sql = getSql();
   const { currency } = await getBranding(org);
   const [list, stats, sales, days, links] = await Promise.all([
     campaigns(org),
-    sql<(Stats & { id: string; variant: number; sample: boolean })[]>`
+    !analyze ? [] : sql<(Stats & { id: string; variant: number; sample: boolean })[]>`
    select campaign_id id,variant,sample,count(*)::int as total,
     count(*) filter(where sent_at is not null or state='bounce')::int as sent,
     count(*) filter(where state in ('sent','complaint'))::int as accepted,
@@ -91,13 +91,13 @@ export async function reports(org: string, includeSales: boolean) {
     count(*) filter(where state='failed')::int as failed,count(*) filter(where state='unknown')::int as unknown,
     count(*) filter(where state='skipped')::int as skipped,count(*) filter(where state in ('pending','held','sending'))::int as pending
     from email_marketing_jobs where organization_id=${org} group by campaign_id,variant,sample`,
-    includeSales ? attributed(org, currency) : [],
-    sql<{ id: string; date: string; opens: number; clicks: number }[]>`
+    includeSales && analyze ? attributed(org, currency) : [],
+    !analyze ? [] : sql<{ id: string; date: string; opens: number; clicks: number }[]>`
     select j.campaign_id id,to_char(t.event_at at time zone 'America/Sao_Paulo','YYYY-MM-DD') as date,
      count(*) filter(where t.kind='open')::int as opens,count(*) filter(where t.kind='click')::int as clicks
     from email_marketing_jobs j cross join lateral (values ('open',j.opened_at),('click',j.clicked_at)) t(kind,event_at)
     where j.organization_id=${org} and t.event_at is not null group by 1,2 order by 2`,
-    sql<
+    !analyze ? [] : sql<
       { id: string; url: string; clicks: number }[]
     >`select j.campaign_id id,k.url,count(distinct j.id)::int clicks
    from email_marketing_clicks k join email_marketing_jobs j on j.organization_id=k.organization_id and j.id=k.job_id

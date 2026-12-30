@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Eye,
   List,
   Mail,
   MailCheck,
@@ -20,15 +21,16 @@ import {
 } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { metrics, stateNames, type Report } from "@/lib/email-marketing/campaign";
-import { api, brDate, failure, number, pct, type StudioData } from "./client";
+import { api, brDate, failure, number, pct, type EmailPermissions, type StudioData } from "./client";
 
 type Props = {
   data: StudioData;
+  permissions: EmailPermissions;
   onNew: () => void;
-  onJourney: () => void;
+  onJourney?: () => void;
   onEdit: (id: string) => void;
   onReport: (id: string) => void;
-  onSettings: () => void;
+  onSettings?: () => void;
   refresh: () => Promise<void>;
 };
 const headers = ["Público", "Aberturas", "Cliques", "Vendas", "Receita"];
@@ -147,7 +149,17 @@ function Thumbnail({ index }: { index: number }) {
 }
 const filters = ["Todas", "Rascunhos", "Em andamento", "Concluídas"];
 const bucket = (r: Report) => (r.campaign.state === "draft" ? 1 : r.campaign.state === "completed" ? 3 : 2);
-export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings, refresh }: Props) {
+export function Campaigns({
+  data,
+  permissions,
+  onNew,
+  onEdit,
+  onReport,
+  onJourney,
+  onSettings,
+  refresh,
+}: Props) {
+  const { create, edit, send, analyze } = permissions;
   const [q, search] = useState(""),
     [order, sort] = useState("recent"),
     [filter, select] = useState(0),
@@ -173,7 +185,8 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
   const end = Math.min(items.length, (page + 1) * 10);
   const money = (value: number) =>
     (value / 100).toLocaleString("pt-BR", { style: "currency", currency: data.currency });
-  async function action(op: string, variant?: number) {
+  async function action(op: "refresh" | "duplicate" | "pause" | "resume" | "winner", variant?: number) {
+    if (op !== "refresh" && !(op === "duplicate" ? create : send)) return;
     if (
       op === "winner" &&
       variant !== undefined &&
@@ -196,7 +209,7 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
     }
   }
   return (
-    <div className="stack cmPage">
+    <div className={analyze ? "stack cmPage" : "stack cmPage cmNoMetrics"}>
       <section className="panel">
         <div className="between wrap cmHeader">
           <div className="row">
@@ -239,7 +252,7 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
             >
               <option value="recent">Mais recentes</option>
               <option value="name">Nome</option>
-              {data.includeSales && <option value="income">Maior receita</option>}
+              {analyze && data.includeSales && <option value="income">Maior receita</option>}
             </select>
           </div>
         </div>
@@ -266,7 +279,7 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
         {items.length > 0 ? (
           <>
             <div className="cmGrid cmLabels">
-              {["Campanha", "Status", ...headers, ""].map((h) => (
+              {["Campanha", "Status", ...(analyze ? headers : []), ""].map((h) => (
                 <span key={h}>{h}</span>
               ))}
             </div>
@@ -300,29 +313,35 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
                       {stateNames[r.state]}
                     </span>
                   </div>
-                  {[
-                    number(v.total),
-                    pct(v.opens, v.accepted),
-                    pct(v.clicks, v.accepted),
-                    data.includeSales ? number(v.sales) : "—",
-                    data.includeSales ? money(v.cents) : "—",
-                  ].map((val, k) => (
-                    <div className="cmValue" key={k}>
-                      <small>{headers[k]}</small>
-                      <strong>{draft ? "—" : val}</strong>
-                    </div>
-                  ))}
+                  {analyze &&
+                    [
+                      number(v.total),
+                      pct(v.opens, v.accepted),
+                      pct(v.clicks, v.accepted),
+                      data.includeSales ? number(v.sales) : "—",
+                      data.includeSales ? money(v.cents) : "—",
+                    ].map((val, k) => (
+                      <div className="cmValue" key={k}>
+                        <small>{headers[k]}</small>
+                        <strong>{draft ? "—" : val}</strong>
+                      </div>
+                    ))}
                   <div className="cmAction row">
-                    <button
-                      className={"act small " + (draft ? "soft" : "")}
-                      onClick={() => (draft ? onEdit(r.id) : onReport(r.id))}
-                    >
-                      {draft ? <Pencil size={14} /> : <ChartColumn size={14} />}
-                      {draft ? "Editar" : "Resultados"}
-                    </button>
+                    {draft ? (
+                      <button className="act small soft" onClick={() => onEdit(r.id)}>
+                        {edit ? <Pencil size={14} /> : <Eye size={14} />}
+                        {edit ? "Editar" : send ? "Revisar" : "Ver"}
+                      </button>
+                    ) : (
+                      analyze && (
+                        <button className="act small" onClick={() => onReport(r.id)}>
+                          <ChartColumn size={14} /> Resultados
+                        </button>
+                      )
+                    )}
                     <button
                       className="iconBtn"
-                      aria-label={"Gerenciar " + r.name}
+                      aria-label={"Detalhes de " + r.name}
                       onClick={() => {
                         show(r.id);
                         fail("");
@@ -352,16 +371,20 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
         ) : (
           <div className="cmEmpty pad">
             <Mail size={28} />
-            <h3>{data.items.length ? "Nenhuma campanha encontrada" : "Crie a primeira campanha"}</h3>
-            <button className="act green" onClick={onNew}>
-              <Plus size={16} />
-              Criar campanha
-            </button>
+            <h3>
+              {data.items.length || !create ? "Nenhuma campanha encontrada" : "Crie a primeira campanha"}
+            </h3>
+            {create && (
+              <button className="act green" onClick={onNew}>
+                <Plus size={16} />
+                Criar campanha
+              </button>
+            )}
           </div>
         )}
       </section>
       <div className="dual cmRelated">
-        {data.canAutomate && (
+        {onJourney && (
           <section className="panel pad">
             <h3 className="row">
               <Workflow size={17} />
@@ -383,10 +406,12 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
               {data.settings.enabled ? "Ativa" : "Desativada"}
             </span>
           </div>
-          <p className="sub">{data.settings.fromEmail || "Configure o remetente antes de enviar."}</p>
-          <button className="textAction" onClick={onSettings}>
-            Configurar remetente <ArrowRight size={15} />
-          </button>
+          <p className="sub">{data.settings.fromEmail || "Remetente ainda não configurado."}</p>
+          {onSettings && (
+            <button className="textAction" onClick={onSettings}>
+              Configurar remetente <ArrowRight size={15} />
+            </button>
+          )}
         </section>
       </div>
       {current && c && (
@@ -404,7 +429,7 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
               <span className="badge">{stateNames[c.state]}</span>
               <span className="sub">{c.listName}</span>
             </div>
-            {c.state !== "draft" && (
+            {analyze && c.state !== "draft" && (
               <p className="sub">
                 {current.stats.accepted} aceitos · {current.stats.pending} na fila · {current.stats.failed}{" "}
                 falhas · {current.stats.skipped} ignorados · {current.stats.unknown} sem confirmação
@@ -417,44 +442,48 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
                   : "Enviando a amostra. O prazo começa após o último envio do teste."}
               </p>
             )}
-            {c.state === "review" && (
+            {send && c.state === "review" && (
               <div className="stack">
                 <strong>Escolha a versão para os demais destinatários</strong>
                 <p className="sub">
-                  Amostra insuficiente ou empate. A opção escolhida libera os {current.stats.pending}{" "}
-                  restantes.
+                  Amostra insuficiente ou empate. A opção escolhida libera o envio aos demais destinatários.
                 </p>
                 {current.variants.map((v, k) => (
                   <button className="act" disabled={busy} key={k} onClick={() => void action("winner", k)}>
-                    Enviar {"ABC"[k]} · {v[c.metric]} {metrics[c.metric].toLowerCase()} de {v.accepted}
+                    Enviar {"ABC"[k]}
+                    {analyze && (c.metric !== "sales" || data.includeSales)
+                      ? ` · ${v[c.metric]} ${metrics[c.metric].toLowerCase()} de ${v.accepted}`
+                      : c.mode === "subject" && " · " + c.subjects[k]}
                   </button>
                 ))}
               </div>
             )}
             <div className="row wrap">
-              <button className="act" disabled={busy} onClick={() => void action("duplicate")}>
-                <Copy size={15} />
-                Duplicar
-              </button>
-              {c.state !== "draft" && (
+              {create && (
+                <button className="act" disabled={busy} onClick={() => void action("duplicate")}>
+                  <Copy size={15} />
+                  Duplicar
+                </button>
+              )}
+              {analyze && c.state !== "draft" && (
                 <button className="act" onClick={() => history(!showLog)}>
                   <List size={15} />
                   Histórico
                 </button>
               )}
-              {["running", "testing", "scheduled"].includes(c.state) && (
+              {send && ["running", "testing", "scheduled"].includes(c.state) && (
                 <button disabled={busy} className="act" onClick={() => void action("pause")}>
                   <Pause size={15} />
                   Pausar
                 </button>
               )}
-              {c.state === "paused" && (
+              {send && c.state === "paused" && (
                 <button disabled={busy} className="act" onClick={() => void action("resume")}>
                   <Play size={15} />
                   Retomar
                 </button>
               )}
-              {c.state === "journey" && (
+              {onJourney && c.state === "journey" && (
                 <button className="act" onClick={onJourney}>
                   Abrir automações
                 </button>
@@ -465,7 +494,7 @@ export function Campaigns({ data, onNew, onEdit, onReport, onJourney, onSettings
                 {error}
               </div>
             )}
-            {showLog && <DeliveryLog id={c.id} />}
+            {analyze && showLog && <DeliveryLog id={c.id} />}
           </div>
         </CrmDialog>
       )}
