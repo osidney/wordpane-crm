@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 6.11.8
+
+- Agências e revendedores podem definir a identidade visual dos CRMs da sua carteira na Área de Clientes. Novas instalações podem herdar a marca padrão antes do primeiro cadastro.
+- Quando a marca é gerenciada, a personalização fica bloqueada no CRM, inclusive para o proprietário. A moeda e as preferências pessoais continuam disponíveis. Ao liberar o controle, a identidade local anterior é restaurada.
+- Contratações diretas mantêm a personalização no próprio CRM.
+
 ## 6.11.7
 
 - Em **Configurações → Equipe e acesso**, escolha um dos seis perfis de acesso ou crie modelos personalizados para a empresa. Os usuários existentes conservam seus acessos individuais até a troca.

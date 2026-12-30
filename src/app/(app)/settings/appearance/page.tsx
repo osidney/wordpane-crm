@@ -1,5 +1,5 @@
 import { WorkspacePalette } from "@/components/settings/workspace-palette";
-import { getBranding } from "@/server/branding";
+import { getBranding, isBrandingManaged } from "@/server/branding";
 import { Paintbrush } from "lucide-react";
 import { signatureInfo } from "@/server/inbox/signatures";
 import { SignatureSettings } from "@/components/inbox/reply-signature";
@@ -31,7 +31,7 @@ export default async function AparienciaPage({
   const { guia } = await searchParams;
   const session = await getSessionOrNull();
   const manage = canConfigure(session?.role);
-  const owner = session?.role === "owner";
+  const owner = session?.role === "owner" && !(await isBrandingManaged());
   const brand =
     owner && guia === "cores"
       ? await getBranding(session.organizationId)

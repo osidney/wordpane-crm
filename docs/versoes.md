@@ -10,6 +10,7 @@ As versões [4.0.0](../CHANGELOG.md#400) e [4.7.0](../CHANGELOG.md#470) estão i
 
 | Publicação | Destaque | Notas por versão |
 |---|---|---|
+| 6.11.8 | Identidade visual gerenciada por agência ou revendedor | [6.11.8](../CHANGELOG.md#6118) |
 | 6.11.7 | Perfis reutilizáveis, convites com permissões e histórico de acesso | [6.11.7](../CHANGELOG.md#6117) |
 | 6.11.6 | Cores das etapas no quadro do funil e salvamento da aparência | [6.11.6](../CHANGELOG.md#6116) |
 | [6.11.5](https://github.com/osidney/wordpane-crm/releases/tag/v6.11.5) | Eventos externos do Google na Agenda e no Meu Dia, com controle de visibilidade, e correções dos agentes de IA | [6.11.5](../CHANGELOG.md#6115) · [6.11.4](../CHANGELOG.md#6114) |

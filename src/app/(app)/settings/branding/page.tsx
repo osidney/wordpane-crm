@@ -1,6 +1,7 @@
 import {portalLoginDefaults} from "@/server/settings/portal-login"
 import {readPreference} from "@/server/settings/center"
-import { BrandingClient } from "@/components/settings/branding-client";
+import { BrandingClient, CurrencySettings } from "@/components/settings/branding-client";
+import { redirect } from "next/navigation";
 import { FaviconCard } from "@/components/settings/favicon-card";
 import { getBranding } from "@/server/branding";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -15,6 +16,10 @@ export default async function BrandingSettingsPage() {
   // subido mientras un fetch del cliente va y vuelve.
   const session = await getSessionOrNull();
   const branding = await getBranding(session?.organizationId);
+  if (branding.managed) {
+    if (session?.role !== "owner") redirect("/settings/appearance");
+    return <CurrencySettings initial={branding.currency} />;
+  }
   const login=session?.role==="owner"?await readPreference(session.organizationId,"login"):null
   const portal=session?.role==="owner"?await readPreference(session.organizationId,"portal-login"):null;
   const defaults=portal&&session?await portalLoginDefaults(session.organizationId,branding.accent):undefined;

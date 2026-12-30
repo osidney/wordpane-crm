@@ -1,3 +1,4 @@
+import { isBrandingManaged } from "@/server/branding";
 import { hasPermission,canUseModule } from "@/lib/auth/crm-access";
 import {agendaEnabled} from "@/server/agenda/flag";
 import { extraInboxEnabled } from "@/server/zernio/inbox-extra";
@@ -63,6 +64,7 @@ export default async function SettingsLayout({ children }: Readonly<{ children: 
       </header>
       <div className={styles.layout}>
         <SettingsNav
+          managedBrand={await isBrandingManaged()}
           profiles={session?.role==="owner"}
           permissions={!!session&&hasPermission(session,"managePermissions")}
           dataTools={!!session&&canUseModule(session,"contacts")}

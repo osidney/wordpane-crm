@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { isBrandingManaged } from "@/server/branding";
 import { preferences, labels, type Preference } from "@/lib/settings-center";
 import type { SessionContext } from "@/lib/auth/session";
 export async function readPreference(
@@ -6,6 +7,8 @@ export async function readPreference(
   section: Preference["section"],
   subject = "",
 ) {
+  if ((section === "login" || section === "portal-login") && await isBrandingManaged())
+    return { data: null, revision: 0 };
   const [row] =
     await getSql()`select value,revision from crm_preference where organization_id=${org} and section=${section} and subject=${subject}`;
   const parsed = preferences.safeParse({ section, value: row?.value });
@@ -31,6 +34,8 @@ export async function recordPreference(
   const org = s.organizationId,
     subject = p.section === "alerts" ? s.userId : "";
   return getSql().begin(async (tx) => {
+    if ((p.section === "login" || p.section === "portal-login") && await isBrandingManaged(tx))
+      return "locked" as const;
     const json = JSON.stringify(p.value);
     const [saved] =
       revision === 0

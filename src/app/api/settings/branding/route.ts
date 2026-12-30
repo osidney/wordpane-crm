@@ -3,7 +3,7 @@ import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { BRANDING_DESCRIPTION_MAX_LENGTH, isValidHex, PORTAL_WELCOME_MAX_LENGTH, resolveAccentSet } from "@/lib/branding";
 import { CURRENCIES } from "@/lib/money";
-import { getBranding, saveBranding } from "@/server/branding";
+import { brandingLockedResponse, getBranding, saveBranding } from "@/server/branding";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +27,8 @@ export const PUT = withAuth(async (session, req: Request) => {
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Somente o proprietário pode alterar a marca.");
   }
-  const body = await parseBody(req, putSchema);
+  const body = await parseBody(req, z.union([putSchema, z.object({ currency: z.enum(CURRENCIES) }).strict()]));
   if (!body.ok) return body.response;
-  await saveBranding(session.organizationId, body.data);
+  if (!await saveBranding(session.organizationId, body.data)) return brandingLockedResponse();
   return Response.json({ ok: true });
 });

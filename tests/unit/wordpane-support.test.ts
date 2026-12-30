@@ -5,7 +5,7 @@ import { getSessionOrNull } from "@/lib/auth/session";
 import { presets } from "@/lib/auth/crm-access";
 import { DEFAULT_BRANDING } from "@/lib/branding";
 import { newLogin } from "@/lib/settings-center";
-import { getBranding } from "@/server/branding";
+import { getBranding, isBrandingManaged } from "@/server/branding";
 import { supportDestination } from "@/server/wordpane-support";
 import {
   impacts, supportContext, supportDraft, supportHref, supportTypes,
@@ -13,7 +13,7 @@ import {
 
 const sql = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/db", () => ({ getSql: () => sql }));
-vi.mock("@/server/branding", () => ({ getBranding: vi.fn() }));
+vi.mock("@/server/branding", () => ({ getBranding: vi.fn(), isBrandingManaged: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getSessionOrNull: vi.fn() }));
 vi.mock("@/components/ui/activity-bell", () => ({ ActivityBell: () => null }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(url); } }));
@@ -32,11 +32,21 @@ const theme = newLogin(DEFAULT_BRANDING.accent);
 
 beforeEach(() => {
   vi.mocked(getSessionOrNull).mockResolvedValue(owner);
+  vi.mocked(isBrandingManaged).mockResolvedValue(false);
   vi.mocked(getBranding).mockResolvedValue(DEFAULT_BRANDING);
   sql.mockReset().mockResolvedValue([]);
 });
 
 describe("Ajuda e suporte do CRM", () => {
+  it("oculta a edição de login e ignora os canais da marca local durante a gestão pelo parceiro", async () => {
+    vi.mocked(isBrandingManaged).mockResolvedValue(true);
+    vi.mocked(getBranding).mockResolvedValue({ ...DEFAULT_BRANDING, managed: true, name: "Aurora" });
+    const html = await render();
+    expect(html).not.toContain("/settings/branding");
+    expect(html).not.toContain("cliente.wordpanecrm.com.br");
+    expect(sql.mock.calls.some(([query]) => String(query).includes("crm_preference"))).toBe(false);
+  });
+
   it("exige sessão antes de consultar o canal da organização", async () => {
     vi.mocked(getSessionOrNull).mockResolvedValue(null);
     await expect(render()).rejects.toThrow("/login");

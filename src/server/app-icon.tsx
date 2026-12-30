@@ -3,10 +3,10 @@ import { DEFAULT_BRANDING, resolveAccentSet, type Branding } from "@/lib/brandin
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BRAND_ASSETS, isWordPaneName } from "@/lib/brand";
-import { FAVICON_ASSET, faviconInitial } from "@/lib/favicon";
+import { faviconInitial } from "@/lib/favicon";
 import type { AppIconPurpose, AppIconSize } from "@/lib/pwa";
 import { getBrandingContext } from "@/server/branding";
-import { readMediaFile } from "@/server/whatsapp/media";
+import { readBrandingAsset } from "@/server/branding-assets";
 
 /**
  * 048 — El icono PNG de la app instalada.
@@ -46,10 +46,16 @@ async function logoSubido(
   organizationId: string | null,
   branding: Branding
 ): Promise<string | null> {
-  if (!organizationId || !branding.favicon) return null;
-  if (!DIBUJABLES.has(branding.favicon.mime)) return null;
+  if (!branding.favicon) return null;
+  const webp = branding.managed && branding.favicon.mime === "image/webp";
+  if (!webp && !DIBUJABLES.has(branding.favicon.mime)) return null;
   try {
-    const buf = await readMediaFile(organizationId, FAVICON_ASSET);
+    const buf = await readBrandingAsset(organizationId, branding, "favicon");
+    if (webp) {
+      const { default: sharp } = await import("sharp");
+      const png = await sharp(buf, { limitInputPixels: 4_000_000 }).resize({ width: 512, height: 512, fit: "inside" }).png().toBuffer();
+      return `data:image/png;base64,${png.toString("base64")}`;
+    }
     return `data:${branding.favicon.mime};base64,${Buffer.from(buf).toString("base64")}`;
   } catch {
     // El archivo se perdió: se dibuja el generado, como hace el favicon.

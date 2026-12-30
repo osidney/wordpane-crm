@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { preferences } from "@/lib/settings-center";
 import { recordPreference } from "@/server/settings/center";
+import { brandingLockedResponse } from "@/server/branding";
 import { canConfigure } from "@/lib/auth/roles";
 import { hasPermission } from "@/lib/auth/crm-access";
 import { mismoOrigen } from "@/server/oauth/puerta";
@@ -46,6 +47,7 @@ export const PUT = withAuth(async (session, request: Request) => {
       return apiError(422, "members", "Revise os integrantes do departamento.");
   }
   const saved = await recordPreference(session, p, revision);
+  if (saved === "locked") return brandingLockedResponse();
   if (!saved)
     return apiError(
       409,

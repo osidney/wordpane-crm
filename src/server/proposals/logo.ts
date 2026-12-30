@@ -3,9 +3,9 @@ import { join } from "node:path";
 import decodeIco from "decode-ico";
 import sharp from "sharp";
 import { BRAND_ASSETS, isWordPaneName } from "@/lib/brand";
-import { faviconInitial, FAVICON_ASSET, MAX_FAVICON_BYTES, sniffFaviconMime } from "@/lib/favicon";
+import { faviconInitial, MAX_FAVICON_BYTES, sniffFaviconMime } from "@/lib/favicon";
 import { getBranding } from "@/server/branding";
-import { readMediaFile } from "@/server/whatsapp/media";
+import { readBrandingAsset } from "@/server/branding-assets";
 
 export type ProposalLogo = { name: string; initial: string; accent: string; png?: string; wordmark?: boolean };
 
@@ -30,8 +30,9 @@ export async function proposalLogo(org: string): Promise<ProposalLogo> {
   const brand = await getBranding(org);
   const base = {name: brand.name, initial: faviconInitial(brand.name), accent: brand.accent};
   try {
-    if (brand.favicon) {
-      const bytes = await readMediaFile(org, FAVICON_ASSET);
+    const key = brand.managed && brand.logo ? "logo" : "favicon";
+    if (brand[key]) {
+      const bytes = await readBrandingAsset(org, brand, key);
       return {...base, png: (await logoPng(bytes)).toString("base64")};
     }
     if (isWordPaneName(brand.name)) {

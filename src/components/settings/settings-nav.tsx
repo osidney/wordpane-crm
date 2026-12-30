@@ -10,6 +10,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Activity,
+  Coins,
   Cake,
   Bot,
   ChevronDown,
@@ -121,6 +122,7 @@ export function SettingsNav(props: MenuOptions) {
     <Navigation
       key={path + "-" + tab}
       initial={active}
+      managedBrand={props.managedBrand}
       groups={groups}
       current={current}
     />
@@ -128,10 +130,12 @@ export function SettingsNav(props: MenuOptions) {
 }
 function Navigation({
   initial,
+  managedBrand,
   groups,
   current,
 }: {
   initial: string;
+  managedBrand?: boolean;
   groups: ReturnType<typeof centerSections>;
   current?: { href: string; label: string };
 }) {
@@ -218,7 +222,7 @@ function Navigation({
               {visible && (
                 <div className={styles.children}>
                   {g.links.map((l) => {
-                    const Icon =
+                    const Icon = managedBrand && l.href === "/settings/branding" ? Coins :
                       icons[l.href.split("?")[0]!.split("/").pop()!] ??
                       Settings;
                     return (

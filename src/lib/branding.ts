@@ -38,6 +38,8 @@ export type BrandingFavicon = {
 };
 
 export type Branding = {
+  /** Definido apenas pela política da instalação, nunca pelo formulário local. */
+  managed?: boolean;
   palette?: Palette | null;
   name: string;
   description: string;

@@ -1,5 +1,5 @@
 import { apiError, parseBody, withAuth } from "@/lib/api";
-import { saveBranding } from "@/server/branding";
+import { brandingLockedResponse, saveBranding } from "@/server/branding";
 import { updatePaletteSchema } from "@/lib/workspace-palette";
 
 export const PUT = withAuth(async (session, request: Request) => {
@@ -11,6 +11,6 @@ export const PUT = withAuth(async (session, request: Request) => {
     );
   const body = await parseBody(request, updatePaletteSchema);
   if (!body.ok) return body.response;
-  await saveBranding(session.organizationId, body.data);
+  if (!await saveBranding(session.organizationId, body.data)) return brandingLockedResponse();
   return Response.json({ ok: true });
 });

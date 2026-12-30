@@ -4,13 +4,22 @@ import { BrandLogo } from "@/components/brand-mark";
 import RegisterForm from "@/components/register-form";
 import { DEFAULT_BRANDING } from "@/lib/branding";
 import { needsInstallation } from "@/server/auth/registration";
-import { getBranding } from "@/server/branding";
+import { getBranding, getBrandingPolicy } from "@/server/branding";
 import styles from "@/app/login/login.module.css";
 
 export const dynamic = "force-dynamic";
 
 export default async function InstallPage() {
   if (!(await needsInstallation())) redirect("/login");
+  if (process.env.WORDPANE_MANAGED_BRANDING === "1" && (await getBrandingPolicy()).revision === 0) {
+    return (
+      <main className="mx-auto grid min-h-dvh max-w-md content-center gap-4 px-6 text-center">
+        <h1 className="text-2xl font-bold">Estamos preparando seu CRM</h1>
+        <p>O primeiro acesso será liberado assim que a identidade visual for configurada.</p>
+        <a className="font-semibold text-brand-text" href="/instalar">Verificar novamente</a>
+      </main>
+    );
+  }
   const branding = await getBranding().catch(() => DEFAULT_BRANDING);
 
   return (

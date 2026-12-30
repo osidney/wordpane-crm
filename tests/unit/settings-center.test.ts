@@ -41,6 +41,14 @@ describe("Central de configurações", () => {
     expect(findSetting(owner, "/settings/team", "perfis")?.label).toBe("Perfis de acesso");
     expect(admin.flatMap(g=>g.links).some(l=>l.href.endsWith("?aba=perfis"))).toBe(false);
   });
+  it("preserva a moeda para o proprietário e oculta a identidade gerenciada", () => {
+    const managed = centerSections({ modules: true, profiles: true, managedBrand: true });
+    expect(findSetting(managed, "/settings/branding", null)?.label).toBe("Moeda da empresa");
+    expect(filterSettings(managed, "logo")).toEqual([]);
+    const member = centerSections({ modules: false, managedBrand: true });
+    expect(findSetting(member, "/settings/branding", null)).toBeUndefined();
+    expect(findSetting(member, "/settings/appearance", null)?.label).toBe("Aparência");
+  });
   it("não cria atalhos de administração e canais ausentes", () => {
     const limited = centerSections({ modules: false });
     for (const path of [

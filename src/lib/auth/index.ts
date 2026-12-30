@@ -104,6 +104,9 @@ function createAuth() {
     plugins: [organization({ creatorRole: "owner" }), emailLogin(), nativeLogin(), platformLogin()],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/organization/update" && await (await import("@/server/branding")).isBrandingManaged()) {
+          throw new APIError("FORBIDDEN", { message: "A identidade visual é gerenciada pela Área de Clientes." });
+        }
         if (CRM_MANAGED_PATHS.has(ctx.path)) {
           throw new APIError("FORBIDDEN", {
             message: "Gerencie os usuários e perfis nas configurações de equipe do CRM.",
@@ -128,6 +131,11 @@ function createAuth() {
         }
         // Registro público cerrado tras la primera organización (FR-060).
         if (ctx.path === "/sign-up/email") {
+          if (process.env.WORDPANE_MANAGED_BRANDING === "1") {
+            const { getBrandingPolicy } = await import("@/server/branding");
+            if ((await getBrandingPolicy()).revision === 0)
+              throw new APIError("FORBIDDEN", { message: "Aguarde a configuração da identidade visual desta instalação." });
+          }
           const token = process.env.SETUP_TOKEN;
           if (token && (await needsInstallation())) {
             const digest = (value: string) => createHash("sha256").update(value).digest();

@@ -102,6 +102,19 @@ export const organization = pgTable("organization", {
   metadata: text("metadata"),
 });
 
+export const crmPlatformBranding = pgTable("crm_platform_branding", {
+  singleton: boolean("singleton").primaryKey().default(true),
+  installationId: uuid("installation_id"),
+  revision: bigint("revision", { mode: "number" }).notNull().default(0),
+  payloadHash: text("payload_hash"),
+  identity: jsonb("identity"),
+  logo: customType<{ data: Buffer }>({ dataType: () => "bytea" })("logo"),
+  favicon: customType<{ data: Buffer }>({ dataType: () => "bytea" })("favicon"),
+}, table => [
+  check("crm_platform_branding_singleton_check", sql`${table.singleton}`),
+  check("crm_platform_branding_revision_check", sql`${table.revision} >= 0`),
+]);
+
 export const crmAccessProfile = pgTable("crm_access_profile", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),

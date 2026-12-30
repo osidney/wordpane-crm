@@ -7,6 +7,7 @@ export function wameSettingsHref(accountKey?: string) {
 }
 
 export type MenuOptions = Parameters<typeof settingsSections>[0] & {
+  managedBrand?: boolean;
   permissions?: boolean;
   profiles?: boolean;
   calendar?: boolean;
@@ -25,7 +26,7 @@ export function centerSections(options: MenuOptions) {
       links: [
         ...entry("Visão geral", "", !!admin),
         ...entry("Empresa", "company", !!admin),
-        ...entry("Marca", "branding"),
+        ...entry(options.managedBrand ? "Moeda da empresa" : "Marca", "branding", !options.managedBrand || !!options.profiles),
         ...entry("Aparência", "appearance"),
         ...entry("Etiquetas", "etiquetas"),
         ...entry("Instalar CRM", "apps"),
@@ -170,7 +171,7 @@ export function filterSettings(groups: SettingsSection[], q: string) {
       ...g,
       links: g.links.filter((l) =>
         fold(
-          [g.title, l.label, aliases[l.href.split("/").pop()!]].join(" "),
+          [g.title, l.label, l.label === "Moeda da empresa" ? "moeda" : aliases[l.href.split("/").pop()!]].join(" "),
         ).includes(fold(q.trim())),
       ),
     }))

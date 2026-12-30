@@ -4,7 +4,7 @@ import {
   MAX_FAVICON_BYTES,
   sniffFaviconMime,
 } from "@/lib/favicon";
-import { saveBranding } from "@/server/branding";
+import { brandingLockedResponse, isBrandingManaged, saveBranding } from "@/server/branding";
 import { deleteMediaFile, saveMediaFile } from "@/server/whatsapp/media";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,7 @@ export const PUT = withAuth(async (session, req: Request) => {
   }
 
   const key = new URL(req.url).searchParams.get("asset") === "logo" ? "logo" : "favicon";
+  if (await isBrandingManaged()) return brandingLockedResponse();
   const buf = new Uint8Array(await req.arrayBuffer());
   if (buf.byteLength === 0) {
     return apiError(422, "empty", "Nenhum arquivo recebido.");
@@ -44,16 +45,15 @@ export const PUT = withAuth(async (session, req: Request) => {
     );
   }
 
-  await saveMediaFile(session.organizationId, key === "logo" ? LOGO_ASSET : FAVICON_ASSET, buf, mime);
-
   // Marca de tiempo y no un contador: al quitar el icono no queda dónde
   // recordar por cuál íbamos, así que un contador reiniciaría en 1 y la URL
   // `?v=u1` sería la MISMA que la del logo anterior — el navegador seguiría
   // enseñando el viejo, que es justo lo que este número existe para evitar.
   const version = Date.now();
-  await saveBranding(session.organizationId, {
+  const saved = await saveBranding(session.organizationId, {
     [key]: { mime, version },
-  });
+  }, () => saveMediaFile(session.organizationId, key === "logo" ? LOGO_ASSET : FAVICON_ASSET, buf, mime));
+  if (!saved) return brandingLockedResponse();
 
   return Response.json({ [key]: { mime, version } });
 });
@@ -65,7 +65,7 @@ export const DELETE = withAuth(async (session, req: Request) => {
   }
 
   const key = new URL(req.url).searchParams.get("asset") === "logo" ? "logo" : "favicon";
-  await saveBranding(session.organizationId, { [key]: null });
+  if (!await saveBranding(session.organizationId, { [key]: null })) return brandingLockedResponse();
   // El archivo se borra DESPUÉS de que la marca ya no lo referencia: si esto
   // falla, queda un archivo huérfano —inofensivo— en vez de una marca
   // apuntando a algo que ya no está.

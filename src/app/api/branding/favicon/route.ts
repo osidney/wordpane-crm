@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BRAND_ASSETS, isWordPaneName } from "@/lib/brand";
-import { readMediaFile } from "@/server/whatsapp/media";
+import { readBrandingAsset } from "@/server/branding-assets";
 import { getBrandingContext } from "@/server/branding";
 import { DEFAULT_BRANDING } from "@/lib/branding";
-import { FAVICON_ASSET, LOGO_ASSET, generatedFaviconSvg } from "@/lib/favicon";
+import { generatedFaviconSvg } from "@/lib/favicon";
 
 export const dynamic = "force-dynamic";
 
@@ -43,9 +43,9 @@ export async function GET(req: Request) {
 
   const horizontal = new URL(req.url).searchParams.get("asset") === "logo";
   const image = horizontal ? branding.logo : branding.favicon;
-  if (ctx?.organizationId && image) {
+  if (ctx && image) {
     try {
-      const buf = await readMediaFile(ctx.organizationId, horizontal ? LOGO_ASSET : FAVICON_ASSET);
+      const buf = await readBrandingAsset(ctx.organizationId, branding, horizontal ? "logo" : "favicon");
       return new Response(new Uint8Array(buf), {
         headers: cabeceras(image.mime, cacheable),
       });

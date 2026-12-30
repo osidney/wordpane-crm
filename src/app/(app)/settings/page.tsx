@@ -24,6 +24,7 @@ import { channelsStatus } from "@/server/channels/status";
 import { wameSettingsAccess } from "./wame/access";
 import { smtpEnabled } from "@/server/mail/smtp";
 import { activity, readPreference, loginTheme } from "@/server/settings/center";
+import { isBrandingManaged } from "@/server/branding";
 import s from "@/components/settings/center.module.css";
 import { ChannelBadge } from "@/components/channel-badge";
 export default async function Overview() {
@@ -31,6 +32,7 @@ export default async function Overview() {
   if (!session || !canConfigure(session.role)) redirect("/settings/whatsapp");
   const org = session.organizationId;
   const wame = wameSettingsAccess(session);
+  const managedBrand = await isBrandingManaged();
   const [mods, status, smtp, company, login, log, [counts]] = await Promise.all(
     [
       modulesFor(org),
@@ -86,8 +88,8 @@ export default async function Overview() {
     },
   ].filter(
     (x) =>
-      session.role === "owner" ||
-      !["smtp", "branding?aba=login"].includes(x.href),
+      (session.role === "owner" || !["smtp", "branding?aba=login"].includes(x.href)) &&
+      !(managedBrand && x.href === "branding?aba=login"),
   );
   const pending = steps.filter((x) => !x.ok),
     done = steps.length - pending.length,

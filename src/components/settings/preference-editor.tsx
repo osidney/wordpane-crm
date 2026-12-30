@@ -199,9 +199,9 @@ export function PreferenceEditor({
             <br />
             {group === 2 ? (
               <div className={s.stack}>
-                <p>Defina a moeda da empresa na identidade da marca.</p>
+                <p>O proprietário pode definir a moeda usada no funil de vendas.</p>
                 <Link className={s.btn} href="/settings/branding">
-                  Marca e moeda
+                  Moeda da empresa
                 </Link>
               </div>
             ) : (

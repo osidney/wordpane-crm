@@ -16,7 +16,7 @@ import { resolveAiProvider } from "@/lib/ai/provider";
 import { getSql } from "@/lib/db";
 import { decryptSecret } from "@/lib/crypto";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { LOGO_ASSET } from "@/lib/favicon";
+import { readBrandingAsset } from "@/server/branding-assets";
 import { BRAND_ASSETS, isWordPaneName } from "@/lib/brand";
 import { getBranding } from "@/server/branding";
 import { measured } from "@/server/ai/meter";
@@ -520,7 +520,7 @@ export async function artwork(
   const logo = !b.logo
     ? undefined
     : branding.logo
-      ? await readMediaFile(org, LOGO_ASSET)
+      ? await readBrandingAsset(org, branding, "logo")
       : isWordPaneName(branding.name)
         ? await readFile(
             process.cwd() + "/public" + BRAND_ASSETS + "/logo-light.png",

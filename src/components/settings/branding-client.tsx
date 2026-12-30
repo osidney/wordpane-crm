@@ -5,7 +5,7 @@ import Link from "next/link"
 import {LoginEditor} from "./login-editor"
 import center from "./center.module.css"
 import { useRouter,useSearchParams } from "next/navigation";
-import { Check, Eye, PanelsTopLeft, Palette, Store } from "lucide-react";
+import { Coins, Check, Eye, PanelsTopLeft, Palette, Store } from "lucide-react";
 import {
   ACCENT_PRESETS,
   BRANDING_DESCRIPTION_MAX_LENGTH,
@@ -145,18 +145,7 @@ export function BrandingClient({
                     Nome da empresa
                     <Input id="brand-name" maxLength={30} value={name} onChange={e => setName(e.target.value)} placeholder="WordPane CRM" required />
                   </label>
-                  <label className={styles.field}>
-                    Moeda da empresa
-                    <select id="brand-currency" value={currency} onChange={e => setCurrency(e.target.value as Currency)} aria-describedby="brand-currency-info">
-                      {CURRENCY_GROUPS.map(group => (
-                        <optgroup key={group.id} label={group.label}>
-                          {CURRENCY_OPTIONS.filter(option => option.group === group.id).map(option => (
-                            <option key={option.code} value={option.code}>{option.code} · {option.name} ({option.where})</option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </label>
+                  <CurrencyField currency={currency} setCurrency={setCurrency} />
                 </div>
                 <p className={styles.hint} id="brand-currency-info">O funil de vendas soma as negociações na moeda da empresa. Valores em outras moedas aparecem nos cartões.</p>
                 <label className={styles.field}>
@@ -260,6 +249,74 @@ export function BrandingClient({
           {logo}
         </div>
       </div>
+    </div>
+  );
+}
+
+function CurrencyField({currency, setCurrency}: {currency: Currency; setCurrency: (value: Currency) => void}) {
+  return (
+    <label className={styles.field}>
+      Moeda da empresa
+      <select id="brand-currency" value={currency} onChange={e => setCurrency(e.target.value as Currency)} aria-describedby="brand-currency-info">
+        {CURRENCY_GROUPS.map(group => (
+          <optgroup key={group.id} label={group.label}>
+            {CURRENCY_OPTIONS.filter(option => option.group === group.id).map(option => (
+              <option key={option.code} value={option.code}>{option.code} · {option.name} ({option.where})</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function CurrencySettings({initial}: {initial: Currency}) {
+  const [currency, setCurrency] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const router = useRouter();
+
+  async function saveCurrency() {
+    setStatus("saving");
+    try {
+      const response = await fetch("/api/settings/branding", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ currency }),
+      });
+      if (!response.ok) throw new Error();
+      setSaved(currency);
+      setStatus("saved");
+      router.refresh();
+    } catch {
+      setStatus("error");
+    }
+  }
+
+  return (
+    <div className={styles.page}>
+      <PageHeader variant="featured" icon={Coins} title="Moeda da empresa"
+        description="Escolha a moeda usada para somar as negociações do funil de vendas." />
+      <section className={styles.panel}>
+        <CustomizationHeading icon={Store} title="Preferências comerciais" />
+        <form className={styles.body} onSubmit={event => { event.preventDefault(); void saveCurrency(); }}>
+          <div className="max-w-md">
+            <CurrencyField currency={currency} setCurrency={value => { setCurrency(value); setStatus("idle"); }} />
+          </div>
+          <p className={styles.hint} id="brand-currency-info">
+            Os cartões mantêm os valores na moeda original. A identidade visual é gerenciada pela Área de Clientes.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={saved === currency || status === "saving"}>
+              {status === "saving" ? "Salvando…" : "Salvar moeda"}
+            </Button>
+            <span role="status" className={styles.hint}>
+              {status === "saved" && "Moeda salva."}
+              {status === "error" && "Não foi possível salvar a moeda. Tente novamente."}
+            </span>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }

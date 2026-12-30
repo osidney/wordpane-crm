@@ -1835,6 +1835,13 @@
       "when": 1799100000067,
       "tag": "0261_access_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1799100000068,
+      "tag": "0262_platform_branding",
+      "breakpoints": true
     }
   ]
 }

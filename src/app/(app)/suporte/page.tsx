@@ -3,6 +3,7 @@ import { CrmSupport } from "@/components/help/wordpane-support";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { supportContext } from "@/lib/wordpane-support";
 import { supportDestination } from "@/server/wordpane-support";
+import { isBrandingManaged } from "@/server/branding";
 
 export default async function SupportPage({
   searchParams,
@@ -17,7 +18,7 @@ export default async function SupportPage({
       key={session.organizationId + ":" + session.userId}
       destination={destination}
       context={supportContext(session, (await searchParams).area)}
-      owner={session.role === "owner"}
+      owner={session.role === "owner" && !(await isBrandingManaged())}
     />
   );
 }
