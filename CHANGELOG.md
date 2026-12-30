@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 6.11.3
+
+- Em Financeiro, o menu Mais agora aparece acima dos indicadores. Todas as opções ficam acessíveis no computador e no celular, sem acionar os filtros dos cartões por engano.
+
 ## 6.11.2
 
 - Ative E-mail marketing em Configurações → Módulos. Empresas com configurações, listas, campanhas ou outros registros de e-mail preservam o módulo na atualização. A migração 0259 separa as permissões de WhatsApp e e-mail.
