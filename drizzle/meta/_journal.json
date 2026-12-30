@@ -1821,6 +1821,13 @@
       "when": 1799100000065,
       "tag": "0259_email_marketing_module",
       "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1799100000066,
+      "tag": "0260_google_agenda_visibility",
+      "breakpoints": true
     }
   ]
 }

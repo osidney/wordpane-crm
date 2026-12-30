@@ -4,7 +4,7 @@ import { DayList } from "./plan-body";
 import styles from "./day.module.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { salesAction } from "@/components/pipeline/sales-tools";
 export function ConversationReturns({
   rows,
@@ -15,10 +15,6 @@ export function ConversationReturns({
 }) {
   const router = useRouter(),
     [error, setError] = useState("");
-  useEffect(() => {
-    const timer = setInterval(() => router.refresh(), 60000);
-    return () => clearInterval(timer);
-  }, [router]);
   return (
     <DayList id="conversas-para-retomar" title="Conversas para retomar" limit={3}
       icon={<RotateCcw size={19} aria-hidden />} empty="Você não tem conversas adiadas para retomar."

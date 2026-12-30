@@ -1,7 +1,9 @@
 import { conSesion } from "@/server/http/compartido";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
-import { CONNECTOR_ORDER } from "@/lib/agenda-connectors";
+import { CONNECTOR_ORDER, GOOGLE_VISIBILITY } from "@/lib/agenda-connectors";
+import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
+import { canConfigure } from "@/lib/auth/roles";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import {
   CalendarSettingsError,
@@ -31,6 +33,7 @@ const intervalSchema = z.object({
 });
 
 const putSchema = z.object({
+  googleVisibility: z.enum(GOOGLE_VISIBILITY).optional(),
   reminderMinutes:z.array(z.number().int().min(1).max(10080)).max(5).transform(v=>[...new Set(v)]).optional(),
   weeklyHours: z.record(z.string(), z.array(intervalSchema)).optional(),
   slotMinutes: z.number().optional(),
@@ -59,6 +62,10 @@ export const PUT = conSesion(async (session, req: Request) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
+  if ((body.data.googleVisibility !== undefined || body.data.connector !== undefined) &&
+      (!canConfigure(session.role) || !canUseModule(session, "settings", true) || needsConversationFilter(session))) {
+    return apiError(403, "permission", "Apenas a administração pode alterar o conector e a visibilidade da agenda.");
+  }
 
   try {
     const settings = await upsertSettings(session.organizationId, {

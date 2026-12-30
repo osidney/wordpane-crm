@@ -195,7 +195,7 @@ export function BookingDrawer({
               )}
               {b.connector === "google" && (
                 <p className="text-xs text-text-3">
-                  Reagende ou cancele pelo CRM. Alterações feitas no Google Agenda não são importadas.
+                  Esta reunião foi criada no CRM. Reagende ou cancele aqui para atualizar também o Google Agenda.
                 </p>
               )}
               {b.notes && isSession && (

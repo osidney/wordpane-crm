@@ -1,9 +1,36 @@
 "use client";
 
-import { Children, type ReactNode, useState } from "react";
+import { Children, type ReactNode, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CalendarClock, ChevronRight, ListChecks } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import styles from "./day.module.css";
+
+// Um único relógio para a agenda e as conversas adiadas, inclusive na visão da equipe.
+export function DayRefresh() {
+  const router = useRouter();
+  useEffect(() => {
+    let timer: number | undefined;
+    let next = Date.now() + 60_000;
+    function schedule() {
+      window.clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now >= next) {
+        next = now + 60_000;
+        router.refresh();
+      }
+      timer = window.setTimeout(schedule, Math.min(60_000, next - now));
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [router]);
+  return null;
+}
 
 export function DayList({ id, title, empty, children, icon, limit = 5, notice }: {
   id?: string;

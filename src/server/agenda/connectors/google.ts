@@ -69,15 +69,16 @@ function claveDeToken(creds: GoogleCreds): string {
     .digest("hex");
 }
 
-async function getAccessToken(creds: GoogleCreds): Promise<string> {
+async function getAccessToken(creds: GoogleCreds, signal?: AbortSignal): Promise<string> {
   const key = claveDeToken(creds);
   const cached = getCachedGoogleToken(key);
   if (cached) return cached;
 
   let res: Response;
   try {
-    res = creds.clientId === managedClient ? await managedRequest({action:"refresh",ticket:creds.refreshToken}) : await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
+    res = creds.clientId === managedClient ? await managedRequest({action:"refresh",ticket:creds.refreshToken}, signal) : await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
       method: "POST",
+      signal,
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         client_id: creds.clientId,
@@ -117,7 +118,7 @@ async function googleFetch(
   path: string,
   init: RequestInit & { allow404?: boolean } = {}
 ): Promise<unknown> {
-  const token = await getAccessToken(creds);
+  const token = await getAccessToken(creds, init.signal ?? undefined);
   let res: Response;
   try {
     res = await fetch(`${getEnv().GOOGLE_CAL_BASE_URL}${path}`, {
@@ -283,11 +284,17 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function listGoogleBusy(org: string, from: Date, to: Date, timezone: string, exclude?: string | null) {
+// Um único prazo para o OAuth e todas as páginas. A disponibilidade e a
+// visualização usam consultas independentes, sem persistir a agenda externa.
+export async function googleEventLoader(org: string, timeoutMs: number) {
   const { getGoogleCredentials } = await import("./google-credentials");
-  const { googleBusy } = await import("../google-busy");
   const creds = await getGoogleCredentials(org);
   if (!creds || creds.status !== "connected") throw new ConnectorError("google", "Reconecte o Google Agenda.");
-  const signal = AbortSignal.timeout(12000);
-  return googleBusy(query => googleFetch(creds, eventsPath(creds, "?" + query), { signal }), from, to, timezone, exclude);
+  const signal = AbortSignal.timeout(timeoutMs);
+  return (query: URLSearchParams) => googleFetch(creds, eventsPath(creds, "?" + query), { signal, cache: "no-store" });
+}
+
+export async function listGoogleBusy(org: string, from: Date, to: Date, timezone: string, exclude?: string | null) {
+  const { googleBusy } = await import("../google-busy");
+  return googleBusy(await googleEventLoader(org, 12000), from, to, timezone, exclude);
 }

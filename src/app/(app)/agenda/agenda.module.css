@@ -459,6 +459,15 @@
 }
 
 .content [data-kind="meet"]{--kind:var(--wp-blue)}
+.content [data-kind="google"]{--kind:#4285f4}
+.googleIcon{display:inline-flex;flex:none;align-items:center;justify-content:center}
+.content .googleIcon>span{width:100%;height:100%;padding:0;background:white;border-radius:4px;flex:none}
+.googleWarning{display:flex;align-items:center;gap:.65rem;border-radius:.75rem;padding:.8rem 1rem;
+  font-size:.85rem;line-height:1.45;background:var(--warning-tint);color:var(--warning-text)}
+.event[data-kind="google"] .eventMeta{font-size:.72rem;line-height:1.25}
+@container(min-width:48rem){
+  .timeline:has(.timelineRow[data-kind="google"]) .timelineRow{grid-template-columns:9rem minmax(0,1fr) minmax(6rem,auto) 11rem}
+}
 .content [data-kind="task"]{--kind:var(--accent)}
 .content [data-kind="proposal"]{--kind:var(--wp-amber)}
 .content [data-kind="action"]{--kind:var(--wp-teal)}

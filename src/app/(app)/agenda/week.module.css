@@ -21,6 +21,7 @@
 .entry:hover{box-shadow:inset 0 0 0 1px var(--kind,var(--accent))}
 .entry+.entry{margin-top:.2rem}
 .entry span{display:flex;align-items:center;gap:.22rem;font-size:.68rem;font-weight:650}
+.entry[data-kind="google"]>span{min-width:0;line-height:1.28}
 .entry strong,.entry small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .entry strong{font-weight:650;font-size:.76rem}
 .entry small{font-size:.69rem}
@@ -47,8 +48,8 @@
 .types{display:grid;gap:.25rem}
 .types h3{margin-bottom:.42rem}
 .types a{display:flex;align-items:center;gap:.65rem;padding:.45rem .48rem;border-radius:.52rem;font-weight:540;line-height:1.3}
-.types a i{width:.8rem;height:.8rem;background:var(--kind,var(--accent));border-radius:.23rem;flex:none}
-.types a span{margin-left:auto;color:var(--text-2);font-size:.75rem}
+.types a i:empty{width:.8rem;height:.8rem;background:var(--kind,var(--accent));border-radius:.23rem;flex:none}
+.types a>span{margin-left:auto;color:var(--text-2);font-size:.75rem}
 @container (min-width:45rem) and (max-width:74rem){
   .rail{grid-template-columns:1fr 1fr;align-items:start}
 }
@@ -59,6 +60,7 @@
   .zone,.hours,.mini,.outside{display:none}
   .mobile{display:grid;padding:.3rem 1rem}
   .mobile .entry{grid-template-columns:3.35rem minmax(0,1fr);align-content:center;gap:.22rem .65rem;padding:.72rem 0;background:transparent;border:0;border-radius:0;color:var(--text)}
+  .mobile:has(.entry[data-kind="google"]) .entry{grid-template-columns:6rem minmax(0,1fr)}
   .mobile .entry+.entry{margin:0;border-top:1px solid var(--border)}
   .mobile span{grid-row:span 2;color:var(--text-2);flex-wrap:wrap;font-size:.79rem}
   .mobile svg{color:var(--kind,var(--accent))}

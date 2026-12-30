@@ -500,7 +500,7 @@ function StatusBar({
         )}
       </span>
       <Legend />
-      {counts.google && <span className={styles.sync}>Alterações feitas no Google Agenda não são importadas.</span>}
+      {counts.google && <span className={styles.sync}>Reagende ou cancele reuniões do CRM aqui. Consulte eventos externos na <Link className="underline" href="/agenda">Agenda</Link>.</span>}
       <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1.5">
         {(counts.tests > 0 || showTests) && (
           <div className="flex items-center gap-2">

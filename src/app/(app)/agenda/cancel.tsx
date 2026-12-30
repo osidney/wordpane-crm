@@ -82,13 +82,25 @@ export function CancelMeeting({ id, title }: { id: string; title: string }) {
   return <AgendaCancellation id={id} title={title} kind="meeting" />;
 }
 
-export function RefreshAgenda() {
+export function RefreshAgenda({ googleEnabled }: { googleEnabled: boolean }) {
   const router = useRouter();
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible") router.refresh(); };
-    const timer = setInterval(refresh, 30_000);
+    let last = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 5_000) return;
+      if (document.querySelector('dialog[open], [aria-modal="true"]') ||
+          document.activeElement?.matches("#agenda-filter select:focus-visible")) return;
+      last = Date.now();
+      router.refresh();
+    };
+    const timer = setInterval(refresh, googleEnabled ? 60_000 : 30_000);
     window.addEventListener("focus", refresh);
-    return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, [router]);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [router, googleEnabled]);
   return null;
 }

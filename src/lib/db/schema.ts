@@ -1078,6 +1078,7 @@ export const calendarSettings = pgTable(
      * Un fork agrega el suyo al catálogo del código sin tocar esta columna.
      */
     connector: text("connector").notNull().default("enlace-fijo"),
+    googleVisibility: text("google_visibility").notNull().default("busy"),
     /** Sala fija del conector `enlace-fijo`; null ⇒ citas sin link. */
     meetingLink: text("meeting_link"),
     createdAt: timestamp("created_at").notNull().defaultNow(),

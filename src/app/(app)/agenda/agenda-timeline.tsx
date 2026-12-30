@@ -1,6 +1,7 @@
 import { RecordChips } from "@/components/record-labels";
 import {extraTypes} from "./extra-types";
-import {failed,late as overdue,human} from "@/lib/agenda-unified";
+import {displayAgendaTime,failed,late as overdue,human} from "@/lib/agenda-unified";
+import { googleSource } from "./google-source";
 import Link from "next/link";
 import { Clock, Scale, Dumbbell, Scissors, Stethoscope, PawPrint, CalendarCheck, CheckSquare2, CalendarDays, ChevronDown, ChevronRight, FileText, ListChecks, Mail, Megaphone, Radar, MessageSquare, Receipt, Video } from "lucide-react";
 import type { AgendaEntry } from "@/server/agenda/events";
@@ -19,6 +20,7 @@ const kinds = {
   task: { label: "Tarefa", icon: CheckSquare2 },
   message: { label: "Mensagem", icon: MessageSquare },
   meet: { label: "Reunião", icon: Video },
+  google: googleSource,
   charge: { label: "Cobrança", icon: Receipt },
   action: { label: "Próxima ação", icon: ListChecks },
   proposal: { label: "Validade da proposta", icon: FileText },
@@ -27,6 +29,7 @@ const kinds = {
   prospect: { label: "Retorno de prospecção", icon: Radar },
 };
 function period(entry: AgendaEntry) {
+  if (entry.allDay) return "Dia inteiro";
   if (!entry.time) return "Sem horário";
   const hour = Number(entry.time.split(":")[0]);
   if (hour < 6) return "Madrugada";
@@ -36,6 +39,20 @@ function period(entry: AgendaEntry) {
 }
 function Row({ entry: e }: { entry: AgendaEntry }) {
   const { label, icon: Icon } = kinds[e.kind];
+  if (e.kind === "google") {
+    return <li id={"google-" + e.id} className={styles.timelineRow} data-kind="google">
+      <div className={styles.cardMeta}>
+        <span className={styles.hour}><Clock size={16} aria-hidden />{displayAgendaTime(e)}</span>
+        <span className={styles.status}>Somente leitura</span>
+      </div>
+      <h4 className={styles.cardTitle}>{e.name}</h4>
+      <div className={styles.attributes}>
+        <span><Icon size={15} aria-hidden />{label}</span>
+        {e.name !== e.status && <span>{e.status}</span>}
+        {e.privateEvent && <span>Detalhes ocultos</span>}
+      </div>
+    </li>;
+  }
   const late = failed(e)||overdue(e)||["Atrasada", "Vencida", "Falha no envio"].includes(e.status);
   return <li id={e.kind + "-" + e.id} className={styles.timelineRow} data-kind={e.kind}>
     <div className={styles.cardMeta}>

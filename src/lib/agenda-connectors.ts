@@ -13,6 +13,9 @@
 
 export type ConnectorId = "enlace-fijo" | "zoom" | "google";
 
+export const GOOGLE_VISIBILITY = ["busy", "public", "hidden"] as const;
+export type GoogleVisibility = (typeof GOOGLE_VISIBILITY)[number];
+
 /** Orden en que se le presentan al operador. El soberano primero. */
 export const CONNECTOR_ORDER: readonly ConnectorId[] = [
   "enlace-fijo",
@@ -62,7 +65,7 @@ export const CONNECTOR_META: Record<ConnectorId, ConnectorMeta> = {
   google: {
     label: "Google Calendar + Meet",
     description:
-      "Cria um evento no seu Google Agenda com o link do Meet.",
+      "Consulta horários ocupados no Google Agenda e cria reuniões com link do Meet.",
     perBookingLink: true,
     updatesMeeting: true,
     writesCalendarEvent: true,

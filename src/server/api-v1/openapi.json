@@ -1186,6 +1186,11 @@
                     ],
                     "description": "Forma de acesso à reunião"
                   },
+                  "googleVisibility": {
+                    "type": "string",
+                    "enum": ["busy", "public", "hidden"],
+                    "description": "Eventos externos na Agenda e no Meu Dia. busy mostra só horários e disponibilidade, public permite títulos explicitamente públicos e hidden oculta os eventos. A disponibilidade continua sendo consultada para reservas."
+                  },
                   "meetingLink": {
                     "type": [
                       "string",

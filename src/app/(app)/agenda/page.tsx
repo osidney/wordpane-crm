@@ -4,7 +4,7 @@ import { Week, WeekRail } from "./week";
 import { NewMeeting } from "./new-meeting";
 import {extraTypes} from "./extra-types";
 import {Program,Filters} from "./program";
-import {matches,fields,type Selection} from "@/lib/agenda-unified";
+import {displayAgendaTime, mergeAgendaEntries, matches,fields,type Selection} from "@/lib/agenda-unified";
 import {addDaysISO} from "@/lib/time/slots";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -19,6 +19,8 @@ import { tasksEnabled } from "@/server/tasks/access";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getSettings } from "@/server/agenda/settings";
 import { agendaEntries, type AgendaEntry } from "@/server/agenda/events";
+import { googleAgendaForRange } from "@/server/agenda/google-calendar";
+import { GoogleAgendaIcon, googleSource } from "./google-source";
 import { agendaModuleKinds } from "@/server/agenda/module-events";
 import { AgendaTimeline } from "./agenda-timeline";
 import { RefreshAgenda } from "./cancel";
@@ -32,6 +34,7 @@ const types = {
   all: { label: "Tudo", icon: Layers },
   message: { label: "Mensagens", icon: MessageSquare },
   meet: { label: "Reuniões", icon: Video },
+  google: googleSource,
   charge: { label: "Cobranças", icon: Receipt },
   task: { label: "Tarefas", icon: CheckSquare2 },
   action: { label: "Próximas ações", icon: ListChecks },
@@ -59,11 +62,12 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   if (!agendaEnabled()) notFound();
   const session = await getSessionOrNull();
   if (!session) redirect("/login");
-  const [{ timezone },showTasks,moduleKinds] = await Promise.all([
+  const [settings,showTasks,moduleKinds] = await Promise.all([
     getSettings(session.organizationId),
     tasksEnabled(session.organizationId),
     agendaModuleKinds(session.organizationId,session),
   ]);
+  const { timezone } = settings;
   const params = await searchParams;
   const now = new Date();
   const today = todayInTz(now, timezone);
@@ -74,8 +78,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   const month = day.slice(0, 7);
   const span=params.prazo==="30"?30:7;
   const calendarRange = view==="programacao"?{from:day,to:addDaysISO(day,span-1)}: view === "ano" ? { from: year + "-01-01", to: year + "-12-31" } : visibleRange(view === "dia" ? "semana" : view, day);
-  const [events, lists] = await Promise.all([agendaEntries(session.organizationId, calendarRange.from, calendarRange.to, timezone, "all", showTasks ? session.userId : undefined, session, moduleKinds), showTasks ? myTaskLists(session) : []]);
+  const [localEvents, lists, google] = await Promise.all([
+    agendaEntries(session.organizationId, calendarRange.from, calendarRange.to, timezone, "all", showTasks ? session.userId : undefined, session, moduleKinds),
+    showTasks ? myTaskLists(session) : [],
+    googleAgendaForRange(session, calendarRange.from, calendarRange.to, settings),
+  ]);
+  const events = mergeAgendaEntries(localEvents, google.entries);
   const visibleTypes = Object.entries(types).filter(([key]) =>
+    key === "google" ? google.status !== "off" || params.tipo === "google" :
     Object.hasOwn(extraTypes,key)?(key===params.tipo||events.some(e=>e.kind===key)):key === "task" ? showTasks : key === "proposal" || key === "campaign" || key === "email" || key === "prospect" || key === "gym" || key === "barber" || key === "clinic" || key === "petshop" || key === "project" || key === "legal"
       ? moduleKinds.has(key) : true,
   );
@@ -115,7 +125,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
 
     const stayInView = view === "mes";
 
-    return <Link key={date} aria-description={!mini && items.length ? items.slice(0, limit).map(item => [item.time, item.name].filter(Boolean).join(" ")).join(" · ") : undefined}
+    return <Link key={date} aria-description={!mini && items.length ? items.slice(0, limit).map(item => [displayAgendaTime(item), item.name].filter(Boolean).join(" ")).join(" · ") : undefined}
       aria-label={[longDayLabel(date), date === today && "hoje", date === day && "data selecionada",
         items.length + (items.length === 1 ? " compromisso" : " compromissos"), ...kinds.map(kind => types[kind].label)].filter(Boolean).join(" · ")}
       href={href(stayInView ? view : "dia", date)} scroll={stayInView ? false : undefined} aria-current={date === day ? "date" : undefined}
@@ -130,8 +140,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
         {items.slice(0, limit).map(event => {
           const Icon = types[event.kind].icon;
           return <span key={event.kind + event.id} className={styles.event} data-kind={event.kind}
-            title={[event.time, types[event.kind].label, event.name, event.listName, event.status].filter(Boolean).join(" · ")}>
-            <span className={styles.eventMeta}><Icon size={14} aria-hidden />{event.time || "No dia"}</span>
+            title={[displayAgendaTime(event), types[event.kind].label, event.name, event.listName, event.status !== event.name && event.status].filter(Boolean).join(" · ")}>
+            <span className={styles.eventMeta}><Icon size={14} aria-hidden />{displayAgendaTime(event) || "No dia"}</span>
             <span className={styles.eventName}>{event.name}</span>
           </span>;
         })}
@@ -145,7 +155,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   const weekdays = weekdayShortNames().map(d => <span key={d} className={styles.weekday}>{d}</span>);
   return <main className={styles.page}>
     <div className={styles.content} data-view={view}>
-      <RefreshAgenda />
+      <RefreshAgenda googleEnabled={google.status !== "off"} />
       <PageHeader
         icon={CalendarDays}
         className={styles.hero}
@@ -169,6 +179,12 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
           </>
         }
       />
+      {google.status === "error" && (
+        <p role="status" className={styles.googleWarning}>
+          <GoogleAgendaIcon size={19} />
+          Não foi possível carregar os eventos do Google Agenda. A consulta será repetida automaticamente.
+        </p>
+      )}
       <div className={styles.workspace}>
         <section className={styles.calendar} aria-label="Calendário">
           <header className={styles.toolbar}>
@@ -182,13 +198,13 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
               <Link key={key} aria-current={key === view ? "page" : undefined} href={href(key)}><Icon size={15} aria-hidden />{label}</Link>)}</nav>
           </header>
           {view==="mes"&&<nav className={styles.quick} aria-label="Tipos de compromisso">
-            {visibleTypes.filter(([k])=>["all","meet","message","task","charge","social",filter].includes(k)).map(([k,{label,icon:Icon}])=>
+            {visibleTypes.filter(([k])=>["all","meet","google","message","task","charge","social",filter].includes(k)).map(([k,{label,icon:Icon}])=>
               <Link key={k} data-kind={k} aria-current={filter===k?"true":undefined} href={href(view,day,k)} scroll={false}>
                 <Icon size={15}/>{label}
               </Link>)}
           </nav>}
           <details className={styles.refine} open={!!listFilter}><summary>Filtros · {types[filter as keyof typeof types].label} {Object.keys(selection).length>0&&" · "+Object.keys(selection).length+" aplicados"}</summary>
-          <Filters events={events} selection={selection} base={href()} storageKey={"agenda:"+session.organizationId+":"+session.userId}/>
+          <Filters events={events} selection={selection} base={href()} storageKey={"agenda:"+session.organizationId+":"+session.userId} googleEnabled={google.status !== "off"}/>
           <AgendaFilter value={filter} options={visibleTypes.map(([key,{label}])=>({
             value:key, label:label+" ("+counts[key as keyof typeof types]+")", href:href(view,day,key)
           }))}>
@@ -240,7 +256,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
           </>}
         </section>
         {view==="semana"&&<WeekRail day={day} today={today} now={now} byDay={byDay} entries={details} href={href} filter={filter}
-          options={visibleTypes.filter(([k])=>["all","meet","task","proposal","action",filter].includes(k)||counts[k as keyof typeof types]>0)
+          options={visibleTypes.filter(([k])=>["all","meet","google","task","proposal","action",filter].includes(k)||counts[k as keyof typeof types]>0)
             .map(([key,{label}])=>({key,label,count:counts[key as keyof typeof types]}))}/>}
         {view==="mes"&&<aside id="programacao-dia" className={r.rail} aria-label="Programação do dia">
           <div className={r.summary}>
@@ -255,8 +271,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
             {selected.map(e=>{
               const {label,icon:Icon}=types[e.kind];
               return <a className={r.slot} data-kind={e.kind} key={e.kind+e.id} href={"#"+e.kind+"-"+encodeURIComponent(e.id)}>
-                <div className={r.stamp}>{e.time||"Dia todo"}<span><Icon size={13}/>{label}</span><ChevronRight size={15}/></div>
-                <b>{e.name}</b><small>{[e.status,e.owner].filter(Boolean).join(" · ")}</small>
+                <div className={r.stamp}>{displayAgendaTime(e)||"Dia todo"}<span><Icon size={13}/>{label}</span><ChevronRight size={15}/></div>
+                <b>{e.name}</b>{e.status !== e.name && <small>{[e.status,e.owner].filter(Boolean).join(" · ")}</small>}
               </a>;
             })}
             {canUseModule(session,"calendar",true)&&<Link className={r.link} href={"/bookings?fecha="+day}><Video size={16}/> Agendar reunião</Link>}

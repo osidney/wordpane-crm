@@ -84,8 +84,10 @@ type Connection = {
 
 export function ConnectorCredentials({
   connector,
+  pendingVisibility = false,
 }: {
   connector: ExternalConnector;
+  pendingVisibility?: boolean;
 }) {
   const meta = CONNECTOR_META[connector];
   const fields = FIELDS[connector];
@@ -175,13 +177,14 @@ export function ConnectorCredentials({
     <Card>
       <CardHeader>
         <CardTitle>{connector==="google" ? "Google Agenda e Meet" : "Ligar "+meta.label}</CardTitle>
-        <CardDescription>{connector==="google" ? "Conecte sua agenda para criar reuniões com link do Google Meet." : help.title+"."}</CardDescription>
+        <CardDescription>{connector==="google" ? "Conecte o calendário usado para consultar horários, exibir eventos externos e criar reuniões com o Google Meet." : help.title+"."}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {connector==="google" && <>
           {connection?.status==="connected" && <p className="text-sm">Agenda conectada · {connection.fields.calendarId==="primary"?"Agenda principal":connection.fields.calendarId}</p>}
           {connection?.status==="error" && <p role="alert">Reconecte sua agenda para voltar a gerar links do Meet.</p>}
-          <div className="flex flex-wrap gap-2"><Button disabled={busy||!managed} onClick={()=>void authorizeGoogle(true)}>{connection?"Trocar conta":"Conectar Google Agenda"}</Button>
+          {pendingVisibility && <p role="status" className="text-sm">Salve a visibilidade dos eventos acima antes de conectar ou trocar a conta.</p>}
+          <div className="flex flex-wrap gap-2"><Button disabled={busy||!managed||pendingVisibility} onClick={()=>void authorizeGoogle(true)}>{connection?"Trocar conta":"Conectar Google Agenda"}</Button>
             {connection && <Button variant="outline" disabled={busy} onClick={disconnect}>Desconectar</Button>}</div>
           {!managed && <p className="text-xs text-text-2">A conexão WordPane aguarda a configuração do aplicativo Google pela administração.</p>}
           <button type="button" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)} className="text-sm text-brand-text">Configuração avançada</button>
@@ -223,11 +226,11 @@ export function ConnectorCredentials({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {connector==="google" && <Button disabled={busy||!values.clientId||!values.clientSecret} onClick={()=>void authorizeGoogle()}>Autorizar no Google</Button>}
+          {connector==="google" && <Button disabled={busy||pendingVisibility||!values.clientId||!values.clientSecret} onClick={()=>void authorizeGoogle()}>Autorizar no Google</Button>}
           <Button variant="outline" onClick={() => submit("test")} disabled={busy}>
             Testar
           </Button>
-          <Button onClick={() => submit("save")} disabled={busy}>
+          <Button onClick={() => submit("save")} disabled={busy || pendingVisibility}>
             {connection ? "Atualizar" : "Ligar"}
           </Button>
           {connection && connector!=="google" && (

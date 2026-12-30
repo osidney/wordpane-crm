@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight, Clock, Video, type LucideIcon } from "lucide-react";
 import { addMonths, longDayLabel, monthWeeks, rangeLabel, tzOffsetLabel, weekdayShortNames } from "@/lib/time/calendar";
 import type { AgendaEntry } from "@/server/agenda/events";
+import { displayAgendaTime } from "@/lib/agenda-unified";
+import { GoogleAgendaIcon } from "./google-source";
 import styles from "./week.module.css";
 
 type WeekProps = {
@@ -12,7 +14,7 @@ type WeekProps = {
   timezone: string;
   byDay: Map<string, AgendaEntry[]>;
   href: (view?: string, date?: string, type?: string) => string;
-  types: Record<AgendaEntry["kind"], { icon: LucideIcon; label: string }>;
+  types: Record<AgendaEntry["kind"], { icon: LucideIcon | typeof GoogleAgendaIcon; label: string }>;
 };
 
 const target = (event: AgendaEntry) => "#" + event.kind + "-" + encodeURIComponent(event.id);
@@ -44,10 +46,11 @@ export function Week({dates, day, today, now, timezone, byDay, href, types}: Wee
   function appointment(event: AgendaEntry) {
     const { icon: Icon, label } = types[event.kind];
     const detail = [event.customer, event.listName, event.owner, label].find(s => s && s !== event.name);
-    const title = [event.time, label, event.name, detail !== label && detail, event.status].filter(Boolean).join(" · ");
+    const time = displayAgendaTime(event);
+    const title = [time, label, event.name, detail !== label && detail, event.status !== event.name && event.status].filter(Boolean).join(" · ");
     return <a className={styles.entry} key={event.kind + event.id} data-kind={event.kind}
       href={target(event)} title={title} aria-label={title}>
-      <span><Icon size={13} aria-hidden/>{event.time || label}</span>
+      <span><Icon size={13} aria-hidden/>{time || label}</span>
       <strong>{event.name}</strong>
       <small>{detail}</small>
     </a>;
@@ -121,7 +124,7 @@ export function WeekRail({day, today, href, byDay, entries, filter, options, now
         <h3>Tipos de compromisso</h3>
         {options.map(({key,label,count})=><Link key={key} href={href("semana",day,key)}
           scroll={false} data-kind={key} aria-current={filter===key?"true":undefined}>
-          <i/>{label}<span>{count}</span>
+          {key === "google" ? <GoogleAgendaIcon size={15} /> : <i/>}{label}<span>{count}</span>
         </Link>)}
       </nav>
     </div>

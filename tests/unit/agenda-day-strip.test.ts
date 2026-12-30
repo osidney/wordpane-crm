@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Agenda from "@/app/(app)/agenda/page";
 import { agendaEntries, type AgendaEntry } from "@/server/agenda/events";
 import { agendaModuleKinds } from "@/server/agenda/module-events";
+import { googleAgendaForRange } from "@/server/agenda/google-calendar";
 
 vi.mock("@/lib/auth/session", () => ({ getSessionOrNull: async () => ({ organizationId: "org", userId: "user" }) }));
 vi.mock("@/server/agenda/flag", () => ({ agendaEnabled: () => true }));
@@ -10,6 +11,9 @@ vi.mock("@/server/agenda/settings", () => ({ getSettings: async () => ({ timezon
 vi.mock("@/server/tasks/access", () => ({ tasksEnabled: async () => true }));
 vi.mock("@/server/tasks/lists", () => ({ myTaskLists: async () => [{ id: "vendas", name: "Vendas" }] }));
 vi.mock("@/server/agenda/events", () => ({ agendaEntries: vi.fn() }));
+vi.mock("@/server/agenda/google-calendar", () => ({
+  googleAgendaForRange: vi.fn(async () => ({ entries: [], status: "off" })),
+}));
 vi.mock("@/server/agenda/module-events", () => ({ agendaModuleKinds: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({push: vi.fn()}) }));
 vi.mock("@/app/(app)/agenda/cancel", () => ({ RefreshAgenda: () => null, CancelMeeting: () => null, CancelSend: () => null }));
@@ -22,6 +26,67 @@ const events = [
   entry("2026-12-01", "Tarefa pessoal", "task"),
   entry("2026-12-02", "Apresentação", "meet"),
 ];
+
+describe("Google Agenda na programação do CRM", () => {
+  const busy: AgendaEntry = {
+    ...entry("2026-12-31", "Ocupado", "google"), id: "virada", time: "", allDay: true,
+    status: "Ocupado", channel: "Google Agenda", privateEvent: true,
+  };
+  const timed: AgendaEntry = {
+    ...busy, name: "Encontro aberto", time: "11:15", endTime: "12:30", id: "encontro", allDay: false, privateEvent: false,
+  };
+  beforeEach(() => {
+    vi.mocked(agendaModuleKinds).mockResolvedValue(new Set());
+    vi.mocked(agendaEntries).mockResolvedValue([
+      { ...entry(busy.day, "Tarefa sem hora", "task"), time: "" },
+      { ...entry(busy.day, "Reunião local", "meet"), owner: "Ana" },
+    ]);
+  });
+  const render = async (vista: string, params: { responsavel?: string; origem?: string; tipo?: string } = {}) =>
+    renderToStaticMarkup(await Agenda({ searchParams: Promise.resolve({ vista, data: busy.day, ...params }) }));
+
+  it.each(["dia", "semana", "mes", "ano", "programacao"])("ordena dias inteiros, preserva horários e mantém somente leitura em %s", async (vista) => {
+    vi.mocked(googleAgendaForRange).mockResolvedValueOnce({ status: "ok", entries: [timed, busy] });
+    const html = await render(vista);
+    const timeline = html.split('id="compromissos"')[1]!;
+    expect(timeline).toContain("Dia inteiro");
+    expect(timeline.indexOf("Ocupado")).toBeLessThan(timeline.indexOf("Tarefa sem hora"));
+    expect(timeline.indexOf("Reunião local")).toBeLessThan(timeline.indexOf("Encontro aberto"));
+    expect(timeline).toContain("11:15 – 12:30");
+    const row = timeline.split('id="google-virada"')[1]!.split("</li>")[0]!;
+    expect(row).toContain("Detalhes ocultos");
+    expect(row).toContain('aria-label="Google"');
+    expect(row).toContain("Somente leitura");
+    expect(row).not.toMatch(/<a |<button/);
+    expect(html).toContain("Google Agenda (2)");
+  });
+  it("traz o dia 31 e o dia 1º da mesma semana em uma consulta, sem compromissos do CRM ao selecionar Google", async () => {
+    vi.mocked(googleAgendaForRange).mockResolvedValueOnce({
+      status: "ok", entries: [busy, { ...busy, id: "ano-novo", day: "2027-01-01" }],
+    });
+    const html = await render("semana", { tipo: "google" });
+    expect(vi.mocked(googleAgendaForRange).mock.calls.at(-1)?.slice(1)).toEqual([
+      "2026-12-28", "2027-01-03", { timezone: "America/Sao_Paulo" },
+    ]);
+    expect(html).toContain('href="#google-virada"');
+    expect(html).toContain('href="#google-ano-novo"');
+    expect(html).not.toContain("Reunião local");
+    expect(html).toContain("data=2027-01-01&amp;tipo=google");
+  });
+  it.each([{ responsavel: "Ana" }, { origem: "CRM" }])("não atribui eventos externos aos responsáveis do CRM com %o", async (params) => {
+    vi.mocked(googleAgendaForRange).mockResolvedValueOnce({ status: "ok", entries: [timed] });
+    const html = await render("dia", params);
+    expect(html).toContain("Reunião local");
+    expect(html).not.toContain("Encontro aberto");
+  });
+  it("mantém os compromissos locais quando a consulta falha e oculta a origem quando desligada", async () => {
+    vi.mocked(googleAgendaForRange).mockResolvedValueOnce({ status: "error", entries: [] });
+    const html = await render("semana");
+    expect(html).toContain("Não foi possível carregar os eventos do Google Agenda");
+    expect(html).toContain("Reunião local");
+    expect(await render("semana")).not.toContain("Google Agenda");
+  });
+});
 
 describe("Agenda diária", () => {
   beforeEach(() => vi.mocked(agendaModuleKinds).mockResolvedValue(new Set()));

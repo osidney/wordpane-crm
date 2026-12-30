@@ -16,6 +16,7 @@ import { Saved, Brief } from "./saved";
 import styles from "./agenda.module.css";
 import { businessLabel } from "@/lib/business-agenda";
 const labels = [
+  "Origem",
   "Módulo de negócios",
   "Categoria",
   "Responsável",
@@ -30,11 +31,13 @@ export function Filters({
   selection,
   base,
   storageKey,
+  googleEnabled,
 }: {
   events: AgendaEntry[];
   selection: Selection;
   base: string;
   storageKey: string;
+  googleEnabled: boolean;
 }) {
   const params = new URLSearchParams(base.split("?")[1]);
   for (const k of fields) params.delete(k);
@@ -52,7 +55,8 @@ export function Filters({
         <input key={k} type="hidden" name={k} value={v} />
       ))}
       {fields.map((k, i) => {
-        const choices = [
+        if (k === "origem" && !googleEnabled && !selection.origem) return null;
+        const choices = k === "origem" ? ["CRM", "Google Agenda"] : [
           ...new Set(
             [
               selection[k],
@@ -103,7 +107,7 @@ export function Program({
   timezone: string;
 }) {
   const now = Date.now();
-  const pending = entries.filter((e) => !closed(e));
+  const pending = entries.filter((e) => !closed(e) && !(e.kind === "google" && e.status === "Livre"));
   const soon = pending.filter((e) => {
     const t =
       e.instant ??
@@ -123,7 +127,7 @@ export function Program({
   const priority =
     stats.Falhas[0] ??
     stats["Em atraso"][0] ??
-    soon[0] ??
+    soon.find(e => e.kind !== "google") ??
     stats["Ação humana"][0];
   return (
     <section className={styles.digest} aria-label="Resumo da programação">

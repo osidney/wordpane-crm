@@ -18,6 +18,7 @@ import {
   CONNECTOR_META,
   CONNECTOR_ORDER,
   type ConnectorId,
+  type GoogleVisibility,
 } from "@/lib/agenda-connectors";
 import { ConnectorCredentials } from "@/components/settings/connector-credentials";
 
@@ -31,6 +32,7 @@ type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 type WeeklyHours = Partial<Record<DayKey, Interval[]>>;
 
 type Settings = {
+  googleVisibility: GoogleVisibility;
   reminderMinutes?: number[];
   weeklyHours: WeeklyHours;
   slotMinutes: number;
@@ -56,6 +58,7 @@ const DEFAULT_INTERVAL: Interval = { start: "09:00", end: "18:00" };
 
 export function AgendaClient() {
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [savedVisibility, setSavedVisibility] = useState<GoogleVisibility>("busy");
   const [slots, setSlots] = useState<{ label: string }[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +73,7 @@ export function AgendaClient() {
       if (cfg?.ok) {
         const data = (await cfg.json()) as { settings: Settings };
         setSettings(data.settings);
+        setSavedVisibility(data.settings.googleVisibility);
       }
       if (avail?.ok) {
         const data = (await avail.json()) as { slots: { label: string }[] };
@@ -145,6 +149,7 @@ export function AgendaClient() {
         maxDaysAhead: settings.maxDaysAhead,
         timezone: settings.timezone.trim(),
         connector: settings.connector,
+        ...(settings.connector === "google" && { googleVisibility: settings.googleVisibility }),
         meetingLink: settings.meetingLink?.trim()
           ? settings.meetingLink.trim()
           : null,
@@ -160,6 +165,7 @@ export function AgendaClient() {
     }
     const data = (await res.json()) as { settings: Settings };
     setSettings(data.settings);
+    setSavedVisibility(data.settings.googleVisibility);
     setSaved(true);
     void refreshPreview();
   }
@@ -357,6 +363,36 @@ export function AgendaClient() {
         </CardContent>
       </Card>
 
+      {settings.connector === "google" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Eventos do Google Agenda</CardTitle>
+            <CardDescription>
+              Escolha o que a equipe vê na Agenda e no Meu Dia. Os horários ocupados
+              continuam bloqueados para agendamento, mesmo com os eventos ocultos.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Label htmlFor="google-visibility">Visibilidade dos eventos externos</Label>
+            <select
+              id="google-visibility"
+              className="block w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+              value={settings.googleVisibility}
+              onChange={e => patch({ googleVisibility: e.target.value as GoogleVisibility })}
+            >
+              <option value="busy">Somente horários e disponibilidade</option>
+              <option value="public">Incluir títulos de eventos públicos</option>
+              <option value="hidden">Ocultar eventos do Google</option>
+            </select>
+            <p className="text-xs text-text-2">
+              Apenas eventos marcados como públicos no Google podem exibir o título.
+              Perfis com acesso restrito veem somente horários e disponibilidade.
+              Descrições, convidados e links ficam no Google.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {settings.connector === "enlace-fijo" && (
         <Card>
           <CardHeader>
@@ -386,7 +422,8 @@ export function AgendaClient() {
       {/* Las credenciales se guardan por su cuenta, no con el botón de arriba:
           se validan contra el proveedor antes de tocar la base. */}
       {settings.connector !== "enlace-fijo" && (
-        <ConnectorCredentials connector={settings.connector} />
+        <ConnectorCredentials connector={settings.connector}
+          pendingVisibility={settings.connector === "google" && settings.googleVisibility !== savedVisibility} />
       )}
 
       <Card>

@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 6.11.5
+
+- A Agenda e o Meu Dia mostram os eventos do calendário do Google conectado à empresa. Os bloqueios de dia inteiro aparecem no topo, inclusive quando atravessam a virada do ano. Para ver só esses compromissos, selecione Google Agenda nos filtros.
+- Os eventos externos são somente para consulta. Alterações e cancelamentos aparecem na próxima atualização da tela. Reagende reuniões criadas no CRM pelo próprio CRM para manter o vínculo com o Meet.
+- Em Configurações → Atendimento → Horários, a administração pode ocultar os eventos ou liberar títulos explicitamente públicos. O padrão mostra horários e disponibilidade. Os agentes continuam consultando os bloqueios antes de reservar.
+- A migração automática 0260 adiciona a preferência de visibilidade. A conexão Google já ativa é reaproveitada, sem importar cópias dos eventos.
+- Esta entrega inclui as correções da 6.11.4 para a validação de preços no Laboratório e no atendimento, a identificação de pedidos de atendimento humano e o diagnóstico de pausas da IA. As conversas já pausadas permanecem nesse estado até a revisão da equipe.
+
 ## 6.11.4
 
 - Os agentes conferem o preço e as condições na descrição integral de cada item consultado. Duração de reunião, horário e quantidade de canais passam por verificações próprias. Um item sob consulta não é oferecido como gratuito.

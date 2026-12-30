@@ -164,6 +164,7 @@
 .stamp { flex: 0 0 2.8125rem; font-weight: 600; font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .stamp small { display: block; color: var(--text-2); }
 .row .ico, .avatar { width: 2.1875rem; height: 2.1875rem; border-radius: .625rem; }
+.googleIcon { display:inline-grid; place-items:center; flex:none; width:2.1875rem; height:2.1875rem; border-radius:.625rem; background:white; border:1px solid var(--border); }
 .avatar { border-radius: 50%; font-size: .75rem; font-weight: 650; }
 .copy { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
 .copy b { display: block; font-size: .844rem; font-weight: 620; }
@@ -205,6 +206,7 @@
   .copy small, .stamp { font-size: .69rem; }
   .stamp { flex-basis: 2.125rem; }
   .row .ico { display: none; }
+  .googleIcon { width:1.625rem; height:1.625rem; }
   .rows .copy b { white-space: normal; }
   .head { padding: .875rem .75rem; gap: .375rem; }
   .head h2 { font-size: .875rem; }

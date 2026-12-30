@@ -40,7 +40,7 @@ export function returnToInstallation(state:string) {
   if (data.kind !== "callback" || !(data.expires > Date.now())) throw Error("Autorização expirada.");
   return {url:new URL(tenantCallback, data.site), state:String(data.state)};
 }
-export async function serveOperation(site:string, op:Operation):Promise<Response> {
+export async function serveOperation(site:string, op:Operation, signal?: AbortSignal):Promise<Response> {
   if (!hostsBroker()) return Response.json({error:"Configuração pendente."},{status:503});
   const clientId = process.env.WORDPANE_GOOGLE_CLIENT_ID!;
   const callback = origin() + brokerPath;
@@ -62,7 +62,7 @@ export async function serveOperation(site:string, op:Operation):Promise<Response
     params.set("grant_type","refresh_token");
     params.set("refresh_token",data.token);
   }
-  const res = await fetch(getEnv().GOOGLE_OAUTH_BASE_URL+"/token",{method:"POST",body:params,signal:AbortSignal.timeout(15000),cache:"no-store"});
+  const res = await fetch(getEnv().GOOGLE_OAUTH_BASE_URL+"/token",{method:"POST",body:params,signal:signal ?? AbortSignal.timeout(15000),cache:"no-store"});
   if (!res.ok) return Response.json({error:"O Google recusou a autorização."},{status:res.status});
   const data = await res.json();
   if (op.action === "exchange" && data.refresh_token)
@@ -71,10 +71,10 @@ export async function serveOperation(site:string, op:Operation):Promise<Response
     return Response.json({access_token:data.access_token,expires_in:data.expires_in});
   return Response.json({error:"Autorização incompleta."},{status:422});
 }
-export async function managedRequest(op:Operation) {
-  if (hostsBroker()) return serveOperation(origin(),op);
+export async function managedRequest(op:Operation, signal?: AbortSignal) {
+  if (hostsBroker()) return serveOperation(origin(),op,signal);
   if (!managedAvailable()) throw Error("Conexão WordPane indisponível.");
   return fetch(new URL(brokerPath,remote()),{method:"POST",redirect:"error",cache:"no-store",
     headers:{"Content-Type":"application/json",Authorization:"Bearer "+process.env.WORDPANE_GOOGLE_INSTALLATION_KEY},
-    body:JSON.stringify({site:origin(),operation:op}),signal:AbortSignal.timeout(20000)});
+    body:JSON.stringify({site:origin(),operation:op}),signal:signal ?? AbortSignal.timeout(20000)});
 }

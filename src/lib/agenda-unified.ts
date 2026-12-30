@@ -32,6 +32,7 @@ export const group: Record<AgendaEntry["kind"], keyof typeof categories> = {
   service: "financeiro",
   invoice: "financeiro",
   task: "produtividade",
+  google: "produtividade",
   project: "produtividade",
   delivery: "produtividade",
   management: "ia",
@@ -47,6 +48,7 @@ export const group: Record<AgendaEntry["kind"], keyof typeof categories> = {
   order: "negocios",
 };
 export const fields = [
+  "origem",
   "modulo",
   "categoria",
   "responsavel",
@@ -60,6 +62,7 @@ export type Field = (typeof fields)[number];
 export type Selection = Partial<Record<Field, string>>;
 export function values(e: AgendaEntry) {
   return {
+    origem: e.kind === "google" ? "Google Agenda" : "CRM",
     modulo: businessOrigin(e),
     categoria: group[e.kind],
     responsavel: e.owner,
@@ -69,6 +72,21 @@ export function values(e: AgendaEntry) {
     cliente: e.customer,
     execucao: e.automatic ? "Automática" : "Manual ou informativa",
   };
+}
+
+/** Bloqueios de dia inteiro precedem os itens sem horário. Não altere a ordem de empates do CRM. */
+export function mergeAgendaEntries(local: AgendaEntry[], google: AgendaEntry[]) {
+  if (!google.length) return local;
+  return [...local, ...google].sort((a, b) =>
+    a.day.localeCompare(b.day) ||
+    Number(!!b.allDay) - Number(!!a.allDay) ||
+    a.time.localeCompare(b.time)
+  );
+}
+
+export function displayAgendaTime(e: AgendaEntry) {
+  if (e.allDay) return "Dia inteiro";
+  return e.endTime && e.time ? e.time + " – " + e.endTime : e.time;
 }
 export function matches(e: AgendaEntry, s: Selection) {
   const v = values(e);

@@ -48,8 +48,23 @@ user:read:user            leer tu usuario
 
 ### Google Calendar + Meet (`google`)
 
-Cada cita crea un evento en tu calendario con su enlace de Meet. Su
-diferencial: la cita aparece donde ya miras tu día.
+Em **Configurações → Atendimento → Horários**, selecione o Google Calendar + Meet e conecte a
+conta da empresa. A Agenda e o Meu Dia consultam o calendário escolhido ao
+abrir a tela e enquanto ela estiver visível. Em **Agenda → Filtros → Origem**,
+selecione **Google Agenda** para mostrar apenas os eventos externos ou **CRM**
+para ocultá-los. Cada evento de dia inteiro aparece em todas as datas ocupadas.
+
+A opção **Visibilidade dos eventos externos** controla o que a equipe vê.
+O padrão mostra horários e disponibilidade. É possível ocultar os eventos
+ou incluir os títulos que o calendário marcou explicitamente como públicos.
+Perfis com escopo restrito veem apenas a disponibilidade. Descrições, convidados
+e links dos eventos externos ficam no Google.
+
+Edite no Google os compromissos criados lá e no CRM as reuniões criadas no CRM.
+O sistema exibe cada reunião vinculada uma única vez. Ocultar os eventos
+mantém a consulta de horários para reservas. Se o Google estiver indisponível,
+os compromissos locais continuam visíveis e a confirmação de novos horários
+depende de uma consulta bem-sucedida.
 
 **Qué necesitas**: un proyecto en Google Cloud **del propio negocio** con la
 API de Calendar activada, y de ahí *Client ID*, *Client Secret* y un *refresh

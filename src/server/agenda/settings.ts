@@ -5,6 +5,7 @@ import {
   DEFAULT_CONNECTOR,
   isConnectorId,
   type ConnectorId,
+  type GoogleVisibility,
 } from "@/lib/agenda-connectors";
 import {
   isValidInterval,
@@ -33,6 +34,7 @@ export const DEFAULT_WEEKLY_HOURS: WeeklyHours = {
 };
 
 export type CalendarSettings = {
+  googleVisibility?: GoogleVisibility;
   reminderMinutes?: number[];
   weeklyHours: WeeklyHours;
   slotMinutes: number;
@@ -48,6 +50,7 @@ export type CalendarSettings = {
 
 /** Lo que ve una instancia recién encendida: útil sin configurar nada. */
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
+  googleVisibility: "busy",
   reminderMinutes: [],
   weeklyHours: DEFAULT_WEEKLY_HOURS,
   slotMinutes: 30,
@@ -81,6 +84,7 @@ export async function getSettings(
   if (!row) return DEFAULT_CALENDAR_SETTINGS;
 
   return {
+    googleVisibility: row.googleVisibility === "public" || row.googleVisibility === "hidden" ? row.googleVisibility : "busy",
     reminderMinutes: row.reminderMinutes ?? [],
     weeklyHours: normalizeWeeklyHours(row.weeklyHours as WeeklyHours),
     slotMinutes: row.slotMinutes,
@@ -133,6 +137,7 @@ export async function upsertSettings(
   }
 
   const next: CalendarSettings = {
+    googleVisibility: input.googleVisibility ?? current.googleVisibility ?? "busy",
     reminderMinutes: input.reminderMinutes ?? current.reminderMinutes ?? [],
     weeklyHours: normalizeWeeklyHours(
       input.weeklyHours !== undefined ? input.weeklyHours : current.weeklyHours
@@ -166,6 +171,7 @@ export async function upsertSettings(
 
   const db = getDb();
   const values = {
+    googleVisibility: next.googleVisibility,
     reminderMinutes: next.reminderMinutes,
     weeklyHours: next.weeklyHours,
     slotMinutes: next.slotMinutes,
@@ -185,7 +191,7 @@ export async function upsertSettings(
     })
     .onConflictDoUpdate({
       target: schema.calendarSettings.organizationId,
-      set: { ...values, updatedAt: new Date() },
+      set: { ...values, googleVisibility: input.googleVisibility, updatedAt: new Date() },
     });
 
   return next;

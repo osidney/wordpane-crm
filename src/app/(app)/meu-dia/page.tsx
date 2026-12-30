@@ -49,7 +49,8 @@ import {
   type PlannedItem,
 } from "@/components/my-day/planning";
 import { CHANNEL_LABEL } from "@/lib/channels";
-import { DayList, PlanningMetric } from "@/components/my-day/plan-body";
+import { DayList, DayRefresh, PlanningMetric } from "@/components/my-day/plan-body";
+import { AgendaPanel } from "@/components/my-day/agenda-panel";
 import { DayAvatar, Section } from "@/components/my-day/section";
 import { DayNotifications } from "@/components/my-day/notifications";
 import { redirect } from "next/navigation";
@@ -65,6 +66,7 @@ import { listConversations } from "@/server/inbox/queries";
 import { teamDirectory } from "@/server/team/directory";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { agendaEntries } from "@/server/agenda/events";
+import { googleAgendaForRange } from "@/server/agenda/google-calendar";
 import { getSettings } from "@/server/agenda/settings";
 import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import { asaasEnabled } from "@/server/asaas/access";
@@ -98,7 +100,8 @@ export default async function MyDay({
   const billing = asaasEnabled() && canUseModule(s, "finance");
   const agenda = agendaEnabled() && canUseModule(s, "calendar");
   const now = new Date();
-  const { timezone } = await getSettings(org);
+  const settings = await getSettings(org);
+  const { timezone } = settings;
   const sql = getSql();
   function loadReturns(until?: Date) {
     if (!canUseModule(s!, "inbox")) return [];
@@ -128,6 +131,7 @@ export default async function MyDay({
               </Link>
             }
           />
+          <DayRefresh/>
           <ConversationReturns
             rows={returns.map(r => ({ ...r, due: Number(r.due) }))}
             timezone={timezone}
@@ -150,6 +154,9 @@ export default async function MyDay({
     ? zonedWallClockToUtc(addDaysISO(lastDay, 1), "00:00", timezone)!
     : end;
   const firstDay = horizon ? tomorrow : today;
+  const googleSchedule = agenda && settings.connector === "google" && settings.googleVisibility !== "hidden"
+    ? googleAgendaForRange(s, firstDay, lastDay, settings)
+    : null;
   const start = zonedWallClockToUtc(firstDay, "00:00", timezone)!;
   const historyStart = zonedWallClockToUtc(addDaysISO(today, -29), "00:00", timezone)!;
   const monthStart = zonedWallClockToUtc(today.slice(0,7)+"-01","00:00",timezone)!;
@@ -522,9 +529,8 @@ export default async function MyDay({
           </nav>
         </section>
         <div className={styles.dashboard}>
-          <DayList id="planejamento" title={teamView ? "Agenda da equipe" : "Minha agenda"} notice={agenda && <div className="flex flex-wrap gap-3"><Link className={styles.more} href={"/agenda?vista=programacao&data="+firstDay}>Programação</Link><Link className={styles.more} href={"/agenda?vista=dia&data=" + firstDay}>Abrir agenda <ArrowRight size={15}/></Link></div>} empty="Nenhum compromisso previsto para este período.">
-            {planningRows({ items: sortedPlanning, today, agenda })}
-          </DayList>
+          <AgendaPanel items={sortedPlanning} today={today} firstDay={firstDay} teamView={teamView}
+            agenda={agenda} source={googleSchedule} refreshReturns={!teamView && canUseModule(s, "inbox")} />
           {canUseModule(s,"inbox") && <InboxPhotos>
             <DayList id="conversas" title="Aguardando atendimento" icon={<MessagesSquare size={19}/>}
               notice={<Link href="/inbox" className={styles.more}>Abrir caixa <ArrowRight size={15}/></Link>}

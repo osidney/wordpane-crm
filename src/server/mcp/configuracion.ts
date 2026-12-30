@@ -304,6 +304,7 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
         maxDaysAhead: { type: "number", description: "Máximo de dias de antecedência para agendar" },
         timezone: { type: "string", description: "Fuso horário IANA, por exemplo America/Sao_Paulo" },
         connector: { type: "string", description: "Forma de acesso à reunião, por exemplo enlace-fijo. Consulte get_calendar_settings." },
+        googleVisibility: { type: "string", enum: ["busy", "public", "hidden"], description: "Visibilidade de eventos do Google. Somente horários (busy), incluir títulos públicos (public) ou ocultar eventos (hidden). Não afeta o cálculo de disponibilidade." },
         meetingLink: { type: ["string", "null"], description: "Link fixo da reunião (conector enlace-fijo)" },
       },
       additionalProperties: false,
@@ -313,7 +314,7 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
       handler: h(calendarSettings.PUT),
       method: "PUT",
       path: "/api/v1/calendar/settings",
-      body: solo(a, ["weeklyHours", "slotMinutes", "bufferMinutes", "minNoticeHours", "maxDaysAhead", "timezone", "connector", "meetingLink"]),
+      body: solo(a, ["weeklyHours", "slotMinutes", "bufferMinutes", "minNoticeHours", "maxDaysAhead", "timezone", "connector", "meetingLink", "googleVisibility"]),
     }),
   },
   {

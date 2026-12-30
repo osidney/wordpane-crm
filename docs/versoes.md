@@ -10,7 +10,7 @@ As versões [4.0.0](../CHANGELOG.md#400) e [4.7.0](../CHANGELOG.md#470) estão i
 
 | Publicação | Destaque | Notas por versão |
 |---|---|---|
-| [6.11.4](https://github.com/osidney/wordpane-crm/releases/tag/v6.11.4) | Validação de preços, continuidade do atendimento e diagnóstico das pausas da IA | [6.11.4](../CHANGELOG.md#6114) |
+| [6.11.5](https://github.com/osidney/wordpane-crm/releases/tag/v6.11.5) | Eventos externos do Google na Agenda e no Meu Dia, com controle de visibilidade, e correções dos agentes de IA | [6.11.5](../CHANGELOG.md#6115) · [6.11.4](../CHANGELOG.md#6114) |
 | [6.11.3](https://github.com/osidney/wordpane-crm/releases/tag/v6.11.3) | Menu Mais do Financeiro visível e clicável acima dos cartões no computador e no celular | [6.11.3](../CHANGELOG.md#6113) |
 | [6.11.2](https://github.com/osidney/wordpane-crm/releases/tag/v6.11.2) | Módulo de e-mail marketing com permissões próprias e cartão Serviços e negócios na conversa | [6.11.2](../CHANGELOG.md#6112) |
 | [6.11.1](https://github.com/osidney/wordpane-crm/releases/tag/v6.11.1) | Atalhos na conversa, pedidos, Financeiro, Asaas, IA, Prospecção e e-mail marketing | [6.11.1](../CHANGELOG.md#6111) · [6.11.0](../CHANGELOG.md#6110) · [6.10.1](../CHANGELOG.md#6101) · [6.10.0](../CHANGELOG.md#6100) · [6.9.0](../CHANGELOG.md#690) · [6.8.1](../CHANGELOG.md#681) · [6.8.0](../CHANGELOG.md#680) · [6.7.0](../CHANGELOG.md#670) |
