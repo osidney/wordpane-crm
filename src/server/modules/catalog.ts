@@ -12,7 +12,7 @@ export const catalog = {
   ...verticalCatalog,
   marketing: { name: "Inteligência de Marketing", description: "Crie e agende publicações em Redes sociais. Compare anúncios, tráfego, leads e vendas com IA." },
   commerce: { name: "Serviços e contratos", description: "Publique planos no portal, recolha aceites e acompanhe vigência, implantação e renovação." },
-  fiscal: { name: "Notas fiscais de serviço", description: "Configure o emissor e acompanhe as NFS-e pelo Asaas ou Notaas." },
+  fiscal: { name: "Notas fiscais de serviço", description: "Emita e acompanhe NFS-e pelo Emissor Nacional com certificado A1, pelo Asaas ou pelo Notaas." },
   sla: { name: "SLA e Tempo de Resposta", description: "Defina prazos, acompanhe conversas aguardando e meça a agilidade no atendimento." },
   followup: {name:"Follow-up", description:"Organize retornos de atendimento e cadências por etapa do funil."},
   shop_orders: { name: "Lojas integradas", description: "Consulte pedidos, pagamentos e rastreio na conversa com o cliente." },
@@ -141,7 +141,7 @@ export async function modulesFor(org: string) {
     email_marketing: row.installed.includes("email_marketing") && row.email_sending
       ? "Envio por SMTP habilitado"
       : "Envio por SMTP desabilitado",
-    marketing:"Mídia paga e tráfego orgânico · Proprietário", commerce:"Planos, contratos e renovação", fiscal:"Asaas e Notaas",
+    marketing:"Mídia paga e tráfego orgânico · Proprietário", commerce:"Planos, contratos e renovação", fiscal:"Emissor Nacional · Asaas · Notaas",
     proposals:"Catálogo, propostas e cobranças por aceite",
     tasks:"Planejamento e colaboração da equipe",
     prospecting:"Apify e abordagem comercial",

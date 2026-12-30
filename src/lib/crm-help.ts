@@ -387,7 +387,11 @@ export const topics = [
   topic(
     "/notas-fiscais",
     "Consultar notas de serviço",
-    "nfse nota fiscal emissão impostos notaas",
+    "nfse nota fiscal emissão impostos notaas certificado A1 DPS Emissor Nacional",
+    [
+      "Emissor Nacional",
+      "O proprietário configura o A1 em Mais opções → Configuração fiscal. Comece em homologação. Confira os dados e autorize uma nota de teste antes de ativar a produção.",
+    ],
     [
       "Notas fiscais",
       "Busque o cliente ou a cobrança e confira o provedor e a situação da nota.",

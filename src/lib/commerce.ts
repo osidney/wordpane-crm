@@ -52,7 +52,7 @@ export const planSchema = z
     mode: z.enum(["direct", "approval", "quote"]),
     templateId: line,
     fiscalCode: line,
-    fiscalProvider: z.enum(["asaas", "notaas"]),
+    fiscalProvider: z.enum(["asaas", "notaas", "nacional"]),
     fiscalDescription: line,
     fiscalRule: z.enum(["manual", "payment", "service"]),
     fiscalReview: z.boolean(),

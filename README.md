@@ -97,7 +97,7 @@ Em **Caixa de entrada → Equipe**, os usuários podem trocar mensagens privadas
 
 > Para experimentar a emissão, use o ambiente Sandbox do Asaas. Nesse modo, a cobrança é de teste e o envio por WhatsApp fica desativado.
 
-**Notas fiscais.** Configure os dados de emissão e acompanhe a situação dos documentos. Consulte os pré-requisitos e os ambientes no [guia de notas fiscais](docs/notas-fiscais.md).
+**Notas fiscais.** Emita NFS-e de serviço pelo Emissor Nacional com certificado A1, Asaas ou Notaas. Vincule cobranças e contratos, revise rascunhos e acompanhe a autorização. Consulte os pré-requisitos e os ambientes no [guia de notas fiscais](docs/notas-fiscais.md).
 
 ## Marketing e redes sociais
 

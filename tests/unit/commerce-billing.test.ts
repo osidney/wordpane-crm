@@ -158,6 +158,7 @@ it.runIf(process.env.COMMERCE_TEST_POSTGRES === "1")(
         ["commerce_contract", "0183_commerce"],
         ["fiscal_invoice", "0184_fiscal"],
         ["commerce_order", "0185_commerce_billing"],
+        ["fiscal_signer", "0263_nfse_nacional"],
       ] as const) {
         if (!(await db`select to_regclass(${table}) as name`)[0]?.name)
           await db.unsafe(readFileSync("drizzle/" + tag + ".sql", "utf8"));
@@ -184,6 +185,8 @@ it.runIf(process.env.COMMERCE_TEST_POSTGRES === "1")(
         value: 50,
         billingType: "PIX",
         dueDate: today,
+        paymentDate: today,
+        clientPaymentDate: "2021-01-04",
         externalReference: null,
       };
       const sent: Record<string, unknown>[] = [];
@@ -206,6 +209,8 @@ it.runIf(process.env.COMMERCE_TEST_POSTGRES === "1")(
       ]);
       await bill("org", "c", "production", true);
       expect(sent).toHaveLength(2);
+      expect((await db`select (first_paid_at at time zone 'America/Sao_Paulo')::date::text as paid
+        from commerce_bill where payment_id='pay' and organization_id='org'`)[0]?.paid).toBe("2021-01-04");
       expect(sent[1]).toMatchObject({ cycle: "MONTHLY", value: 50 });
       expect(await listBills("org", "p")).toHaveLength(2);
       expect(await listBills("org", "outro")).toHaveLength(0);

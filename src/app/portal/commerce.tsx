@@ -651,7 +651,7 @@ export async function Fiscal({
                   className="portal-inline"
                 >
                   <Download size={14} />
-                  PDF
+                  {row.pdfLabel ?? "PDF"}
                 </a>
               )}
               {row.xml && (

@@ -2577,3 +2577,39 @@ export const aiCenter = pgTable("ai_center", {
   revision: integer("revision").notNull().default(1),
   settings: jsonb("settings").notNull(),
 });
+
+// NFS-e Nacional. A tabela fiscal_invoice e seus documentos são lidos no
+// servidor por SQL parametrizado com escopo de organização (0184 e 0263).
+export const fiscalSigner = pgTable("fiscal_signer", {
+  organizationId: text("organization_id").primaryKey().references(() => organization.id,{ onDelete:"cascade" }),
+  cnpj: text("cnpj").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  expiresAt: timestamp("expires_at", {withTimezone:true}).notNull(),
+  credentialCipher: text("credential_cipher").notNull(),
+  credentialIv: text("credential_iv").notNull(),
+  credentialTag: text("credential_tag").notNull(),
+  tested: text("tested"),
+});
+
+export const fiscalDpsCounter = pgTable("fiscal_dps_counter", {
+  organizationId: text("organization_id").notNull().references(() => organization.id,{ onDelete:"cascade" }),
+  environment: text("environment").notNull(),
+  cnpj: text("cnpj").notNull(),
+  series: text("series").notNull(),
+  nextNumber: bigint("next_number",{mode:"bigint"}).notNull(),
+}, (t)=>[
+  primaryKey({columns:[t.organizationId,t.environment,t.cnpj,t.series]}),
+  check("fiscal_dps_counter_environment_check",sql`${t.environment} in ('sandbox','production')`),
+  check("fiscal_dps_counter_next_number_check",sql`${t.nextNumber} > 0`),
+]);
+
+export const fiscalAudit = pgTable("fiscal_audit", {
+  id: bigserial("id",{mode:"bigint"}).primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id,{ onDelete:"cascade" }),
+  invoiceId: uuid("invoice_id"),
+  actor: text("actor").notNull(),
+  action: text("action").notNull(),
+  environment: text("environment"),
+  state: text("state"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+},(t)=>[index("fiscal_audit_by_invoice").on(t.organizationId,t.invoiceId,t.createdAt.desc())]);

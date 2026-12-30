@@ -1,9 +1,10 @@
+import { nationalIssuer } from "./national-config";
 import { z } from "zod";
 import type { BillingDetails } from "@/lib/billing-profile";
 import { todayInBrazil } from "@/server/asaas/types";
 export class FiscalError extends Error {}
 export const environment = z.enum(["sandbox", "production"]);
-export const provider = z.enum(["asaas", "notaas"]);
+export const provider = z.enum(["asaas", "notaas", "nacional"]);
 export const taxFields = [
   "iss",
   "cofins",
@@ -12,15 +13,25 @@ export const taxFields = [
   "ir",
   "pis",
 ] as const;
-export const config = z.object({
-  environment,
-  provider,
-  automatic: z.boolean(),
-  code: z.string().trim().min(1).max(50),
-  service: z.string().trim().min(2).max(150),
-  useId: z.boolean(),
-  taxes: z.record(z.string().min(1).max(90), z.unknown()),
-});
+export const config = z
+  .object({
+    environment,
+    provider,
+    automatic: z.boolean(),
+    manualOnly: z.boolean().optional(),
+    national: nationalIssuer.optional(),
+    code: z.string().trim().min(1).max(50),
+    service: z.string().trim().min(2).max(150),
+    useId: z.boolean(),
+    taxes: z.record(z.string().min(1).max(90), z.unknown()),
+  })
+  .refine(
+    (c) =>
+      c.provider !== "nacional" ||
+      (c.national &&
+        /^\d{6}$/.test(c.code) &&
+        !(c.automatic && (c.manualOnly || c.environment !== "production"))),
+  );
 export type Config = z.infer<typeof config>;
 type Source = {
   id: string;
@@ -33,6 +44,8 @@ export function issueBody(
   row: Source,
   profile: BillingDetails | null,
 ) {
+  if (c.provider === "nacional")
+    throw new FiscalError("Use o conector do Emissor Nacional.");
   if (c.provider === "asaas") {
     if (!row.asaas_id || !/^(cus|pay)_[a-zA-Z0-9_-]+$/.test(row.asaas_id))
       throw new FiscalError(
@@ -120,6 +133,8 @@ export function result(
   c: Config,
   id?: string,
 ) {
+  if (c.provider === "nacional")
+    throw new FiscalError("Use o conector do Emissor Nacional.");
   const d = z.record(z.string(), z.unknown()).parse(data);
   if (
     c.provider === "notaas" &&
@@ -190,6 +205,8 @@ export async function request(
   remote?: string,
   payload?: unknown,
 ) {
+  if (c.provider === "nacional")
+    throw new FiscalError("Use o conector do Emissor Nacional.");
   const asaas = c.provider === "asaas";
   if (
     !asaas &&

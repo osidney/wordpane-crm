@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ChevronLeft, ChevronRight, CircleAlert, FileCheck2, Files,
+  ChevronLeft, ChevronRight, CircleAlert, Download, FileCheck2, Files,
   FileText, ListChecks, Search, Settings2, X,
 } from "lucide-react";
 import { buttonVariants, Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { PageControls } from "@/components/ui/page-controls";
 import { getSql } from "@/lib/db";
 import { labels } from "@/server/fiscal/service";
 import type { Config } from "@/server/fiscal/provider";
-import { money, Environment, Status } from "./invoice-parts";
+import { money, Environment, Status, providerName } from "./invoice-parts";
 import styles from "./fiscal.module.css";
 
 const size = 20;
@@ -25,20 +25,25 @@ type Scope = {
   org: string;
   env: Config["environment"];
   provider?: Config["provider"];
+  archived?: boolean;
+  local?: boolean;
   q: string;
   status: string;
   page: number;
 };
 
-export async function InvoiceHistory({ org, env, provider, q, status, page }: Scope) {
+export async function InvoiceHistory({ org, env, provider, q, status, page, archived = false, local = false }: Scope) {
   const pg = getSql();
   const [[stats], rows] = await Promise.all([
     pg`select count(*) as total,
           count(*) filter(where state='review') as review,
+          coalesce(sum(amount) filter(where state='review'),0) as review_value,
           count(*) filter(where state='issued') as issued,
+          coalesce(sum(amount) filter(where state='issued'),0) as issued_value,
+          coalesce(sum(amount) filter(where state in ('error','unknown')),0) as errors_value,
           count(*) filter(where state in ('error','unknown')) as errors
         from fiscal_invoice where organization_id=${org} and environment=${env}`,
-    pg`select f.id, f.title, f.number, f.state, f.amount, c.name,
+    pg`select f.id, f.title, f.number, f.state, f.amount, f.provider, c.name,
           to_char(f.created_at at time zone 'America/Sao_Paulo','DD/MM/YYYY') as dated,
           count(*) over() as matching
         from fiscal_invoice f
@@ -46,18 +51,23 @@ export async function InvoiceHistory({ org, env, provider, q, status, page }: Sc
         where f.organization_id=${org} and f.environment=${env}
           and (${status}='' or f.state=${status}
             or (${status}='pendencias' and f.state in ('error','unknown')))
-          and (${q}='' or concat_ws(' ',c.name,f.title,f.number,f.payment_ref,f.id) ilike ${"%" + q + "%"})
+          and (${q}='' or concat_ws(' ',c.name,f.title,f.number,f.payment_ref,f.id,f.remote_id,f.dps_id) ilike ${"%" + q + "%"})
         order by f.created_at desc,f.id limit ${size} offset ${(page - 1) * size}`,
   ]);
   const count = Number(rows[0]?.matching ?? 0);
   const pages = Math.ceil(count / size);
   const filtered = !!(q || status || page > 1);
+  const csv = new URLSearchParams({ environment: env });
+  if (q) csv.set("q", q);
+  if (status) csv.set("status", status);
+  const reset = archived ? "/notas-fiscais?environment=" + env : "/notas-fiscais";
   const link = (nextStatus: string, nextPage = 1, id?: string) => {
     const query = new URLSearchParams();
     if (q) query.set("q", q);
     if (nextStatus) query.set("status", nextStatus);
     if (nextPage > 1) query.set("p", String(nextPage));
     if (id) query.set("nota", id);
+    if (archived) query.set("environment", env);
     return "/notas-fiscais" + (query.size ? "?" + query : "");
   };
   return (
@@ -69,7 +79,11 @@ export async function InvoiceHistory({ org, env, provider, q, status, page }: Sc
             href={link(key)}
             aria-current={status === key ? "true" : undefined}
           >
-            <Metric icon={icon} tone={tone} label={title} value={stats?.[stat] ?? 0} />
+            <Metric icon={icon} tone={tone} label={title} value={stats?.[stat] ?? 0}>
+              <span className={styles.statAmount}>
+                {stat === "total" ? "Todas as situações" : money(Number(stats?.[stat + "_value"] ?? 0))}
+              </span>
+            </Metric>
           </Link>
         ))}
       </div>
@@ -83,15 +97,16 @@ export async function InvoiceHistory({ org, env, provider, q, status, page }: Sc
             <Environment env={env} provider={provider} />
           </div>
           <form key={q + "-" + status} className={styles.search} action="/notas-fiscais">
+            {archived && <input type="hidden" name="environment" value={env} />}
             <label className={styles.find}>
               <Search size={16} aria-hidden />
               <input
                 type="search"
                 name="q"
-                aria-label="Buscar por cliente, serviço, número ou referência"
+                aria-label="Buscar por cliente, serviço, número, referência, chave ou DPS"
                 defaultValue={q}
                 maxLength={100}
-                placeholder="Cliente, serviço ou número"
+                placeholder="Cliente, serviço, número ou chave"
               />
             </label>
             <select aria-label="Situação da nota" name="status" defaultValue={status}>
@@ -118,9 +133,19 @@ export async function InvoiceHistory({ org, env, provider, q, status, page }: Sc
             <span aria-current="page">{labels[status]}</span>
           )}
           {filtered && (
-            <Link href="/notas-fiscais" className={styles.clear}>
+            <Link href={reset}>
               <X size={14} aria-hidden /> Limpar filtros
             </Link>
+          )}
+          {!local && (
+            <Link className={styles.clear} href={"/notas-fiscais?environment=" + (env === "production" ? "sandbox" : "production")}>
+              Ver {env === "production" ? "homologação" : "produção"}
+            </Link>
+          )}
+          {count > 0 && (
+            <a className={local ? styles.clear : undefined} href={"/notas-fiscais/exportar?" + csv} download>
+              <Download size={15} aria-hidden /> Exportar CSV
+            </a>
           )}
         </nav>
         {!rows.length ? (
@@ -130,10 +155,11 @@ export async function InvoiceHistory({ org, env, provider, q, status, page }: Sc
             title={filtered ? "Nenhuma nota encontrada" : "Nenhuma nota neste ambiente"}
             description={filtered
               ? "Altere os filtros ou volte à primeira página para encontrar outras notas."
+              : archived ? "As notas deste ambiente aparecerão aqui."
               : provider
                 ? "Crie uma nota a partir de uma cobrança ou informe o cliente e o serviço."
                 : "Configure o emissor e os dados do serviço antes de criar a primeira nota."}
-            action={!filtered && !provider && (
+            action={!filtered && !archived && !provider && (
               <Link className={buttonVariants({ variant: "outline" })} href="/notas-fiscais?acao=configurar">
                 <Settings2 size={16} aria-hidden /> Configurar emissor
               </Link>
@@ -159,6 +185,7 @@ export async function InvoiceHistory({ org, env, provider, q, status, page }: Sc
                 </span>
                 <span className={styles.document}>
                   {r.number ? "NFS-e " + r.number : r.state === "review" ? "Rascunho" : "Sem número"}
+                  <small>{providerName[r.provider as Config["provider"]]}</small>
                 </span>
                 <span className={styles.date}>{r.dated}</span>
                 <Status state={r.state} />

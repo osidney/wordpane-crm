@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 6.12.0
+
+- O módulo opcional **Notas fiscais de serviço** ganhou o Emissor Nacional com certificado A1 da própria empresa. As integrações com Asaas e Notaas continuam disponíveis.
+- O proprietário cadastra o emitente, configura uma série de DPS e valida o serviço em homologação. O sistema exige uma nota de teste autorizada antes de liberar produção para essa configuração. O simulador local bloqueia certificados e envios reais.
+- Crie notas avulsas ou vinculadas a cobranças, escolha o modo dos contratos e acompanhe consultas, cancelamentos e substituições. Pagamentos antigos ou sem data confiável exigem revisão.
+- O histórico permite baixar o XML original, obter um resumo em PDF, exportar CSV e preparar uma resposta na Caixa de entrada. O cliente acessa as notas de produção pelo portal autorizado.
+- Aplique a migração 0263 com o aplicativo. Faça backup do banco e preserve a chave de criptografia da instalação. Confira abrangência e roteiro em [Notas fiscais](docs/notas-fiscais.md).
+
 ## 6.11.9
 
 - Na prospecção, uma pergunta como “Qual o valor?” após a apresentação de vários pacotes permite comparar os preços no WhatsApp e no Laboratório. O CRM confere o nome e o valor de cada pacote no catálogo atual.

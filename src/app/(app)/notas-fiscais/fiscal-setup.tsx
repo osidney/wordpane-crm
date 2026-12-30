@@ -1,32 +1,34 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, Calculator, Check, Settings2 } from "lucide-react";
+import { Building2, Calculator, Check, FileCheck2, Landmark, Settings2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Config } from "@/server/fiscal/provider";
 import { manage } from "./actions";
+import { NationalSettings, RemoveCertificate, type Certificate } from "./national-settings";
 import styles from "./fiscal.module.css";
 
 type SetupProps = {
-  config: (Config & { sandbox: boolean; production: boolean }) | null;
+  config: (Config & { sandbox: boolean; production: boolean; certificate?: Certificate | null }) | null;
+  owner?: boolean;
+  company?: { cnpj: string; name: string };
   fields: readonly string[];
   local: boolean;
   preparing: boolean;
 };
 
-export function FiscalSetup({ config, fields, local, preparing }: SetupProps) {
-  const [provider, setProvider] = useState(config?.provider ?? "asaas");
-  const [env, setEnv] = useState(local ? "sandbox" : config?.environment ?? "sandbox");
-  const asaas = provider === "asaas";
-  const saved = env === "sandbox" ? config?.sandbox : config?.production;
-  const taxes = config?.taxes ?? {};
-  const extras = Object.fromEntries(
-    Object.entries(taxes).filter(([key]) => key !== "retainIss" && !fields.includes(key)),
-  );
+const options = [
+  { value: "nacional", label: "Emissor Nacional", detail: "Certificado A1 da empresa", icon: ShieldCheck },
+  { value: "asaas", label: "Asaas", detail: "Conexão do Financeiro", icon: Landmark },
+  { value: "notaas", label: "Notaas", detail: "Chave do projeto", icon: FileCheck2 },
+] as const;
+
+export function FiscalSetup({ config, owner = false, fields, local, preparing, company }: SetupProps) {
+  const [provider, setProvider] = useState(config?.provider ?? (owner ? "nacional" : "asaas"));
+  const locked = !owner && config?.provider === "nacional";
+  const certificate = !local && owner ? config?.certificate : null;
   return (
-    <form action={manage} className={styles.stack}>
-      <input type="hidden" name="action" value="config" />
-      {preparing && <input type="hidden" name="prepare" value="nova" />}
+    <div className={styles.stack}>
       <div className={styles.heading}>
         <Settings2 aria-hidden size={21} />
         <div>
@@ -37,17 +39,57 @@ export function FiscalSetup({ config, fields, local, preparing }: SetupProps) {
         </div>
       </div>
       {local && <p className={styles.warning}>Ambiente de demonstração. Use dados fictícios. O envio ao emissor está bloqueado.</p>}
+      <div role="group" aria-label="Escolha do emissor" className={styles.emitters}>
+        {options.map(({ value, label, detail, icon: Icon }) => (
+          <button
+            key={value}
+            type="button"
+            disabled={locked || (value === "nacional" && !owner)}
+            aria-pressed={value === provider}
+            onClick={() => setProvider(value)}
+          >
+            <Icon size={20} aria-hidden />
+            <span>{label}<small>{value === "nacional" && !owner ? "Configuração pelo proprietário" : detail}</small></span>
+            {value === provider && <Check size={16} aria-hidden />}
+          </button>
+        ))}
+      </div>
+      {locked ? (
+        <p className={styles.warning}>Somente o proprietário pode alterar a configuração do Emissor Nacional ou trocar de emissor.</p>
+      ) : provider === "nacional" ? (
+        <NationalSettings
+          config={config?.provider === "nacional" ? config : null}
+          company={company}
+          certificate={certificate}
+          local={local}
+          preparing={preparing}
+        />
+      ) : (
+        <ExternalSettings key={provider} provider={provider} config={config} fields={fields} local={local} preparing={preparing} />
+      )}
+      {certificate && <RemoveCertificate certificate={certificate} />}
+    </div>
+  );
+}
+
+function ExternalSettings({ provider, config, fields, local, preparing }: SetupProps & { provider: "asaas" | "notaas" }) {
+  const current = config?.provider === provider ? config : null;
+  const [env, setEnv] = useState(local ? "sandbox" : current?.environment ?? "sandbox");
+  const asaas = provider === "asaas";
+  const saved = env === "sandbox" ? config?.sandbox : config?.production;
+  const taxes = current?.taxes ?? {};
+  const extras = Object.fromEntries(
+    Object.entries(taxes).filter(([key]) => key !== "retainIss" && !fields.includes(key)),
+  );
+  return (
+    <form action={manage} className={styles.stack}>
+      <input type="hidden" name="action" value="config" />
+      <input type="hidden" name="provider" value={provider} />
+      {preparing && <input type="hidden" name="prepare" value="nova" />}
       <section className={styles.panel}>
         <h3 className={styles.section}><Building2 size={18} aria-hidden /> Emissor e serviço</h3>
         <div className={styles.body}>
           <div className={styles.columns}>
-            <label>
-              Emissor
-              <select name="provider" value={provider} onChange={(e) => setProvider(e.target.value === "notaas" ? "notaas" : "asaas")}>
-                <option value="asaas">Asaas · conexão financeira</option>
-                <option value="notaas">Notaas · conexão independente</option>
-              </select>
-            </label>
             <label>
               Ambiente
               <select name="environment" value={env} onChange={(e) => setEnv(e.target.value === "production" && !local ? "production" : "sandbox")}>
@@ -73,15 +115,15 @@ export function FiscalSetup({ config, fields, local, preparing }: SetupProps) {
           <div className={styles.columns}>
             <label>
               Nome do serviço
-              <input required name="service" minLength={2} maxLength={150} defaultValue={config?.service} />
+              <input required name="service" minLength={2} maxLength={150} defaultValue={current?.service} />
             </label>
             <label>
               {asaas ? "Código ou ID do serviço municipal" : "Código nacional do serviço"}
-              <input required name="code" maxLength={50} defaultValue={config?.code} />
+              <input required name="code" maxLength={50} defaultValue={current?.code} />
             </label>
           </div>
           {asaas ? (
-            <label><input type="checkbox" name="useId" defaultChecked={config?.useId} /> Usar o ID da lista de serviços municipais do Asaas</label>
+            <label><input type="checkbox" name="useId" defaultChecked={current?.useId} /> Usar o ID da lista de serviços municipais do Asaas</label>
           ) : (
             <small>Informe o código nacional de seis dígitos. Os tributos seguem as regras do projeto no Notaas. A homologação apenas valida os dados.</small>
           )}
@@ -131,7 +173,7 @@ export function FiscalSetup({ config, fields, local, preparing }: SetupProps) {
       <section className={styles.panel}>
         <div className={styles.body}>
           <label>
-            <input type="checkbox" name="automatic" defaultChecked={config?.automatic} />
+            <input type="checkbox" name="automatic" defaultChecked={current?.automatic} />
             Emitir automaticamente após pagamento de contratos elegíveis
           </label>
           {!local && env === "production" && (

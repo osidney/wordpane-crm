@@ -3,24 +3,63 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowRight, Check, ClipboardCheck, ContactRound, FileCheck2,
-  FilePlus2, FileText, ReceiptText, Settings2,
+  ExternalLink, FilePlus2, FileText, History, ReceiptText, Settings2,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { getSql } from "@/lib/db";
+import { todayInBrazil } from "@/server/asaas/types";
 import { safeDocument, type Config } from "@/server/fiscal/provider";
-import { receivedCharges } from "@/server/fiscal/service";
+import { labels, receivedCharges } from "@/server/fiscal/service";
 import { manage } from "./actions";
-import { Environment, money, Status } from "./invoice-parts";
+import { Environment, money, providerName, Status } from "./invoice-parts";
+import { InvoiceShare } from "./invoice-share";
 import styles from "./fiscal.module.css";
 
 type FormScope = { org: string; local: boolean };
 
+type AuditItem = { id: string; action: string; state: string | null; dated: string };
+const actionLabels: Record<string, string> = {
+  manual: "Nota avulsa", charge: "Nota de cobrança", draft: "Rascunho",
+  verify: "Conferência local", issue: "Emissão", refresh: "Revisão",
+  status: "Consulta", cancel: "Cancelamento", replace: "Substituição", discard: "Descarte",
+};
+
+function InvoiceTimeline({ items }: { items: AuditItem[] }) {
+  return (
+    <details className={styles.technical}>
+      <summary>Histórico da nota</summary>
+      <ol className={styles.timeline}>
+        {items.map((item) => (
+          <li key={item.id}>
+            <History size={15} aria-hidden />
+            <span>{actionLabels[item.action] ?? "Atualização"}{item.state && labels[item.state] && " · " + labels[item.state]}</span>
+            <small>{item.dated}</small>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 export async function NewInvoice({ org, config, local }: FormScope & { config: Config }) {
   const env = config.environment;
-  const [contacts, charges] = await Promise.all([
+  const today = todayInBrazil();
+  const national = config.provider === "nacional";
+  const competence = national && (
+    <label>
+      Data de competência
+      <input type="date" name="competence" required max={today} defaultValue={today} />
+      <small>Informe a data de prestação do serviço.</small>
+    </label>
+  );
+  const [contacts, received] = await Promise.all([
     getSql()`select id,name from contact where organization_id=${org} and archived_at is null order by name limit 1000`,
     receivedCharges(org, env),
   ]);
+  const charges = received.filter((charge) => {
+    if (national) return (!charge.provider || charge.provider === config.provider) && (!charge.serviceCode || charge.serviceCode === config.code);
+    return charge.provider !== "nacional";
+  });
   const hidden = (
     <>
       <input type="hidden" name="environment" value={env} />
@@ -55,14 +94,18 @@ export async function NewInvoice({ org, config, local }: FormScope & { config: C
               </label>
               <label>
                 Descrição do serviço
-                <textarea name="description" rows={3} required minLength={2} maxLength={1500} />
+                <textarea name="description" rows={3} required minLength={2} maxLength={national ? 1000 : 1500} />
               </label>
-              <label>
-                Valor do serviço (R$)
-                <input type="number" inputMode="decimal" name="amount" required min="0.01" max="20000000" step="0.01" placeholder="0,00" />
-              </label>
+              <div className={styles.columns}>
+                <label>
+                  Valor do serviço (R$)
+                  <input type="number" inputMode="decimal" name="amount" required min="0.01" max="20000000" step="0.01" placeholder="0,00" />
+                </label>
+                {competence}
+              </div>
               <small>{config.provider === "asaas"
                 ? "O Asaas precisa de um pagador vinculado ao contato."
+                : national ? "Confira o nome, CPF ou CNPJ e endereço na ficha de faturamento do cliente antes de emitir."
                 : "Complete a ficha de faturamento do contato para emitir pelo Notaas."}</small>
               <div className={styles.actions}>
                 <Button><Check size={16} aria-hidden /> Criar para revisão</Button>
@@ -86,6 +129,7 @@ export async function NewInvoice({ org, config, local }: FormScope & { config: C
                     ))}
                   </select>
                 </label>
+                {competence}
                 <div className={styles.actions}><Button variant="outline">Vincular cobrança</Button></div>
               </form>
             </section>
@@ -96,13 +140,18 @@ export async function NewInvoice({ org, config, local }: FormScope & { config: C
           <div className={styles.body}>
             <dl className={styles.data}>
               <div><dt>Documento</dt><dd>NFS-e</dd></div>
-              <div><dt>Emissor</dt><dd>{config.provider === "asaas" ? "Asaas" : "Notaas"}</dd></div>
+              <div><dt>Emissor</dt><dd>{providerName[config.provider]}</dd></div>
               <div><dt>Ambiente</dt><dd><Environment env={env} /></dd></div>
               <div><dt>Serviço padrão</dt><dd>{config.service}</dd></div>
+              {national && <div><dt>Código nacional</dt><dd>{config.code}</dd></div>}
             </dl>
             <p className={styles.success}>{local
               ? "Ambiente de demonstração. O envio ao emissor está bloqueado."
+              : national && env === "sandbox" ? "A nota será criada para revisão. Confirme a emissão em homologação para testar o certificado, sem valor fiscal."
               : "A nota ficará em revisão até a confirmação da emissão."}</p>
+            {received.length > charges.length && (
+              <small>Algumas cobranças estão vinculadas a contratos com outro emissor ou código de serviço. Confira a configuração fiscal desses contratos.</small>
+            )}
           </div>
         </section>
       </div>
@@ -110,16 +159,45 @@ export async function NewInvoice({ org, config, local }: FormScope & { config: C
   );
 }
 
-export async function InvoiceDetails({ org, env, id, local }: FormScope & {
+export async function InvoiceDetails({ org, env, id, local, blocked = false, archived = false, contacts, inbox, active }: FormScope & {
   env: Config["environment"];
   id: string;
+  blocked?: boolean;
+  archived?: boolean;
+  active?: Config;
+  contacts?: boolean;
+  inbox?: boolean;
 }) {
   const [r] = await getSql()`
-    select f.*,c.name,to_char(f.created_at at time zone 'America/Sao_Paulo','DD/MM/YYYY') as dated
+    select f.id,f.title,f.number,f.amount,f.config,f.state,f.reason,f.provider,f.remote_id,f.contact_id,
+      f.contract_id,f.payment_ref,f.pdf,f.xml,f.dps_id,f.replaces_id,f.replacement_reason,
+      sub.id as replacement_id,sub.state as replacement_state,
+      (select json_agg(entry) from (
+        select a.id::text, a.action, a.state,
+          to_char(a.created_at at time zone 'UTC' at time zone 'America/Sao_Paulo','DD/MM/YYYY HH24:MI') as dated
+        from fiscal_audit a
+        where a.organization_id=f.organization_id and a.invoice_id=f.id and a.environment=f.environment
+        order by a.id desc limit 30
+      ) entry) as timeline,
+      to_char(f.competence,'DD/MM/YYYY') as competence,
+      c.name, c.channel='whatsapp' and c.archived_at is null and c.wa_identity not like '%@g.us' as whatsapp,
+      to_char(f.created_at at time zone 'America/Sao_Paulo','DD/MM/YYYY') as dated
     from fiscal_invoice f
     join contact c on c.organization_id=f.organization_id and c.id=f.contact_id
+    left join fiscal_invoice sub on sub.organization_id=f.organization_id and sub.environment=f.environment
+      and sub.replaces_id=f.id and sub.state not in ('cancelled','discarded')
     where f.organization_id=${org} and f.environment=${env} and f.id=${id}::uuid`;
   if (!r) notFound();
+  const national = r.provider === "nacional";
+  const inactive = active && (active.provider !== r.provider || (national && active.national?.cnpj !== r.config.national?.cnpj));
+  const canSend = !local && !archived && !inactive && !(national && blocked);
+  const link = (noteId: string) => "/notas-fiscais?nota=" + noteId + (archived ? "&environment=" + env : "");
+  const canCheck = national ? !!r.dps_id && ["issued", "cancelling", "unknown"].includes(r.state) : !!r.remote_id;
+  const canCorrect = national && r.state === "error" && !r.remote_id;
+  const original = r.replaces_id;
+  const consultation = national && !local && env === "production" && r.state === "issued" && /^\d{50}$/.test(r.remote_id)
+    ? "https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=" + r.remote_id
+    : null;
   return (
     <>
       <div className={styles.heading}>
@@ -135,11 +213,28 @@ export async function InvoiceDetails({ org, env, id, local }: FormScope & {
           <h3 className={styles.section}><FileText size={18} aria-hidden /> Dados do serviço</h3>
           <div className={styles.body}>
             <dl className={styles.data}>
-              <div><dt>Tomador</dt><dd>{r.name}</dd></div>
+              <div><dt>Tomador</dt><dd>
+                {contacts && r.contact_id ? (
+                  <Link className={styles.inlineLink} href={"/contacts?contato=" + encodeURIComponent(r.contact_id)}>{r.name}</Link>
+                ) : r.name}
+              </dd></div>
               <div><dt>Descrição</dt><dd>{r.title}</dd></div>
+              {r.competence && <div><dt>Competência</dt><dd>{r.competence}</dd></div>}
               <div><dt>Criação</dt><dd>{r.dated}</dd></div>
               <div><dt>Valor do serviço</dt><dd>{money(r.amount)}</dd></div>
             </dl>
+            {original && (
+              <div className={styles.technical}>
+                <Link href={link(original)} className={styles.configure}>Ver nota original <ArrowRight size={15} aria-hidden /></Link>
+                <p>{r.replacement_reason}</p>
+              </div>
+            )}
+            {r.replacement_id && (
+              <div className={styles.technical}>
+                <Link href={link(r.replacement_id)} className={styles.configure}>Ver substituição <ArrowRight size={15} aria-hidden /></Link>
+                <p>{labels[r.replacement_state]}</p>
+              </div>
+            )}
             <details className={styles.technical}>
               <summary>Dados técnicos</summary>
               <dl className={styles.data}>
@@ -147,14 +242,15 @@ export async function InvoiceDetails({ org, env, id, local }: FormScope & {
                 <div><dt>Referência</dt><dd>{r.id}</dd></div>
                 <div><dt>Origem</dt><dd>{r.payment_ref}</dd></div>
                 {r.contract_id && <div><dt>Contrato</dt><dd>{r.contract_id}</dd></div>}
-                {r.remote_id && <div><dt>Emissor</dt><dd>{r.remote_id}</dd></div>}
+                {r.dps_id && <div><dt>Identificação da DPS</dt><dd>{r.dps_id}</dd></div>}
+                {r.remote_id && <div><dt>{national ? "Chave de acesso" : "Emissor"}</dt><dd>{r.remote_id}</dd></div>}
               </dl>
             </details>
-            {r.remote_id && (
-              <div className={styles.actions}>
+            {r.remote_id && (!national || ["issued", "cancelled", "replaced", "cancelling"].includes(r.state)) && (
+              <div className={styles.row}>
                 {(["pdf", "xml"] as const).map((format) => {
-                  const url = safeDocument(r[format]);
-                  return (url || r.provider === "notaas") && (
+                  const url = national ? null : safeDocument(r[format]);
+                  return (url || r.provider === "notaas" || national) && (
                     <a
                       key={format}
                       className={buttonVariants({ variant: "outline" })}
@@ -162,52 +258,112 @@ export async function InvoiceDetails({ org, env, id, local }: FormScope & {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Abrir {format.toUpperCase()}
+                      {national && format === "pdf" ? "Resumo em PDF" : "Abrir " + format.toUpperCase()}
                     </a>
                   );
                 })}
               </div>
             )}
+            {consultation && (
+              <>
+                <a className={styles.configure} href={consultation} target="_blank" rel="noopener noreferrer">
+                  Consultar DANFSe oficial <ExternalLink size={15} aria-hidden />
+                </a>
+                <InvoiceShare
+                  environment={env} provider={r.provider} state={r.state} number={r.number}
+                  accessKey={r.remote_id} local={local}
+                  contactId={inbox && r.whatsapp && !archived ? r.contact_id : undefined}
+                />
+              </>
+            )}
+            {r.timeline?.length > 0 && <InvoiceTimeline items={r.timeline} />}
           </div>
         </section>
         <section className={styles.panel}>
           <h3 className={styles.section}><Settings2 size={18} aria-hidden /> Emissão</h3>
           <div className={styles.body}>
             <dl className={styles.data}>
-              <div><dt>Emissor</dt><dd>{r.provider === "asaas" ? "Asaas" : "Notaas"}</dd></div>
+              <div><dt>Emissor</dt><dd>{providerName[r.provider as Config["provider"]]}</dd></div>
               <div><dt>Ambiente</dt><dd><Environment env={env} /></dd></div>
+              {national && <div><dt>Código nacional</dt><dd>{r.config.code}</dd></div>}
+              {national && r.config.national && (
+                <>
+                  <div><dt>CNPJ prestador</dt><dd>{r.config.national.cnpj}</dd></div>
+                  <div><dt>Série da DPS</dt><dd>{r.config.national.series}</dd></div>
+                </>
+              )}
             </dl>
             {r.reason && <p className={styles.warning}>{r.reason}</p>}
-            <form action={manage} className={styles.stack}>
+            {inactive && !archived && <p className={styles.warning}>A nota pertence a outro emissor ou prestador. Confira a configuração fiscal antes de operar.</p>}
+            {national && r.state === "unknown" && <p className={styles.warning}>A autorização está indefinida. Consulte a situação da DPS antes de criar uma nova nota para este serviço.</p>}
+            {local && <p className={styles.warning}>Demonstração local. O envio ao emissor está bloqueado.</p>}
+            {!archived && <form action={manage} className={styles.stack}>
               <input type="hidden" name="id" value={r.id} />
-              {r.state === "review" && (
+              {!inactive && (r.state === "review" || canCorrect) && (
                 <>
                   <div className={styles.row}>
-                    <Button formNoValidate variant="outline" name="action" value="verify">Conferir dados locais</Button>
-                    <Button formNoValidate variant="outline" name="action" value="refresh">Aplicar configuração atual</Button>
+                    {!canCorrect && <Button formNoValidate variant="outline" name="action" value="verify">Conferir dados locais</Button>}
+                    <Button formNoValidate variant="outline" name="action" value="refresh">{canCorrect ? "Reabrir com a configuração atual" : "Aplicar configuração atual"}</Button>
                   </div>
-                  {!local && (
+                  {canSend && !canCorrect && (
                     <>
                       <label>
                         <input name="confirm" type="checkbox" required />
-                        Confirmo a emissão em {env === "sandbox" ? "homologação" : "produção"}.
+                        {original ? "Confirmo a substituição da nota original" : "Confirmo a emissão"} em {env === "sandbox" ? "homologação, sem valor fiscal" : "produção"}.
                       </label>
                       <div className={styles.actions}>
                         <Button name="action" value="issue">
-                          {env === "sandbox" && r.provider === "notaas" ? "Validar no Notaas" : "Solicitar emissão"}
+                          {env === "sandbox" && r.provider === "notaas" ? "Validar no Notaas" : national && env === "sandbox" ? "Emitir em homologação" : "Solicitar emissão"}
                         </Button>
                       </div>
                     </>
                   )}
                 </>
               )}
-              {r.remote_id && (
+              {canSend && canCheck && (
                 <div className={styles.row}>
                   <Button name="action" value="status" formNoValidate variant="outline">Consultar situação</Button>
                 </div>
               )}
-            </form>
-            {!local && r.state === "issued" && (
+            </form>}
+            {!archived && national && original && (r.state === "review" || canCorrect) && (
+              <details className={styles.technical}>
+                <summary>Descartar substituição</summary>
+                <form action={manage} className={styles.stack}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <label><input type="checkbox" required name="confirm" /> Confirmo o descarte do rascunho. A nota original será mantida.</label>
+                  <div className={styles.actions}>
+                    <Button variant="destructive" name="action" value="discard">Descartar substituição</Button>
+                  </div>
+                </form>
+              </details>
+            )}
+            {canSend && national && !original && r.state === "issued" && !r.replacement_id && (
+              <details className={styles.technical}>
+                <summary>Preparar substituição</summary>
+                <form action={manage} className={styles.stack}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <small>O cliente, a competência e o código de serviço serão mantidos. A nota original fica bloqueada para cancelamento enquanto a substituição estiver pendente.</small>
+                  <label>
+                    Descrição corrigida
+                    <textarea name="description" rows={3} required minLength={2} maxLength={1000} defaultValue={r.title} />
+                  </label>
+                  <label>
+                    Valor corrigido (R$)
+                    <input type="number" inputMode="decimal" name="amount" required min="0.01" max="20000000" step="0.01" defaultValue={(r.amount / 100).toFixed(2)} />
+                  </label>
+                  <label>
+                    Motivo da substituição
+                    <textarea name="reason" rows={2} required minLength={15} maxLength={255} />
+                  </label>
+                  <label><input type="checkbox" required name="confirm" /> Confirmo a criação da substituição para revisão.</label>
+                  <div className={styles.actions}>
+                    <Button name="action" value="replace">Criar rascunho de substituição</Button>
+                  </div>
+                </form>
+              </details>
+            )}
+            {canSend && r.state === "issued" && !r.replacement_id && (
               <details className={styles.technical}>
                 <summary>Cancelar nota fiscal</summary>
                 <form action={manage} className={styles.stack}>

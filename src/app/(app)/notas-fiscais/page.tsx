@@ -6,6 +6,8 @@ import { FinanceHeader } from "@/components/asaas/finance-header";
 import { buttonVariants } from "@/components/ui/button";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { getSessionOrNull } from "@/lib/auth/session";
+import { normalizeLookupCode, validCnpj } from "@/lib/contact-lookup";
+import { readPreference } from "@/server/settings/center";
 import { asaasEnabled } from "@/server/asaas/access";
 import { commerceAdmin, fiscalEnabled } from "@/server/commerce-access";
 import { labels, settings } from "@/server/fiscal/service";
@@ -19,6 +21,7 @@ export const dynamic = "force-dynamic";
 
 const feedback: Record<string, string> = {
   salvo: "Configuração salva.",
+  removido: "Certificado removido.",
   rascunho: "Nota criada para revisão. Confira os dados antes de emitir.",
   verificado: "Dados locais conferidos. A autorização depende do emissor.",
   processado: "Histórico atualizado. Confira a situação da nota.",
@@ -35,6 +38,7 @@ export default async function Page({
     p?: string;
     acao?: string;
     nota?: string;
+    environment?: string;
   }>;
 }) {
   const viewer = await getSessionOrNull();
@@ -42,7 +46,7 @@ export default async function Page({
   const org = viewer.organizationId;
   if (!commerceAdmin(viewer) || !(await fiscalEnabled(org))) notFound();
   const params = await searchParams;
-  const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const q = typeof params.q === "string" ? params.q.replaceAll("\0", "").trim().slice(0, 100) : "";
   const status =
     typeof params.status === "string" &&
     (params.status === "pendencias" || Object.hasOwn(labels, params.status))
@@ -53,16 +57,32 @@ export default async function Page({
   if (q) current.set("q", q);
   if (status) current.set("status", status);
   if (page > 1) current.set("p", String(page));
-  const back = "/notas-fiscais" + (current.size ? "?" + current : "");
   const c = await settings(org);
-  const env = c?.environment ?? "sandbox";
   const local = process.env.WORDPANE_LOCAL_SIMULATOR === "1";
   const note = z.uuid().safeParse(params.nota);
   if (params.nota && !note.success) notFound();
   const setup = params.acao === "configurar";
   const create = params.acao === "nova";
+  const activeEnv = local ? "sandbox" : c?.environment ?? "sandbox";
+  const env = !local && !setup && !create && (params.environment === "production" || params.environment === "sandbox")
+    ? params.environment : activeEnv;
+  const archived = env !== activeEnv;
+  if (archived) current.set("environment", env);
+  const back = "/notas-fiscais" + (current.size ? "?" + current : "");
   const history = !setup && !create && !note.success;
   const finance = asaasEnabled() && canUseModule(viewer, "finance");
+  const owner = viewer.role === "owner";
+  const configure = setup || (create && (!c || (local && c.environment !== "sandbox")));
+  const company = owner && configure && !local ? (await readPreference(org, "company")).data : null;
+  const profile = company?.section === "company" ? company.value : null;
+  const cnpj = profile ? normalizeLookupCode("cnpj", profile.document) : "";
+  const suggested = profile && /^\d{14}$/.test(cnpj) && validCnpj(cnpj)
+    ? { cnpj, name: profile.legal || profile.trade }
+    : undefined;
+  const certificate = c?.certificate;
+  const days = certificate?.days ?? 0;
+  const blocked = !local && days <= 0;
+  const national = c?.provider === "nacional";
   return (
     <div className={styles.page}>
       <div className={styles.stack}>
@@ -73,7 +93,11 @@ export default async function Page({
           fiscal
           reminders={finance}
           actions={
-            history ? (
+            history && archived ? (
+              <Link className={buttonVariants({ variant: "outline" })} href="/notas-fiscais">
+                <ArrowLeft size={16} aria-hidden /> Ambiente ativo
+              </Link>
+            ) : history ? (
               <Link
                 className={buttonVariants()}
                 href={back + (current.size ? "&" : "?") + "acao=nova"}
@@ -94,9 +118,34 @@ export default async function Page({
         ) : params.ok && Object.hasOwn(feedback, params.ok) ? (
           <p role="status" className={styles.success}>{feedback[params.ok]}</p>
         ) : null}
-        {setup || (create && !c) ? (
+        {archived && (
+          <p className={styles.warning}>
+            Histórico de {env === "production" ? "produção" : "homologação"} em modo de leitura. Para criar e alterar notas, volte ao ambiente ativo.
+            <Link className={styles.inlineLink} href="/notas-fiscais">Voltar ao ambiente ativo</Link>
+          </p>
+        )}
+        {national && !archived && !configure && !local && (days <= 30 || env === "sandbox") && (
+          <div className={days <= 30 ? styles.warning : styles.success}>
+            {blocked ? "Certificado A1 ausente ou vencido. O proprietário precisa configurar um certificado válido para voltar a emitir."
+              : days <= 30 ? "O certificado A1 vence em " + days + (days === 1 ? " dia." : " dias.") + " Programe a renovação."
+              : certificate?.tested ? "Homologação concluída. O proprietário já pode habilitar a produção."
+              : "Ambiente de homologação. Crie uma nota de teste e solicite a emissão para validar a configuração."}
+            {owner && <Link href="/notas-fiscais?acao=configurar" className={styles.inlineLink}>Configurar emissor</Link>}
+          </div>
+        )}
+        {configure ? (
           <FiscalSetup
-            config={c}
+            config={c && {
+              provider: c.provider, service: c.service, environment: c.environment,
+              code: c.code, taxes: c.taxes, useId: c.useId, automatic: c.automatic,
+              manualOnly: c.manualOnly, national: owner ? c.national : undefined,
+              sandbox: c.sandbox, production: c.production,
+              certificate: owner && !local && certificate ? {
+                cnpj: certificate.cnpj, expiresAt: certificate.expiresAt, tested: certificate.tested, days,
+              } : null,
+            }}
+            owner={owner}
+            company={suggested}
             local={local}
             fields={taxFields}
             preparing={create}
@@ -104,12 +153,17 @@ export default async function Page({
         ) : create && c ? (
           <NewInvoice org={org} config={c} local={local} />
         ) : note.success ? (
-          <InvoiceDetails org={org} env={env} id={note.data} local={local} />
+          <InvoiceDetails
+            org={org} env={env} id={note.data} local={local} blocked={blocked} archived={archived}
+            active={c ?? undefined} inbox={canUseModule(viewer, "inbox", true)} contacts={canUseModule(viewer, "contacts")}
+          />
         ) : (
           <InvoiceHistory
             org={org}
             env={env}
-            provider={c?.provider}
+            provider={archived ? undefined : c?.provider}
+            archived={archived}
+            local={local}
             q={q}
             status={status}
             page={page}

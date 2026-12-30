@@ -27,6 +27,7 @@ import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 import { canManageModules, modulesFor } from "@/server/modules/catalog";
+import { commerceAdmin } from "@/server/commerce-access";
 import { UazapiSettings } from "@/components/settings/uazapi-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ProspectingSettings } from "@/components/prospecting/settings";
@@ -143,11 +144,29 @@ export default async function ModulePage({
               <p className="text-sm text-text-2">Desativar interrompe análises e sincronizações, revoga os links compartilhados e remove as credenciais locais. Os relatórios são preservados.</p>
               <form action={deactivateModule.bind(null,"marketing")}><Button variant="outline">Desativar módulo</Button></form>
             </section>
-          ) : selected.id === "commerce" || selected.id === "fiscal" ? (
+          ) : selected.id === "fiscal" ? (
             <section className="space-y-4 rounded-2xl border bg-card p-5">
-              <div className="flex flex-wrap gap-2">{selected.id==="commerce" ? <>
+              <h2 className="font-semibold">Configurar a emissão de NFS-e</h2>
+              <p className="max-w-prose text-sm text-text-2">
+                Para usar o Emissor Nacional, o proprietário cadastra o certificado A1 e os dados do serviço.
+                Depois da autorização de uma nota em homologação, ele pode habilitar a produção.
+              </p>
+              {commerceAdmin(s) ? (
+                <div className="flex flex-wrap gap-2">
+                  <Link className={buttonVariants()} href="/notas-fiscais?acao=configurar">Configurar notas fiscais</Link>
+                  <Link className={buttonVariants({ variant: "outline" })} href="/notas-fiscais">Histórico de notas</Link>
+                </div>
+              ) : <p className="text-sm text-text-2">Peça ao proprietário acesso administrativo ao Financeiro e às Configurações.</p>}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <p className="text-sm text-text-2">Desativar o módulo interrompe novas emissões e preserva o histórico.</p>
+                <form action={deactivateModule.bind(null, "fiscal")}><Button variant="outline">Desativar módulo</Button></form>
+              </div>
+            </section>
+          ) : selected.id === "commerce" ? (
+            <section className="space-y-4 rounded-2xl border bg-card p-5">
+              <div className="flex flex-wrap gap-2">
               <Link href="/servicos" className={buttonVariants()}>Serviços e planos</Link>
-              <Link href="/contratos" className={buttonVariants({variant:"outline"})}>Contratos</Link></>:<Link className={buttonVariants()} href="/notas-fiscais?acao=configurar">Configurar notas fiscais</Link>}</div>
+              <Link href="/contratos" className={buttonVariants({variant:"outline"})}>Contratos</Link></div>
               <p className="text-sm text-text-2">Desativar preserva o histórico. Assinaturas no provedor continuam em vigor e precisam ser administradas separadamente.</p>
               <form action={deactivateModule.bind(null,selected.id)}><Button variant="outline">Desativar módulo</Button></form>
             </section>

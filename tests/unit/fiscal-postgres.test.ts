@@ -5,6 +5,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import postgres from "postgres";
 import { it, expect, vi } from "vitest";
 import {
+  draft,
+  settings,
   saveSettings,
   receivedCharges,
   fiscalDocument,
@@ -15,6 +17,13 @@ import {
 } from "@/server/fiscal/service";
 import type { Config } from "@/server/fiscal/provider";
 
+import {
+  removeCertificate,
+  saveNational,
+} from "@/server/fiscal/national-settings";
+import { reviseDraft } from "@/server/fiscal/drafts";
+import * as sefin from "@/server/fiscal/sefin";
+import { sealA1 } from "@/server/fiscal/a1";
 let db: ReturnType<typeof postgres>;
 vi.mock("@/lib/db", () => ({ getSql: () => db }));
 vi.mock("@/lib/env", () => ({
@@ -30,7 +39,16 @@ vi.mock("@/server/asaas/access", () => ({
 }));
 vi.mock("@/server/asaas/profile", () => ({
   checkContact: async () => {},
-  readProfile: async () => null,
+  readProfile: async () => ({
+    cpfCnpj: "52998224725",
+    name: "Nome teste",
+    province: "Centro",
+    city: "São Paulo",
+    state: "SP",
+    postalCode: "01001000",
+    address: "Praça da Sé",
+    addressNumber: "1",
+  }),
 }));
 
 it.runIf(process.env.FISCAL_TEST_POSTGRES === "1")(
@@ -79,6 +97,7 @@ it.runIf(process.env.FISCAL_TEST_POSTGRES === "1")(
       await db.unsafe(readFileSync("drizzle/0184_fiscal.sql", "utf8"));
       await db.unsafe(`
       alter table contact add organization_id text default 'a',add name text default 'Teste', add archived_at timestamp;
+      create table settings_module(organization_id text,module text); insert into settings_module values('a','fiscal');
       create table conversation(id text,organization_id text,contact_id text,is_test boolean);
       create table asaas_charge(id text,organization_id text,conversation_id text,description text,amount_cents int,provider_id text,environment text,due_date text,create_state text,payment_status text);
       create table commerce_contract(id text,organization_id text,contact_id text,state text,snapshot jsonb,unique(organization_id,id));
@@ -87,6 +106,7 @@ it.runIf(process.env.FISCAL_TEST_POSTGRES === "1")(
       await db.unsafe(
         readFileSync("drizzle/0185_commerce_billing.sql", "utf8"),
       );
+      await db.unsafe(readFileSync("drizzle/0263_nfse_nacional.sql", "utf8"));
       await db.unsafe(`insert into commerce_order(id,organization_id,contract_id,environment,part,recurring,amount,due,state)
       values('o','a','ct','production','service',true,9000,current_date,'ready');
       insert into commerce_bill(organization_id,environment,order_id,payment_id,amount,due,status) select 'a','production','o','pay_'||n,9000,current_date,'RECEIVED' from generate_series(1,3) n;
@@ -203,7 +223,9 @@ it.runIf(process.env.FISCAL_TEST_POSTGRES === "1")(
       expect(await (await fiscalDocument("a", query, "c")).text()).toBe(
         "<nfse/>",
       );
+      await testNational();
     } finally {
+      vi.restoreAllMocks();
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
       await db?.end();
@@ -212,3 +234,223 @@ it.runIf(process.env.FISCAL_TEST_POSTGRES === "1")(
   },
   60000,
 );
+
+async function testNational() {
+  const actor = "admin-id";
+  const national = {
+    cnpj: "11222333000181",
+    municipality: "3550308",
+    series: "00001",
+    regime: "mei" as const,
+  };
+  const cfg: Config = {
+    environment: "sandbox",
+    provider: "nacional",
+    national,
+    code: "010701",
+    service: "Suporte",
+    taxes: {},
+    automatic: false,
+    useId: false,
+  };
+  const live: Config = { ...cfg, environment: "production", automatic: true };
+  const form = new FormData();
+  form.set("confirm", "on");
+  const [issue, status, cancel] = [
+    vi.spyOn(sefin, "issueSefin"),
+    vi.spyOn(sefin, "querySefin"),
+    vi.spyOn(sefin, "cancelSefin"),
+  ];
+  const request = {
+    environment: cfg.environment,
+    contactId: "c",
+    paymentId: "manual:test",
+    description: "Suporte",
+    amount: 5000,
+  };
+  vi.stubEnv("WORDPANE_LOCAL_SIMULATOR", "1");
+  await saveNational("a", cfg, form, actor);
+  const demo = (await draft("a", request, cfg, actor))!;
+  await operate("a", demo.id, "verify", undefined, actor);
+  await expect(
+    operate("a", demo.id, "issue", undefined, actor),
+  ).rejects.toThrow(/simulador/);
+  await expect(saveNational("a", live, form, actor)).rejects.toThrow(
+    /simulador/,
+  );
+  expect(issue).not.toHaveBeenCalled();
+  vi.stubEnv("WORDPANE_LOCAL_SIMULATOR", "0");
+  await expect(saveNational("a", cfg, form, actor)).rejects.toThrow(/A1/);
+  const a1 = {
+    cnpj: national.cnpj,
+    key: "synthetic-key",
+    cert: "synthetic-cert",
+    expiresAt: new Date(Date.now() + 86400000).toISOString(),
+    fingerprint: "test",
+  };
+  const s = sealA1("a", a1);
+  await db`insert into fiscal_signer(organization_id,cnpj,credential_cipher,credential_iv,credential_tag,expires_at,fingerprint)
+    values('a',${a1.cnpj},${s.cipher},${s.iv},${s.tag},${a1.expiresAt},${a1.fingerprint})`;
+  await saveNational("a", cfg, form, actor);
+  await expect(saveNational("a", live, form, actor)).rejects.toThrow(
+    /homologação/,
+  );
+  await expect(
+    saveSettings("a", { ...cfg, provider: "notaas" }, "key"),
+  ).rejects.toThrow(/proprietário/);
+  const key = (num: string) =>
+    "355030802" + national.cnpj + num.padStart(13, "0") + "0".repeat(14);
+  const ok = (num: string, env = 1) => ({
+    state: "issued" as const,
+    remote: key(num),
+    number: num,
+    reason: null,
+    xml:
+      '<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS' +
+      key(num) +
+      '"><cStat>100</cStat><nNFSe>' +
+      num +
+      "</nNFSe><DPS><infDPS><tpAmb>" +
+      env +
+      "</tpAmb></infDPS></DPS></infNFSe></NFSe>",
+  });
+  issue.mockResolvedValueOnce(ok("1", 2));
+  const attempts = await Promise.allSettled(
+    [1, 2].map(() => operate("a", demo.id, "issue", undefined, actor)),
+  );
+  expect(attempts.filter((a) => a.status === "fulfilled")).toHaveLength(1);
+  expect(issue).toHaveBeenCalledTimes(1);
+  expect(issue.mock.calls[0]?.[1].number).toBe("1");
+  const rollback = new FormData();
+  rollback.set("nextNumber", "1");
+  await expect(saveNational("a", cfg, rollback, actor)).rejects.toThrow(
+    /numeração/,
+  );
+  const sandbox = await settings("a");
+  expect(sandbox?.certificate?.tested).toBe(true);
+  expect(JSON.stringify(sandbox)).not.toMatch(
+    /synthetic|fingerprint|credential/,
+  );
+  await expect(
+    saveNational("a", { ...live, code: "010401" }, form, actor),
+  ).rejects.toThrow(/homologação/);
+  const query = (id: string) => new URLSearchParams({ id, format: "xml" });
+  expect((await fiscalDocument("a", query(demo.id), "c")).status).toBe(404);
+  expect((await fiscalDocument("a", query(demo.id), null)).status).toBe(200);
+  await saveNational("a", live, form, actor);
+  const f = (await draft(
+    "a",
+    { ...request, environment: "production" },
+    live,
+    actor,
+  ))!;
+  issue.mockRejectedValueOnce(new Error("simulated disconnect"));
+  await expect(operate("a", f.id, "issue", undefined, actor)).rejects.toThrow(
+    /confirmação/,
+  );
+  await expect(operate("a", f.id, "issue", undefined, actor)).rejects.toThrow();
+  await expect(reviseDraft("a", f.id, actor, "refresh")).rejects.toThrow();
+  expect(issue).toHaveBeenCalledTimes(2);
+  await db`update fiscal_invoice set operation_started_at=now()-interval '8 days',updated_at=now()-interval '6 minutes' where id=${f.id}`;
+  await syncFiscal("a");
+  expect(status).not.toHaveBeenCalled();
+  status.mockResolvedValueOnce(ok("2"));
+  await operate("a", f.id, "status", undefined, actor);
+  expect(status.mock.calls[0]?.[1]).toBe(sefin.dpsId(issue.mock.calls[1]![1]));
+  expect(status.mock.calls[0]?.[2]).toEqual(issue.mock.calls[1]?.[1]);
+  const [stored] =
+    await db`select request_cipher,document_cipher from fiscal_invoice where id=${f.id}`;
+  expect(stored?.document_cipher).toBeTruthy();
+  expect(JSON.stringify(stored)).not.toMatch(/52998224725|<NFSe/);
+  expect((await fiscalDocument("a", query(f.id), "other")).status).toBe(404);
+  expect((await fiscalDocument("b", query(f.id), "c")).status).toBe(404);
+  expect(await (await fiscalDocument("a", query(f.id), "c")).text()).toBe(
+    ok("2").xml,
+  );
+  const change = {
+    amount: 5100,
+    description: "Suporte técnico",
+    reason: "Correção do valor do serviço.",
+  };
+  const rep = await reviseDraft("a", f.id, actor, "replace", change);
+  await expect(
+    reviseDraft("a", f.id, actor, "replace", change),
+  ).rejects.toThrow(/substituição/);
+  await expect(
+    operate("a", f.id, "cancel", change.reason, actor),
+  ).rejects.toThrow(/substituição/);
+  expect(await reviseDraft("a", rep, actor, "discard")).toBe(f.id);
+  const rep2 = await reviseDraft("a", f.id, actor, "replace", change);
+  issue.mockResolvedValueOnce({
+    state: "error",
+    remote: null,
+    xml: null,
+    number: null,
+    reason: "Rejeição fiscal",
+  });
+  await expect(operate("a", rep2, "issue", undefined, actor)).rejects.toThrow(
+    /Rejeição/,
+  );
+  await reviseDraft("a", rep2, actor, "refresh");
+  issue.mockResolvedValueOnce(ok("3"));
+  await operate("a", rep2, "issue", undefined, actor);
+  expect(issue.mock.calls[3]?.[1].substituteKey).toBe(key("2"));
+  expect(issue.mock.calls[3]?.[1].number).toBe("3");
+  expect(
+    (await portalInvoices("a", "c")).find((n) => n.id === f.id)?.status,
+  ).toBe("Substituída");
+  cancel.mockImplementationOnce(async () => {
+    await expect(
+      operate("a", rep2, "status", undefined, actor),
+    ).rejects.toThrow(/situação/);
+    return {
+      state: "cancelled" as const,
+      remote: key("3"),
+      number: null,
+      xml: null,
+      eventXml: "<evento/>",
+      reason: null,
+    };
+  });
+  await operate("a", rep2, "cancel", change.reason, actor);
+  expect(cancel).toHaveBeenCalledTimes(1);
+  const payment = {
+    ...request,
+    environment: live.environment,
+    contractId: "ct",
+    provider: live.provider,
+    amount: 9000,
+  };
+  await db`insert into commerce_bill(organization_id,environment,order_id,payment_id,amount,due,status,first_paid_at)
+    values('a','production','o','pay_old',9000,current_date,'RECEIVED',null),
+    ('a','production','o','pay_prior',9000,current_date,'RECEIVED',now()-interval '1 day'),
+    ('a','production','o','pay_new',9000,current_date,'RECEIVED',now())`;
+  for (const paymentId of ["pay_old", "pay_prior", "pay_new", "pay_new"]) {
+    issue.mockResolvedValue(ok("4"));
+    await paidInvoice("a", { ...payment, asaasId: paymentId, paymentId });
+  }
+  expect(issue).toHaveBeenCalledTimes(5);
+  expect(
+    (await db`select state from fiscal_invoice where payment_ref='pay_old'`)[0]
+      ?.state,
+  ).toBe("review");
+  expect(
+    (
+      await db`select state from fiscal_invoice where payment_ref='pay_prior'`
+    )[0]?.state,
+  ).toBe("review");
+  await removeCertificate("a", actor);
+  expect(await settings("a")).toMatchObject({
+    environment: "sandbox",
+    automatic: false,
+    certificate: null,
+  });
+  expect(await (await fiscalDocument("a", query(rep2), "c")).text()).toBe(
+    ok("3").xml,
+  );
+  expect(
+    (
+      await db`select count(*)::int n from fiscal_audit where organization_id='a'`
+    )[0]?.n,
+  ).toBeGreaterThan(10);
+}

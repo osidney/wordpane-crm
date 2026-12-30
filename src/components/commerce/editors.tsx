@@ -344,6 +344,7 @@ export function PlanEditor({
       {tab === 3 && (
         <>
           {select("fiscalProvider", "Emissor de NFS-e", {
+            nacional: "Emissor Nacional · A1",
             asaas: "Asaas",
             notaas: "Notaas",
           })}
@@ -352,11 +353,13 @@ export function PlanEditor({
             payment: "Após pagamento",
             service: "Na prestação do serviço",
           })}
-          {line("fiscalCode", "Código de serviço")}
+          {line("fiscalCode", p.fiscalProvider === "nacional" ? "Código nacional do serviço (6 dígitos)" : "Código de serviço")}
           {line("fiscalDescription", "Descrição fiscal")}
           {check("fiscalReview", "Exigir revisão antes da emissão")}
           <p className={s.hint + " " + s.wide}>
-            A emissão depende do módulo fiscal e da configuração do provedor.
+            {p.fiscalProvider === "nacional"
+              ? "Use o mesmo código da configuração fiscal. A emissão após o pagamento segue o modo escolhido no módulo de notas fiscais."
+              : "A emissão depende do módulo fiscal e da configuração do provedor."}{" "}
             Confirme o enquadramento com a contabilidade.
           </p>
         </>

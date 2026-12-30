@@ -8,6 +8,7 @@ import { FiscalSetup } from "@/app/(app)/notas-fiscais/fiscal-setup";
 const { sql, received } = vi.hoisted(() => ({ sql: vi.fn(), received: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getSql: () => sql }));
 vi.mock("@/app/(app)/notas-fiscais/actions", () => ({ manage: vi.fn() }));
+vi.mock("@/app/(app)/notas-fiscais/invoice-share-target", () => ({ invoiceConversation: vi.fn() }));
 vi.mock("@/server/fiscal/service", () => ({
   labels: { review: "Aguardando revisão", issued: "Autorizada", unknown: "Conferir no emissor" },
   receivedCharges: received,
@@ -92,5 +93,145 @@ describe("Financeiro · notas de serviço", () => {
     expect(html).toContain("Confirmo a solicitação de cancelamento");
     expect(html).toContain("Consultar situação");
     expect(html).not.toContain("Solicitar emissão");
+  });
+});
+
+const national = {
+  ...config, provider: "nacional" as const, code: "010101",
+  national: { cnpj: "11222333000181", municipality: "3550308", regime: "simples" as const, series: "00009", totalRate: 5.5 },
+  sandbox: false, production: false,
+};
+const certificate = { cnpj: national.national.cnpj, expiresAt: "2027-04-30T23:59:59Z", days: 90, tested: true };
+const nationalInvoice = {
+  ...invoice, config: national, provider: "nacional", dps_id: "DPS12345",
+  remote_id: "1".repeat(50), state: "issued", number: "250", competence: "01/01/2027",
+};
+
+describe("NFS-e Nacional · orientação e segurança da tela", () => {
+  function setup(owner: boolean, local: boolean, active?: typeof certificate) {
+    return renderToStaticMarkup(createElement(FiscalSetup, {
+      owner, local, preparing: false, fields: ["iss"],
+      config: { ...national, certificate: active ?? null },
+    }));
+  }
+
+  it("restringe o arquivo ao proprietário e dispensa credenciais no simulador", () => {
+    const plain = setup(true, false);
+    expect(plain).toContain('name="certificate"');
+    expect(plain).toContain('accept=".pfx,.p12"');
+    expect(plain).toContain('name="password"');
+    expect(plain).toContain('name="municipality"');
+    expect(plain).toContain("São Paulo - SP");
+    expect(plain).toContain('name="totalRate"');
+    expect(plain).toContain("Supervisionado");
+    expect(plain).not.toContain('value="production"');
+    const demo = setup(true, true, certificate);
+    expect(demo).not.toMatch(/type="password"|type="file"|value="production"|removeCertificate/);
+    const admin = setup(false, false, certificate);
+    expect(admin).toContain("Somente o proprietário");
+    expect(admin).not.toMatch(/<form|11222333000181|removeCertificate/);
+  });
+
+  it("libera a produção apenas com A1 válido e homologado e confirma a remoção", () => {
+    const untested = setup(true, false, { ...certificate, tested: false });
+    expect(untested).toContain("Homologação necessária");
+    expect(untested).not.toContain('value="production"');
+    const expired = setup(true, false, { ...certificate, days: 0 });
+    expect(expired).toContain("Certificado vencido");
+    expect(expired).toContain('name="certificate"');
+    expect(expired).not.toContain('value="production"');
+    const tested = setup(true, false, certificate);
+    expect(tested).toContain("Homologação concluída");
+    expect(tested).toContain('value="production"');
+    expect(tested).toContain('value="removeCertificate"');
+    expect(tested).toMatch(/<input type="checkbox"[^>]*required[^>]*name="confirm"/);
+    expect(tested).not.toContain('name="password"');
+  });
+
+  it("solicita a competência da nota avulsa e da cobrança", async () => {
+    sql.mockResolvedValueOnce([{ id: "cliente-1", name: invoice.name }]);
+    const charge = { id: "c1", amount: 19500, name: invoice.name, due: "2026-12-02" };
+    received.mockResolvedValueOnce([
+      charge,
+      { ...charge, id: "c2", provider: "asaas", name: "Contrato com Asaas" },
+      { ...charge, id: "c3", provider: "nacional", serviceCode: "020101", name: "Serviço incompatível" },
+    ]);
+    const html = renderToStaticMarkup(await NewInvoice({ ...scope, config: national, local: false }));
+    expect(html.match(/name="competence"/g)).toHaveLength(2);
+    expect(html).toContain("Emissor Nacional");
+    expect(html).toContain("sem valor fiscal");
+    expect(html).not.toMatch(/Contrato com Asaas|Serviço incompatível/);
+  });
+
+  it("exporta todas as páginas com filtros e mantém o ambiente histórico somente para consulta", async () => {
+    sql.mockResolvedValueOnce([{ total: 31, issued: 30, issued_value: "980000" }])
+      .mockResolvedValueOnce([{ ...nationalInvoice, matching: 30 }])
+      .mockResolvedValueOnce([nationalInvoice]);
+    const history = renderToStaticMarkup(await InvoiceHistory({
+      ...scope, archived: true, q: "Loja Verde", status: "issued", page: 2,
+    }));
+    expect(history).toContain("9.800,00");
+    expect(history).toContain('/notas-fiscais/exportar?environment=sandbox&amp;q=Loja+Verde&amp;status=issued"');
+    expect(history).toContain("nota=" + id + "&amp;environment=sandbox");
+    const detail = renderToStaticMarkup(await InvoiceDetails({ ...scope, id, local: false, archived: true }));
+    expect(detail).toContain("Resumo em PDF");
+    expect(detail).not.toMatch(/<form|Preparar substituição|Consultar situação|Cancelar nota fiscal/);
+  });
+
+  it("exibe a trilha de ações e bloqueia operações sem certificado válido", async () => {
+    sql.mockResolvedValueOnce([{
+      ...nationalInvoice, contact_id: "cliente_1",
+      timeline: [{ id: "1", action: "issue", dated: "01/01/2027 08:30", state: "issued" }],
+    }]);
+    const html = renderToStaticMarkup(await InvoiceDetails({ ...scope, id, local: false, blocked: true, contacts: true }));
+    expect(html).toContain("Histórico da nota");
+    expect(html).toContain("Emissão · Autorizada");
+    expect(html).toContain("/contacts?contato=cliente_1");
+    expect(html).not.toMatch(/Preparar substituição|Consultar situação|Cancelar nota fiscal/);
+  });
+
+  it("separa documentos internos da consulta oficial e evita a substituição em cascata", async () => {
+    sql.mockResolvedValueOnce([nationalInvoice])
+      .mockResolvedValueOnce([{ ...nationalInvoice, replaces_id: "original" }])
+      .mockResolvedValueOnce([{ ...nationalInvoice, replacement_id: "substituta", replacement_state: "review" }]);
+    const html = renderToStaticMarkup(await InvoiceDetails({ ...scope, id, local: false }));
+    expect(html).toContain("Resumo em PDF");
+    expect(html).toContain("/notas-fiscais/documento?id=" + id + "&amp;format=xml");
+    expect(html).toContain("Preparar substituição");
+    expect(html).not.toContain("ConsultaPublica");
+    const live = renderToStaticMarkup(await InvoiceDetails({ ...scope, env: "production", id, local: false }));
+    expect(live).toContain("ConsultaPublica/?tpc=1&amp;chave=" + nationalInvoice.remote_id);
+    expect(live).toContain("Copiar link de consulta");
+    expect(live).toContain("Ver nota original");
+    expect(live).not.toContain("Preparar substituição");
+    const pending = renderToStaticMarkup(await InvoiceDetails({ ...scope, id, local: false }));
+    expect(pending).toContain("Ver substituição");
+    expect(pending).not.toMatch(/Cancelar nota fiscal|Preparar substituição/);
+  });
+
+  it("permite consultar uma DPS sem resposta, sem reenviar nem descartar", async () => {
+    sql.mockResolvedValueOnce([{ ...nationalInvoice, remote_id: null, state: "unknown", replaces_id: "original" }]);
+    const html = renderToStaticMarkup(await InvoiceDetails({ ...scope, id, local: false }));
+    expect(html).toContain("Consultar situação");
+    expect(html).not.toMatch(/Descartar substituição|Solicitar emissão|Reabrir com a configuração atual/);
+  });
+
+  it("oferece o rascunho no WhatsApp somente na produção ativa para contatos individuais e perfis com escrita", async () => {
+    const row = { ...nationalInvoice, whatsapp: true, contact_id: "cliente-1" };
+    const args = { ...scope, id, local: false, env: "production" as const, inbox: true };
+    sql.mockResolvedValueOnce([row]).mockResolvedValueOnce([row])
+      .mockResolvedValueOnce([{ ...row, whatsapp: false }]).mockResolvedValueOnce([row]);
+    expect(renderToStaticMarkup(await InvoiceDetails(args))).toContain("Preparar no WhatsApp");
+    expect(renderToStaticMarkup(await InvoiceDetails({ ...args, inbox: false }))).not.toContain("Preparar no WhatsApp");
+    expect(renderToStaticMarkup(await InvoiceDetails(args))).not.toContain("Preparar no WhatsApp");
+    expect(renderToStaticMarkup(await InvoiceDetails({ ...args, archived: true }))).not.toContain("Preparar no WhatsApp");
+  });
+
+  it("permite rever rejeições e descartar apenas rascunhos de substituição", async () => {
+    sql.mockResolvedValueOnce([{ ...nationalInvoice, remote_id: null, state: "error", replaces_id: "original" }]);
+    const html = renderToStaticMarkup(await InvoiceDetails({ ...scope, id, local: false }));
+    expect(html).toContain("Reabrir com a configuração atual");
+    expect(html).toContain("Descartar substituição");
+    expect(html).not.toContain("Consultar situação");
   });
 });

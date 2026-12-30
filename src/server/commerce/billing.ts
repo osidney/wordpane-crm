@@ -86,9 +86,14 @@ export async function listBills(org: string, contactId: string) {
 async function record(org: string, o: Order, p: Payment) {
   if (p.customer !== o.customer || Math.round(p.value * 100) !== o.amount)
     throw new BillingError("Confira o pagador e o valor no Asaas.");
-  await getSql()`insert into commerce_bill(organization_id,environment,order_id,payment_id,amount,due,status,url)
- values(${org},${o.environment},${o.id},${p.id},${o.amount},${p.dueDate},${p.deleted ? "DELETED" : p.status},${p.deleted ? null : invoiceUrl(p.invoiceUrl)})
- on conflict(organization_id,environment,payment_id) do update set status=excluded.status,due=excluded.due,url=excluded.url where commerce_bill.order_id=excluded.order_id`;
+  const settled = !p.deleted && paid.includes(p.status);
+  // Asaas returns calendar dates. Keep the activation day for manual review.
+  const paidOn = [p.clientPaymentDate, p.paymentDate].filter((v): v is string => !!v).sort()[0];
+  await getSql()`insert into commerce_bill(organization_id,environment,order_id,payment_id,amount,due,status,url,first_paid_at)
+ values(${org},${o.environment},${o.id},${p.id},${o.amount},${p.dueDate},${p.deleted ? "DELETED" : p.status},${p.deleted ? null : invoiceUrl(p.invoiceUrl)},${settled && paidOn && paidOn<=todayInBrazil()?paidOn:null}::date::timestamp at time zone 'America/Sao_Paulo')
+ on conflict(organization_id,environment,payment_id) do update set status=excluded.status,due=excluded.due,url=excluded.url,
+ first_paid_at=case when commerce_bill.status in ('RECEIVED','CONFIRMED','RECEIVED_IN_CASH') then commerce_bill.first_paid_at
+ else coalesce(commerce_bill.first_paid_at,excluded.first_paid_at) end where commerce_bill.order_id=excluded.order_id`;
 }
 async function reconcile(
   org: string,
@@ -250,10 +255,12 @@ export async function applyPayments(org: string) {
  (select count(distinct o.part) from commerce_order o join commerce_bill b on b.organization_id=o.organization_id and b.order_id=o.id and b.environment=o.environment where o.organization_id=c.organization_id and o.contract_id=c.id and o.environment='production' and o.state='ready' and b.status in ${sql(paid)})=case when (snapshot->>'setup')::int>0 then 2 else 1 end`;
   if (!(await fiscalEnabled(org))) return;
   const cfg = await settings(org);
-  if (!cfg) return;
+  if (!cfg || cfg.manualOnly) return;
   const rows =
     await sql`select c.id,c.contact_id,c.snapshot,o.part,b.payment_id,b.amount from commerce_bill b join commerce_order o on o.id=b.order_id and o.organization_id=b.organization_id and o.environment=b.environment join commerce_contract c on c.organization_id=o.organization_id and c.id=o.contract_id
- where b.organization_id=${org} and b.environment=${cfg.environment} and o.state='ready' and b.status in ${sql(paid)} and c.state in ('accepted','active') and (c.snapshot->>'fiscalRule'='payment' or (c.snapshot->>'fiscalRule'='service' and c.state='active')) and not exists(select 1 from fiscal_invoice i where i.organization_id=b.organization_id and i.environment=b.environment and i.payment_ref=b.payment_id) order by b.due limit 30`;
+ where b.organization_id=${org} and b.environment=${cfg.environment} and o.state='ready' and b.status in ${sql(paid)} and c.state in ('accepted','active') and (c.snapshot->>'fiscalRule'='payment' or (c.snapshot->>'fiscalRule'='service' and c.state='active')) and (${cfg.provider==="nacional"}=false and coalesce(c.snapshot->>'fiscalProvider','')<>'nacional' or
+        ${cfg.provider==="nacional"} and c.snapshot->>'fiscalProvider'='nacional' and coalesce(nullif(c.snapshot->>'fiscalCode',''),${cfg.code??""})=${cfg.code??""})
+ and not exists(select 1 from fiscal_invoice i where i.organization_id=b.organization_id and i.environment=b.environment and i.payment_ref=b.payment_id) order by b.due limit 30`;
   for (const r of rows) {
     const plan: PlanData = r.snapshot;
     await paidInvoice(org, {

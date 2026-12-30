@@ -71,6 +71,8 @@ export const paymentSchema = z.object({
   billingType: z.string(),
   dueDate: z.string(),
   creditDate: z.iso.date().nullish().catch(null),
+  paymentDate: z.iso.date().nullish().catch(null),
+  clientPaymentDate: z.iso.date().nullish().catch(null),
   deleted: z.boolean().optional(),
   invoiceUrl: z.string().url().nullable().optional(),
 });
