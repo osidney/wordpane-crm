@@ -17,6 +17,13 @@ export type WeekdayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
 export type SlotUtc = { startUtc: string; endUtc: string };
 
+export const LIMITS = {
+  slotMinutes: { min: 10, max: 240 },
+  bufferMinutes: { min: 0, max: 120 },
+  minNoticeHours: { min: 0, max: 72 },
+  maxDaysAhead: { min: 1, max: 60 },
+} as const;
+
 export const WEEKDAYS: WeekdayKey[] = [
   "mon",
   "tue",
@@ -39,6 +46,18 @@ export function isValidInterval(iv: unknown): iv is Interval {
     HHMM.test(end) &&
     start < end
   );
+}
+
+/** Mesmos critérios para a edição dos períodos e a prévia de disponibilidade. */
+export function orderedRanges(ranges: Interval[]) {
+  if (!ranges.every(isValidInterval)) {
+    return { error: "Preencha os horários com o início antes do fim.", ranges: null };
+  }
+  const sorted = [...ranges].sort((a, b) => a.start.localeCompare(b.start));
+  if (sorted.some((range, i) => i > 0 && range.start < sorted[i - 1]!.end)) {
+    return { error: "Os períodos não podem se sobrepor.", ranges: null };
+  }
+  return { error: null, ranges: sorted };
 }
 
 /** ¿El runtime conoce esta zona IANA? Evita guardar basura que rompa el motor. */

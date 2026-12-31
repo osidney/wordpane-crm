@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 6.12.4
+
+- As configurações da Agenda agora se dividem em **Disponibilidade**, **Reuniões**, **Confirmações** e **Equipe e funil**. Os ajustes das abas podem ser salvos ou descartados juntos. As credenciais continuam com validação e salvamento separados.
+- Edite turnos, copie horários para outros dias e confira o calendário em **Ver como cliente** antes de salvar. A simulação consulta a disponibilidade da empresa sem fazer reservas nem disparar avisos.
+- Confira exemplos da confirmação por WhatsApp e e-mail, os lembretes e o avanço da negociação no funil. Os atalhos já existentes para lembretes continuam funcionando.
+- Atualize o aplicativo. Esta versão não requer migração adicional em relação à 6.12.3 e mantém os horários, provedores e preferências anteriores.
+
 ## 6.12.3
 
 - **Agenda → Confirmações e lembretes** reúne os canais de confirmação, o convite de calendário, a mensagem adicional, os horários de lembrete, os avisos da equipe e as etapas de presença e comparecimento do funil.

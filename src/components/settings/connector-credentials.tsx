@@ -2,13 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Cable, Unplug } from "lucide-react";
+import { CrmDialog } from "@/components/ui/crm-dialog";
+import { AgendaPanel } from "./agenda-panel";
+import type { ConnectionStatus } from "./agenda-meetings";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CONNECTOR_META, type ConnectorId } from "@/lib/agenda-connectors";
@@ -84,10 +81,18 @@ type Connection = {
 
 export function ConnectorCredentials({
   connector,
-  pendingVisibility = false,
+  active,
+  pendingChanges,
+  onStatus,
+  onUpdated,
+  onBusy,
 }: {
   connector: ExternalConnector;
-  pendingVisibility?: boolean;
+  active: boolean;
+  pendingChanges: boolean;
+  onStatus: (value: ConnectionStatus) => void;
+  onUpdated: () => void;
+  onBusy: (value: boolean) => void;
 }) {
   const meta = CONNECTOR_META[connector];
   const fields = FIELDS[connector];
@@ -97,25 +102,41 @@ export function ConnectorCredentials({
   const [values, setValues] = useState<Record<string, string>>({});
   const [managed, setManaged] = useState(false);
   const [advanced, setAdvanced] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setPending] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  function setBusy(value: boolean) {
+    setPending(value);
+    onBusy(value);
+  }
   const [message, setMessage] = useState<{
     kind: "ok" | "error";
     text: string;
   } | null>(null);
 
   useEffect(() => {
-    setConnection(null);
-    setValues({});
-    setMessage(null);
+    const controller = new AbortController();
     void (async () => {
-      const res = await fetch(`/api/settings/${connector}`).catch(() => null);
-      if (!res?.ok) return;
-      const data = (await res.json()) as { connection: Connection | null; managedAvailable?: boolean };
+      const res = await fetch(`/api/settings/${connector}`, { signal: controller.signal }).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) as {
+        connection: Connection | null; managedAvailable?: boolean;
+      } | null : null;
+      if (controller.signal.aborted) return;
+      setLoading(false);
+      if (!data) {
+        onStatus({ connector, state: "unavailable" });
+        setMessage({ kind: "error", text: "Não foi possível consultar a conexão." });
+        return;
+      }
       setManaged(Boolean(data.managedAvailable));
       setConnection(data.connection);
+      onStatus({ connector, state: data.connection?.status ?? "disconnected",
+        primary: data.connection?.fields.calendarId === "primary" });
       if (data.connection) setValues({ ...data.connection.fields });
     })();
-  }, [connector]);
+    return () => controller.abort();
+  }, [connector, onStatus, attempt]);
 
   async function submit(mode: "test" | "save") {
     setBusy(true);
@@ -129,9 +150,8 @@ export function ConnectorCredentials({
       headers: { "content-type": "application/json" },
       body: JSON.stringify(values),
     }).catch(() => null);
-    setBusy(false);
-
     if (!res?.ok) {
+      setBusy(false);
       const data = (await res?.json().catch(() => null)) as {
         error?: { message?: string };
       } | null;
@@ -144,11 +164,17 @@ export function ConnectorCredentials({
       return;
     }
     if (mode === "test") {
+      setBusy(false);
       setMessage({ kind: "ok", text: "Conexão bem-sucedida" });
       return;
     }
-    const data = (await res.json()) as { connection: Connection };
+    const data = (await res.json().catch(() => null)) as { connection: Connection } | null;
+    setBusy(false);
+    if (!data?.connection) return setMessage({ kind: "error", text: "Não foi possível confirmar a conexão." });
     setConnection(data.connection);
+    setValues({ ...data.connection.fields });
+    onStatus({ connector, state: data.connection.status, primary: data.connection.fields.calendarId === "primary" });
+    onUpdated();
     setMessage({ kind: "ok", text: `${meta.label} conectado` });
   }
 
@@ -167,25 +193,29 @@ export function ConnectorCredentials({
       () => null
     );
     setBusy(false);
+    setConfirming(false);
     if(!res?.ok){setMessage({kind:"error",text:"Falha ao desconectar a conta."});return;}
     setConnection(null);
+    onStatus({ connector, state: "disconnected" });
+    onUpdated();
     setValues({});
-    setMessage(null);
+    setMessage({ kind: "ok", text: "Conta desconectada. Escolha outra sala ou conecte a conta novamente." });
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{connector==="google" ? "Google Agenda e Meet" : "Ligar "+meta.label}</CardTitle>
-        <CardDescription>{connector==="google" ? "Conecte o calendário usado para consultar horários, exibir eventos externos e criar reuniões com o Google Meet." : help.title+"."}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <AgendaPanel icon={Cable} title={connector === "google" ? "Google Agenda e Meet" : "Conexão com o Zoom"}
+      action={connection?.status === "connected" && <span className="text-xs font-semibold text-brand-text">Conta conectada</span>}>
+      <div className="space-y-3 p-4">
+        {loading ? <p role="status" className="text-sm text-text-2">Consultando conexão…</p> : <fieldset disabled={busy} className="min-w-0 space-y-3">
+        <p className="text-xs leading-relaxed text-text-2">{connector === "google"
+          ? "O calendário conectado verifica conflitos e gera links do Meet."
+          : help.title + "."} As credenciais são salvas separadamente.</p>
         {connector==="google" && <>
           {connection?.status==="connected" && <p className="text-sm">Agenda conectada · {connection.fields.calendarId==="primary"?"Agenda principal":connection.fields.calendarId}</p>}
           {connection?.status==="error" && <p role="alert">Reconecte sua agenda para voltar a gerar links do Meet.</p>}
-          {pendingVisibility && <p role="status" className="text-sm">Salve a visibilidade dos eventos acima antes de conectar ou trocar a conta.</p>}
-          <div className="flex flex-wrap gap-2"><Button disabled={busy||!managed||pendingVisibility} onClick={()=>void authorizeGoogle(true)}>{connection?"Trocar conta":"Conectar Google Agenda"}</Button>
-            {connection && <Button variant="outline" disabled={busy} onClick={disconnect}>Desconectar</Button>}</div>
+          {pendingChanges && <p role="status" className="text-sm">Salve as alterações da Agenda antes de abrir a autorização do Google.</p>}
+          <div className="flex flex-wrap gap-2"><Button disabled={busy||!managed||pendingChanges} onClick={()=>void authorizeGoogle(true)}>{connection?"Trocar conta":"Conectar Google Agenda"}</Button>
+            {connection && <Button variant="outline" disabled={busy} onClick={()=>setConfirming(true)}>Desconectar</Button>}</div>
           {!managed && <p className="text-xs text-text-2">A conexão WordPane aguarda a configuração do aplicativo Google pela administração.</p>}
           <button type="button" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)} className="text-sm text-brand-text">Configuração avançada</button>
         </>}
@@ -226,27 +256,28 @@ export function ConnectorCredentials({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {connector==="google" && <Button disabled={busy||pendingVisibility||!values.clientId||!values.clientSecret} onClick={()=>void authorizeGoogle()}>Autorizar no Google</Button>}
+          {connector==="google" && <Button disabled={busy||pendingChanges||!values.clientId||!values.clientSecret} onClick={()=>void authorizeGoogle()}>Autorizar no Google</Button>}
           <Button variant="outline" onClick={() => submit("test")} disabled={busy}>
             Testar
           </Button>
-          <Button onClick={() => submit("save")} disabled={busy || pendingVisibility}>
-            {connection ? "Atualizar" : "Ligar"}
+          <Button onClick={() => submit("save")} disabled={busy}>
+            {connection ? "Atualizar conexão" : "Salvar conexão"}
           </Button>
           {connection && connector!=="google" && (
             <button
               type="button"
-              onClick={disconnect}
+              onClick={() => setConfirming(true)}
               disabled={busy}
               className="text-sm text-text-3 hover:text-foreground"
             >
-              Desligar
+              Desconectar
             </button>
           )}
         </div>
         </>}
+        </fieldset>}
           {message && (
-            <span
+            <span role={message.kind === "ok" ? "status" : "alert"}
               className={
                 message.kind === "ok"
                   ? "text-sm text-brand-text"
@@ -256,7 +287,19 @@ export function ConnectorCredentials({
               {message.text}
             </span>
           )}
-      </CardContent>
-    </Card>
+        {message?.kind === "error" && !connection && <Button variant="outline" onClick={() => {
+          setMessage(null); setLoading(true); setAttempt(n => n + 1);
+        }}>Consultar conexão novamente</Button>}
+      </div>
+      {confirming && <CrmDialog title="Desconectar conta?" icon={Unplug} confirmation="warning"
+        busy={busy} onClose={() => setConfirming(false)}
+        footer={<>
+          <Button variant="outline" disabled={busy} onClick={() => setConfirming(false)}>Cancelar</Button>
+          <Button disabled={busy} onClick={() => void disconnect()}>Desconectar</Button>
+        </>}>
+        A desconexão é imediata. Novas reuniões deixarão de gerar links pelo {connector === "google" ? "Google Meet" : "Zoom"}.
+        {active && connector === "google" && <p className="mt-2 font-semibold">A consulta de horários ficará indisponível até você reconectar a conta ou salvar outra sala. Para evitar a interrupção, mude a sala antes de desconectar.</p>}
+      </CrmDialog>}
+    </AgendaPanel>
   );
 }

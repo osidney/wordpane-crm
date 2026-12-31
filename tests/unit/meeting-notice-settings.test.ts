@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MeetingNoticesCard } from "@/components/settings/meeting-notices";
+import { MeetingConfirmationPreview, MeetingNoticesCard } from "@/components/settings/meeting-notices";
 import type { SessionContext } from "@/lib/auth/session";
 import {
   DEFAULT_MEETING_NOTICES, meetingNoticesSchema, normalizeMeetingNotices,
@@ -39,6 +39,12 @@ const stages = [
   { id: "second", position: 2, name: "Proposta", funnelId: "a", funnelName: "Principal" },
   { id: "other", position: 3, name: "Venda", funnelId: "b", funnelName: "Extra" },
 ];
+const notices = { confirmedStage: "first", email: false };
+const settings = { ...DEFAULT_CALENDAR_SETTINGS, googleVisibility: "busy" as const, meetingNotices: notices };
+const noticeProps = {
+  notices, settings, options: { smtpEnabled: false, canConfigureSmtp: true, stages },
+  minutes: [60], onChange: vi.fn(), onMinutes: vi.fn(),
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -119,20 +125,47 @@ describe("Confirmações e lembretes da Agenda", () => {
     expect(result.noticeOptions).toBeUndefined();
     expect(db.stages).not.toHaveBeenCalled();
   });
-  it("mostra as configurações e limita o segundo seletor às etapas posteriores do mesmo funil", () => {
-    const html = renderToStaticMarkup(createElement(MeetingNoticesCard, {
-      notices: { confirmedStage: "first", email: false },
-      options: { smtpEnabled: false, canConfigureSmtp: true, stages },
-      minutes: [60], onChange: vi.fn(), onMinutes: vi.fn(),
-    }));
+  it("mantém a âncora de lembretes e a configuração de canais na aba de confirmações", () => {
+    const html = renderToStaticMarkup(createElement(MeetingNoticesCard, { ...noticeProps, tab: "confirmations" }));
     expect(html).toContain('id="lembretes"');
-    expect(html).toContain("Confirmações e lembretes");
+    expect(html).toContain("Confirmação da reunião");
+    expect(html).toContain("Lembretes ao cliente");
+    expect(html).toContain("Prévia da confirmação");
     expect(html).toContain("/settings/smtp");
     expect(html).toContain("Uazapi");
     expect(html).toContain('aria-pressed="true"');
-    const lastSelect = html.split('id="notice-attended"')[1];
+    expect(html).not.toContain('id="notice-attended"');
+  });
+  it("limita o segundo seletor às etapas posteriores do mesmo funil e mostra o fluxo resultante", () => {
+    const html = renderToStaticMarkup(createElement(MeetingNoticesCard, { ...noticeProps, tab: "team" }));
+    expect(html).toContain("/perfil");
+    expect(html).toContain("Avançar para Contato · Principal");
+    const lastSelect = html.split('id="notice-attended"')[1]?.split("</select>")[0];
     expect(lastSelect).toContain("Proposta");
     expect(lastSelect).not.toContain("Contato");
     expect(lastSelect).not.toContain("Venda");
+  });
+  it("não revela etapas ou links administrativos sem permissão", () => {
+    const options = { smtpEnabled: true, canConfigureSmtp: false, stages: null };
+    for (const tab of ["team", "confirmations"] as const) {
+      const html = renderToStaticMarkup(createElement(MeetingNoticesCard, { ...noticeProps, options, tab }));
+      expect(html).not.toMatch(/notice-attended|notice-confirmed|Etapa indisponível|Avançar para|\/settings\/smtp/);
+    }
+  });
+  it("usa o horário da simulação, a duração e os recursos de envio ativos na prévia", () => {
+    const sample = (smtpEnabled: boolean, chat: boolean, meetingLink: string | null) =>
+      renderToStaticMarkup(createElement(MeetingConfirmationPreview, {
+        settings: { ...settings, slotMinutes: 45, meetingLink, meetingNotices: { chat, email: true, message: "Até lá!" } },
+        smtpEnabled, instant: "2027-01-04T13:00:00.000Z",
+      }));
+    expect(sample(false, true, null)).not.toMatch(/Entrar na reunião|Também enviamos/);
+    const whatsapp = sample(true, true, "https://example.com/privado");
+    expect(whatsapp).toContain("10:00 às 10:45 · Brasília");
+    expect(whatsapp).toContain("Entrar na reunião");
+    expect(whatsapp).toContain("Também enviamos");
+    expect(whatsapp).not.toContain("privado");
+    expect(sample(false, false, null)).toContain("Ative o SMTP");
+    expect(sample(true, false, null)).toContain("reuniao.ics");
+    expect(sample(true, false, null)).toContain("Até lá!");
   });
 });

@@ -52,7 +52,7 @@ export const CONNECTOR_META: Record<ConnectorId, ConnectorMeta> = {
     external: false,
   },
   zoom: {
-    label: "Ampliação",
+    label: "Zoom",
     description:
       "Cria uma reunião do Zoom para cada agendamento. O link acompanha os reagendamentos e cancelamentos.",
     perBookingLink: true,

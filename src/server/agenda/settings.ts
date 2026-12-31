@@ -15,6 +15,7 @@ import {
 import {
   isValidInterval,
   isValidTimeZone,
+  LIMITS,
   WEEKDAYS,
   type Interval,
   type WeekdayKey,
@@ -69,12 +70,7 @@ export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   meetingLink: null,
 };
 
-export const LIMITS = {
-  slotMinutes: { min: 10, max: 240 },
-  bufferMinutes: { min: 0, max: 120 },
-  minNoticeHours: { min: 0, max: 72 },
-  maxDaysAhead: { min: 1, max: 60 },
-} as const;
+export { LIMITS };
 
 export async function getSettings(
   organizationId: string
@@ -211,30 +207,26 @@ export async function upsertSettings(
   };
 
   const db = getDb();
-  const values = {
-    meetingNotices,
-    googleVisibility: next.googleVisibility,
-    reminderMinutes: next.reminderMinutes,
-    weeklyHours: next.weeklyHours,
-    slotMinutes: next.slotMinutes,
-    bufferMinutes: next.bufferMinutes,
-    minNoticeHours: next.minNoticeHours,
-    maxDaysAhead: next.maxDaysAhead,
-    timezone: next.timezone,
-    connector: next.connector,
-    meetingLink: next.meetingLink,
-  };
   await db
     .insert(schema.calendarSettings)
     .values({
       id: newId("calendarSettings"),
       organizationId,
-      ...values,
+      ...next,
     })
     .onConflictDoUpdate({
       target: schema.calendarSettings.organizationId,
       set: {
-        ...values,
+        // Drizzle omite valores undefined. Outra aba ou o OAuth pode ter alterado
+        // os demais campos desde a leitura inicial.
+        weeklyHours: input.weeklyHours !== undefined ? next.weeklyHours : undefined,
+        slotMinutes: input.slotMinutes !== undefined ? next.slotMinutes : undefined,
+        bufferMinutes: input.bufferMinutes !== undefined ? next.bufferMinutes : undefined,
+        minNoticeHours: input.minNoticeHours !== undefined ? next.minNoticeHours : undefined,
+        maxDaysAhead: input.maxDaysAhead !== undefined ? next.maxDaysAhead : undefined,
+        timezone: input.timezone,
+        connector: input.connector !== undefined ? next.connector : undefined,
+        meetingLink: input.meetingLink !== undefined ? next.meetingLink : undefined,
         googleVisibility: input.googleVisibility,
         reminderMinutes: input.reminderMinutes,
         // Preserve preferences omitted by older clients or by permission-limited administrators.
@@ -245,7 +237,7 @@ export async function upsertSettings(
       },
     });
 
-  return next;
+  return getSettings(organizationId);
 }
 
 /**

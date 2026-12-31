@@ -342,6 +342,66 @@
   font-size: 0.84rem;
   font-weight: 600;
 }
+.moduleLink { display: none; }
+/* Na Agenda, o seletor de configurações libera a segunda coluna para a prévia. */
+.shell:has([data-agenda-settings]) .header { display: none; }
+.layout:has([data-agenda-settings]) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding-left: 0;
+}
+.layout:has([data-agenda-settings]) .nav {
+  max-height: none;
+  overflow: visible;
+  margin: 0 auto;
+  width: 100%;
+  max-width: calc(var(--wp-content) + var(--wp-inset) * 2);
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .9rem var(--wp-inset) .3rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  z-index: 5;
+}
+.layout:has([data-agenda-settings]) :is(.mobileToggle, .moduleLink) {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  padding: .35rem 0;
+  background: transparent;
+  color: var(--text-2);
+  width: auto;
+  font-size: .785rem;
+  border: 0;
+  font-weight: 550;
+}
+.layout:has([data-agenda-settings]) .mobileToggle svg:first-child,
+.layout:has([data-agenda-settings]) :is(.mobileToggle, .moduleLink):hover {
+  color: var(--accent-text);
+}
+.moduleLink { margin-left: auto; }
+.mobileToggle strong { color: var(--text); }
+.layout:has([data-agenda-settings]) .tree {
+  position: absolute;
+  top: 100%;
+  left: var(--wp-inset);
+  width: min(21rem, calc(100% - 2 * var(--wp-inset)));
+  max-height: 65dvh;
+  overflow: auto;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  padding: .8rem;
+  box-shadow: 0 .6rem 1.8rem rgb(8 40 33 / .14);
+  border-radius: var(--wp-panel-radius);
+}
+.layout:has([data-agenda-settings]) .tree[data-visible="false"] { display: none; }
+.layout:has([data-agenda-settings]) .content { padding-top: .5rem; }
+@media (max-width: 30rem) {
+  .layout:has([data-agenda-settings]) .moduleLink { display: none; }
+  .layout:has([data-agenda-settings]) .mobileToggle { gap: .25rem; font-size: .73rem; }
+}
 .guideLink:hover,
 .category[aria-expanded="true"] {
   color: var(--accent-text);
