@@ -212,30 +212,45 @@ export async function prepare(
       if (created) share = id;
     }
     if (!share && mode === "link") return null;
-    const continuing = prior && !prior.refresh && prior.until > now.getTime() && previous?.timezone === timezone
-      && previous.change?.id === change?.id && mode !== "link" ? previous : undefined;
+    // Após 15 minutos a lista não autoriza mais reservas. Por mais 15 minutos
+    // ainda podemos evitar repetições ao consultar outras opções na mesma agenda.
+    const recent = prior && !prior.refresh && prior.until + 900_000 > now.getTime() && previous?.timezone === timezone
+      && previous.limits?.hostMemberId === limits.hostMemberId && previous.change?.id === change?.id &&
+      mode !== "link" ? previous : undefined;
+    const continuing = prior && prior.until > now.getTime() ? recent : undefined;
     const selection = selectBookingSlots(available, {
-      timezone, now, limit: policy?.bookingCount ?? 3, text: request, previous: continuing,
+      timezone, now, limit: policy?.bookingCount ?? 3, text: request, previous: recent,
       refreshFilter: prior?.refresh && previous?.timezone === timezone ? previous.filter : undefined,
     });
     const slots = mode === "link" ? [] : selection.slots;
-    const earlierSlots = available.filter(s => continuing?.slots?.includes(s.startUtc) && !slots.includes(s));
-    const earlier = earlierSlots.length && prior
-      ? { slots: earlierSlots.map(x => x.startUtc), until: prior.until } : undefined;
+    // Consultas vazias não substituem a última lista nem renovam seu prazo.
+    const lastList = continuing?.slots?.length && prior
+      ? { slots: continuing.slots, until: prior.until } : continuing?.earlier;
+    const earlierSlots = lastList && lastList.until > now.getTime()
+      ? available.filter(s => lastList.slots.includes(s.startUtc) && !slots.includes(s)) : [];
+    const earlier = earlierSlots.length && lastList
+      ? { slots: earlierSlots.map(x => x.startUtc), until: lastList.until } : undefined;
     await replaceOffers(org, thread, [...slots, ...earlierSlots].map(({label,startUtc}) => ({label,startUtc})));
     const lines: string[] = [];
     if (prior?.refresh === "expired") lines.push("A oferta anterior venceu. Consultei a agenda novamente.");
     if (prior?.refresh === "changed") lines.push("A disponibilidade mudou. Nenhuma alteração foi feita.");
     if (slots.length) {
-      const heading = move ? "Opções para reagendar" : slots.length === 1 ? "Encontrei este horário livre" :
+      const heading = selection.more ? (slots.length === 1 ? "Encontrei mais uma opção" : "Encontrei outras opções") +
+        (move ? " para reagendar" : "") : move ? "Opções para reagendar" : slots.length === 1 ? "Encontrei este horário livre" :
         selection.filter.time && !selection.filter.comparison ? "Esse horário está livre em mais de uma data" :
         selection.filter.days === "business" ? "Tenho estes horários de segunda a sexta" : "Tenho estes horários disponíveis";
-      lines.push(heading + " (" + timezone + "):", ...slots.map((x,i) => (i+1) + ". " + x.label),
-        "Para confirmar, responda com o dia e a hora ou o número da opção em até 15 minutos. Se preferir, peça outro período.");
+      const zone = timezone === "America/Sao_Paulo" ? "horário de Brasília" : timezone;
+      lines.push(heading + " (" + zone + "):", ...slots.map((x,i) => (i+1) + ". " + x.label),
+        "", "Para confirmar, envie o número desta lista ou o dia e a hora em até 15 minutos.");
+      if (!selection.filter.time || selection.filter.comparison || selection.more)
+        lines.push(selection.more
+          ? "Se nenhuma opção servir, qual dia e horário funcionam melhor para você?"
+          : "Tem preferência de dia ou período? Posso buscar outras opções.");
     } else if (mode !== "link") {
-      lines.push(selection.seen.length
-        ? "Não encontrei outras opções nesse período. Quer consultar outro dia ou horário?"
-        : "Não encontrei horários livres nesse período. Qual outro dia ou horário funciona para você?");
+      lines.push(selection.exhausted ? "Por enquanto, esses são todos os horários livres na agenda." :
+        selection.more ? "Não encontrei outras opções nesse período." : "Não encontrei horários livres nesse período.",
+        "Qual dia e horário funcionam melhor para você? Pode indicar só o período, se preferir.");
+      if (earlier) lines.push("Se preferir uma opção anterior, me diga o dia e a hora.");
     }
     if (limits.hostName) lines.unshift("Reunião com " + limits.hostName);
     if (share && mode !== "text") lines.push((share === previous?.share ? "Consulte o mesmo convite: " :

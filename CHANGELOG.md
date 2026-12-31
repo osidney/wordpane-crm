@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 6.12.6
+
+- Ao receber “Só tem esses horários?” ou uma recusa das sugestões, o agente consulta a agenda novamente e oferece horários diferentes dos já mostrados na conversa recente. A quantidade por mensagem continua configurável.
+- O agente pergunta qual dia ou período seria melhor. O cliente pode pedir outro dia, outro período ou indicar uma preferência, como “terça depois das 15h”. Se as alternativas acabarem, o agente informa isso sem repetir a lista.
+- O número confirma somente uma opção da lista atual. Quando a consulta não traz novas opções, o cliente ainda pode indicar dia e hora da última lista válida, sem prorrogar os 15 minutos originais. A disponibilidade é conferida novamente na reserva.
+- Atualize o aplicativo. Esta correção não exige migração nem reconfiguração dos agentes.
+
 ## 6.12.5
 
 - A Agenda volta a usar o cabeçalho, a navegação lateral com busca e o botão de retorno a Módulos das demais configurações do CRM. No celular, use o seletor de seções do próprio painel.

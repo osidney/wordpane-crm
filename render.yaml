@@ -8,7 +8,7 @@ services:
     name: wordpane-crm
     runtime: image
     image:
-      url: ghcr.io/osidney/wordpane-crm:6.12.5
+      url: ghcr.io/osidney/wordpane-crm:6.12.6
       creds:
         fromRegistryCreds:
           name: wordpane-ghcr

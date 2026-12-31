@@ -1,8 +1,12 @@
-import { it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import postgres from "postgres";
-import { dayIsoInTz, timeInTz } from "@/lib/time/slots";
+import { dayIsoInTz, labelInTz, timeInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import { requestedSlot } from "@/server/agenda/agent-booking";
-import { reserveRequestedMeeting, prepare, confirm } from "@/server/ai/team-confirm";
+import * as availability from "@/server/agenda/availability";
+import { isBookingFollowup } from "@/server/agenda/booking-preference";
+import * as offers from "@/server/agenda/offers";
+import * as settings from "@/server/agenda/settings";
+import { acceptance, reserveRequestedMeeting, prepare, confirm, type Challenge } from "@/server/ai/team-confirm";
 import { agentSchema } from "@/lib/agent-team";
 import { GET, POST } from "@/app/api/public/sales/[token]/route";
 import { shareToken } from "@/server/sales/shares";
@@ -18,6 +22,108 @@ vi.mock("@/server/agenda/flag",()=>({agendaEnabled:()=>true}));
 vi.mock("@/server/oauth/puerta",()=>({mismoOrigen:()=>true}));
 vi.mock("@/lib/env",()=>({getEnv:()=>({APP_BASE_URL:"https://local.invalid",ENCRYPTION_KEY:Buffer.alloc(32,9).toString("base64")})}));
 vi.mock("@/server/events/bus",()=>({publish:vi.fn()}));
+
+describe("Outros horários na conversa do WhatsApp", () => {
+  const actor = { organizationId: "org", userId: "owner", role: "owner" as const };
+  const agent = agentSchema.parse({
+    id: "a", name: "Lia", enabled: true, role: "Agenda", tone: "", model: "", knowledge: "",
+    instructions: "", cost: 0, permissions: ["booking"],
+    policy: { bookingMode: "text", bookingCount: 3, automatic: ["booking"] },
+  });
+  const timezone = "America/Sao_Paulo";
+  const first = [
+    zonedWallClockToUtc("2027-01-02", "10:45", timezone)!.toISOString(),
+    zonedWallClockToUtc("2027-01-04", "17:30", timezone)!.toISOString(),
+    zonedWallClockToUtc("2027-01-05", "17:30", timezone)!.toISOString(),
+  ];
+  const question = "Só tem esses horários?";
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  function calendar(rounds: number) {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T15:00:00Z") });
+    const candidates = first.flatMap(start => Array.from({ length: rounds }, (_, i) => {
+      const ms = Date.parse(start) + i * 30 * 60_000;
+      return { startUtc: new Date(ms).toISOString(), endUtc: new Date(ms + 30 * 60_000).toISOString() };
+    }));
+    const slots = availability.filterFreeSlots(candidates, [], { now: new Date(), timezone, minNoticeHours: 0 });
+    vi.spyOn(settings, "getSettings").mockResolvedValue({ ...settings.DEFAULT_CALENDAR_SETTINGS, timezone });
+    vi.spyOn(availability, "computeAvailability").mockResolvedValue(slots);
+    const saved = vi.spyOn(offers, "replaceOffers").mockResolvedValue(undefined);
+    return { saved, slots };
+  }
+
+  async function ask(text: string, previous?: Challenge, until = Date.now() + 15 * 60_000) {
+    if (previous) {
+      expect(acceptance(previous, text)).toBeNull();
+      expect(isBookingFollowup(text), text).toBe(true);
+    }
+    const answer = await prepare(actor, "chat", "booking", agent, text,
+      previous && { challenge: previous, until });
+    expect(answer?.challenge?.action).toBe("booking");
+    if (previous) expect(answer?.reply).toMatch(/\bdia\b[^?.\n]*(?:horário|hora|período)[^?.\n]*\?/i);
+    return { challenge: answer!.challenge!, reply: answer!.reply };
+  }
+
+  it("mostra três novas opções a cada pedido, sem voltar às listas anteriores", async () => {
+    const { slots } = calendar(4);
+    const initial = await ask("Quero agendar uma reunião");
+    let challenge = initial.challenge;
+    expect(challenge.slots).toEqual(first);
+    for (const slot of first) expect(initial.reply).toContain(labelInTz(slot, timezone));
+    const shown = new Set(first);
+    for (const text of [question, "Tem mais opções?", question]) {
+      const next = await ask(text, challenge);
+      challenge = next.challenge;
+      expect(challenge.slots).toHaveLength(3);
+      for (const old of shown) expect(next.reply).not.toContain(labelInTz(old, timezone));
+      for (const slot of challenge.slots!) {
+        expect(shown.has(slot)).toBe(false);
+        expect(next.reply).toContain(labelInTz(slot, timezone));
+        shown.add(slot);
+      }
+      expect(acceptance(challenge, "2")).toBe(challenge.slots![1]);
+    }
+    expect(shown).toEqual(new Set(slots.map(slot => slot.startUtc)));
+  });
+
+  it("ao esgotar as opções, mantém a escolha por dia e hora sem renovar o prazo original", async () => {
+    const { saved } = calendar(1);
+    const initial = await ask("Quero agendar uma reunião");
+    expect(initial.challenge.slots).toEqual(first);
+    const expires = Date.now() + 15 * 60_000;
+    let challenge = initial.challenge;
+    for (const text of [question, "Tem mais opções?"]) {
+      const next = await ask(text, challenge);
+      challenge = next.challenge;
+      expect(challenge.slots).toEqual([]);
+      for (const slot of first) expect(next.reply).not.toContain(labelInTz(slot, timezone));
+      expect(acceptance(challenge, "1")).toBeNull();
+      expect(acceptance(challenge, "Pode ser sábado às 10:45?")).toBeNull();
+      expect(acceptance(challenge, "Pode ser sábado às 10:45")).toBe(first[0]);
+      expect(saved).toHaveBeenLastCalledWith("org", "chat",
+        expect.arrayContaining([expect.objectContaining({ startUtc: first[0] })]));
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+    }
+    expect(acceptance(challenge, "Pode ser sábado às 10:45", new Date(expires - 1))).toBe(first[0]);
+    expect(acceptance(challenge, "Pode ser sábado às 10:45", new Date(expires))).toBeNull();
+  });
+
+  it("lembra quais horários já mostrou sem reativar uma oferta que acabou de vencer", async () => {
+    const { saved } = calendar(2);
+    const initial = await ask("Quero agendar uma reunião");
+    const until = Date.now() + 15 * 60_000;
+    vi.setSystemTime(until + 60_000);
+    const { challenge, reply } = await ask(question, initial.challenge, until);
+    expect(challenge.slots).toHaveLength(3);
+    for (const slot of first) expect(reply).not.toContain(labelInTz(slot, timezone));
+    expect(acceptance(challenge, "Pode ser sábado às 10:45")).toBeNull();
+    expect(saved.mock.lastCall?.[2].map(slot => slot.startUtc)).toEqual(challenge.slots);
+  });
+});
 
 const dbUrl = process.env.AGENT_TEST_DB;
 it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única no Postgres",async()=>{

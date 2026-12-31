@@ -302,7 +302,7 @@ export async function generate(
                 ].includes(t),
               )
               .join(","),
-          allow.includes("booking") ? "Para marcar reunião, consultar outros dias ou horários ou pedir link de agenda, use booking. Se o cliente mudar de assunto, responda à pergunta atual sem repetir a oferta de horários. Nunca invente horários, links ou confirmações. Para cancelar ou reagendar use booking somente quando o cliente pedir expressamente essa alteração." : "",
+          allow.includes("booking") ? "Para marcar reunião, consultar outros dias ou horários ou pedir link de agenda, use booking. Após uma oferta, trate perguntas como ‘só tem esses horários?’ como pedidos de alternativas. Se a preferência não estiver clara, pergunte qual dia e horário ou período funciona melhor. Se o cliente mudar de assunto, responda à pergunta atual sem repetir a oferta de horários. Nunca invente horários, links ou confirmações. Para cancelar ou reagendar use booking somente quando o cliente pedir expressamente essa alteração." : "",
           policy?.sequence && !d.link?.stage
             ? "Quando houver mais de uma ação necessária, adicione plan com 2 a 5 objetos {action,detail}. Repita a primeira ação e detalhe nos campos action e detail do JSON principal. Dentro de plan use somente ações permitidas entre qualify, task, followup, offer, discount e stage. Use uma vez cada ação, no máximo uma proposta (offer ou discount), stage sempre por último. Não combine followup com stage, pois o avanço cancela o retorno. Para task e followup use títulos de até 140 caracteres. Mantenha billing, booking e human isolados. Para ação única omita plan."
             : "Sugira apenas uma ação e não inclua plan.",

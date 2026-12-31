@@ -57,22 +57,24 @@ export function chooseSlot(slots: string[], zone: string, text: string, now = ne
   const value = normalizeBookingTime(text)
     .replace(/^(?:pode ser|quero|prefiro|confirmo|escolho|pode marcar|pode agendar),? /, "")
     .replace(/^(?:a|o|na|no) /, "")
-    .replace(/^(?:para |pra |dia )(?=.+ (?:as )?\d)/, "");
+    .replace(/^(?:para |pra )(?=.+ (?:as )?\d)/, "")
+    .replace(/^dia (?=\d{1,2}\/)/, "");
   const ordinal = /^(?:opcao |horario )?([1-5]|primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa])(?: horario| opcao)?$/.exec(value);
   if (ordinal) {
     if (/^(segunda|quarta|quinta)$/.test(value)) return null;
     const index = Number(ordinal[1]) || ["primeir","segund","terceir","quart","quint"].indexOf(ordinal[1]!.slice(0,-1)) + 1;
     return slots[index - 1] ?? null;
   }
-  const match = /^(?:(?:(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:[- ]feira)?|(hoje|amanha|depois de amanha)|(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?),? )?(?:as )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$/.exec(value);
+  const match = /^(?:(?:(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:[- ]feira)?|(hoje|amanha|depois de amanha)|(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?|dia (0?[1-9]|[12]\d|3[01])),? )?(?:as )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$/.exec(value);
   if (!match) return null;
-  const [, weekday, relative, dd, mm, year, hour, minute, clockMinute] = match;
+  const [, weekday, relative, dd, mm, year, dayNumber, hour, minute, clockMinute] = match;
   const time = hour!.padStart(2, "0") + ":" + (minute ?? clockMinute ?? "00");
   // Uma referência a outro grupo de opções exige um dia explícito.
-  const candidates = weekday || relative || dd ? [...new Set([...slots, ...earlier])] : slots;
+  const candidates = weekday || relative || dd || dayNumber ? [...new Set([...slots, ...earlier])] : slots;
   const matches = candidates.filter(s => {
     if (timeInTz(s, zone) !== time) return false;
     const day = dayIsoInTz(new Date(s), zone);
+    if (dayNumber) return day.slice(-2) === dayNumber.padStart(2, "0");
     if (relative) return day === addDaysISO(todayInTz(now, zone), ["hoje","amanha","depois de amanha"].indexOf(relative));
     if (dd && mm) return day === [year ?? day.slice(0, 4), mm.padStart(2, "0"), dd.padStart(2, "0")].join("-");
     return !weekday || weekdays[new Date(day+"T12:00Z").getUTCDay()] === weekday;

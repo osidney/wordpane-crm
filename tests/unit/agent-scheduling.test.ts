@@ -37,6 +37,11 @@ describe("Agenda por agente", () => {
       expect(chooseSlot(weekdays, zone, "Pode marcar na terça às 3 da tarde", now)).toBe(weekdays[1]);
       expect(chooseSlot(saturday, zone, "sábado às 10 da noite", now)).toBeNull();
       expect(chooseSlot(saturday, zone, "02/01/2027 às 10:45", now)).toBe(saturday[1]);
+      expect(chooseSlot(saturday, zone, "Pode ser dia 2 às 10:45", now)).toBe(saturday[1]);
+      expect(chooseSlot(saturday, zone, "Pode marcar para dia 02/01 às 10:45", now)).toBe(saturday[1]);
+      expect(chooseSlot(saturday, zone, "dia 2 às 10:45?", now)).toBeNull();
+      expect(chooseSlot(saturday, zone, "dia 2", now)).toBeNull();
+      expect(chooseSlot(saturday, zone, "dia 2 às 10", now, ["2027-02-02T13:00:00Z"])).toBeNull();
       expect(chooseSlot(saturday, zone, "às 11:30", now)).toBe(saturday[2]);
       expect(chooseSlot(saturday, zone, "02/01/2028 às 10:45", now)).toBeNull();
     });
@@ -45,6 +50,7 @@ describe("Agenda por agente", () => {
       const choose = (text: string) => chooseSlot(weekdays, zone, text, now, saturday);
       expect(choose("Pode ser sábado às 10")).toBe(saturday[0]);
       expect(choose("02/01 às 10:45")).toBe(saturday[1]);
+      expect(choose("Dia 2 às 10:45")).toBe(saturday[1]);
       expect(choose("1")).toBe(weekdays[0]);
       expect(choose("o segundo horário")).toBe(weekdays[1]);
       expect(choose("às 10h")).toBe(weekdays[0]);

@@ -9,6 +9,14 @@ Use uma organização de teste com Agenda habilitada, canal simulado em modo aut
 5. No modo com link e texto, refaça a consulta. Confira que o convite é o mesmo e que usar os dois caminhos cria uma única reunião. Ao reagendar, pedir outro período deve manter a reunião original como alvo.
 6. Em Agentes de IA, siga o atalho para **Confirmações e lembretes**. Confira o foco após carregar, os intervalos e o atalho para **Meu perfil** sem habilitar envios reais.
 
+## Mais horários pelo WhatsApp
+
+1. Em uma conversa nova, peça os horários disponíveis. Com pelo menos nove vagas, pergunte “Só tem esses horários?” e depois “Tem mais opções?”. Confira que o agente consulta o calendário a cada pedido, apresenta três listas sem horários repetidos e pergunta qual dia ou período o cliente prefere. Nenhuma dessas perguntas cria reserva.
+2. Responda “2”. Confira se o CRM reservou uma única reunião no segundo horário da lista mais recente.
+3. Em outra conversa, restrinja a busca a “sábado de manhã” com apenas três vagas. Pergunte “Só tem esses horários?”. O agente deve informar que não encontrou outras opções no período e perguntar a preferência sem oferecer novamente as três vagas. O número “1” isolado não deve confirmar uma reserva antiga.
+4. Repita o passo anterior e responda “Prefiro terça depois das 15h”. Verifique o dia e a hora de cada sugestão e confirme que o agente atende à restrição também ao receber “mais opções”.
+5. Repita o esgotamento. Dentro do prazo original, confirme por dia e hora da última lista e confira a disponibilidade no momento da reserva. Repita depois de 15 minutos e confirme que nenhuma reserva foi feita com a oferta vencida.
+
 ## Reservas e acompanhamento
 
 Use uma organização de teste com SMTP e canais simulados. Defina a URL do CRM com HTTPS e ative os botões. Configure a política de alteração e cancelamento do agente.

@@ -1,4 +1,4 @@
-import { addDaysISO, dayIsoInTz, labelInTz, todayInTz, weekdayKeyOf, zonedWallClockToUtc } from "@/lib/time/slots";
+import { addDaysISO, dayIsoInTz, labelInTz, timeInTz, todayInTz, weekdayKeyOf, zonedWallClockToUtc } from "@/lib/time/slots";
 import * as supervisor from "@/app/api/agent/supervisor/route";
 import {runLearning,learningStats} from "@/server/ai/learning-lab";
 import { auditTurn } from "@/server/ai/supervisor-audit";
@@ -116,6 +116,8 @@ it.skipIf(!url).each([
   "reserva com envio após avançar para fora da etapa do agente",
   "convite pelo endereço informado após reserva",
   "consulta de dias úteis e escolha por extenso de um sábado oferecido antes",
+  "outras opções no sábado à tarde e confirmação pelo número da nova lista",
+  "esgotamento dos horários de sábado de manhã sem confirmar um número antigo",
   "oferta vencida, vaga ocupada e mudança de assunto para preço",
   "recuperação comercial",
   "preço de catálogo e revisão",
@@ -296,19 +298,19 @@ it.skipIf(!url).each([
         expect(sent).toHaveBeenCalledTimes(2);
         return;
       }
-      async function setupBookingDialog() {
+      async function setupBookingDialog(end = "12:15") {
         const zone = "America/Sao_Paulo";
         const today = todayInTz(new Date(), zone);
         const days = 6 - new Date(today + "T12:00:00Z").getUTCDay() || 7;
         const saturday = addDaysISO(today, days);
         const target = zonedWallClockToUtc(saturday, "10:00", zone)!.toISOString();
         const hours = Object.fromEntries(
-          ["mon", "tue", "wed", "thu", "fri", "sat"].map(day => [day, [{ start: "10:00", end: "12:15" }]]),
+          ["mon", "tue", "wed", "thu", "fri", "sat"].map(day => [day, [{ start: "10:00", end }]]),
         );
         await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
         await pg`insert into calendar_settings(id,organization_id,weekly_hours,connector,timezone,slot_minutes,min_notice_hours,max_days_ahead)
           values(${id},${org},${JSON.stringify(hours)}::text::jsonb,'google',${zone},45,0,${days + 5})`;
-        // O Google bloqueia tudo até o sábado. Restam três horários nesse dia e vários na semana seguinte.
+        // O Google bloqueia tudo até o sábado. Restam três horários de manhã e vários na semana seguinte.
         const startUtc = zonedWallClockToUtc(today, "00:00", zone)!.toISOString();
         google.busy.mockResolvedValue([{ startUtc, endUtc: target }]);
         team.agents[0]!.permissions.push("booking");
@@ -316,7 +318,58 @@ it.skipIf(!url).each([
         const service = await vi.importActual<typeof import("@/server/agenda/service")>("@/server/agenda/service");
         const bookings = () => pg`select extract(epoch from scheduled_at)*1000 as epoch_ms from booking where organization_id=${org}
           and conversation_id=${id} and kind='session'`;
-        return { zone, startUtc, target, service, bookings };
+        return { zone, startUtc, target, saturday, service, bookings };
+      }
+      async function askForAlternatives(period: "de manhã" | "à tarde") {
+        const dialog = await setupBookingDialog("18:15");
+        const { zone, saturday, bookings } = dialog;
+        // Só a primeira consulta depende do modelo. A pergunta seguinte precisa rever a agenda.
+        reply.mockResolvedValueOnce({
+          ok: true, data: { reply: "Vou consultar a agenda.", action: "booking", summary: "Disponibilidade", detail: "" },
+        });
+        const first = await dispatch("auto", "sent", "Quais horários disponíveis no sábado " + period + "?");
+        const initial: string[] = (await valid(org, first))?.r.result.challenge.slots;
+        expect(initial).toHaveLength(3);
+        for (const slot of initial) expect(sent.mock.calls[0]?.[0].text).toContain(labelInTz(slot, zone));
+        google.busy.mockClear();
+        const second = await receive("sent", "Só tem esses horários?");
+        expect(reply).toHaveBeenCalledOnce();
+        expect(google.busy).toHaveBeenCalled();
+        expect(book).not.toHaveBeenCalled();
+        expect(await bookings()).toHaveLength(0);
+        const current: string[] = (await valid(org, second))?.r.result.challenge?.slots ?? [];
+        const answer = sent.mock.calls[1]?.[0].text;
+        expect(new Set([...initial, ...current]).size).toBe(initial.length + current.length);
+        for (const slot of initial) expect(answer).not.toContain(labelInTz(slot, zone));
+        for (const slot of [...initial, ...current]) {
+          expect(dayIsoInTz(new Date(slot), zone)).toBe(saturday);
+          expect(timeInTz(slot, zone) < "12:00").toBe(period === "de manhã");
+        }
+        return { ...dialog, current, answer };
+      }
+      if (scenario === "outras opções no sábado à tarde e confirmação pelo número da nova lista") {
+        const { zone, current, answer, service, bookings } = await askForAlternatives("à tarde");
+        expect(current).toHaveLength(3);
+        current.forEach((slot, i) => expect(answer).toContain((i + 1) + ". " + labelInTz(slot, zone)));
+        book.mockImplementationOnce(service.createSessionBooking);
+        await receive("sent", "2");
+        expect(sent.mock.calls[2]?.[0].text).toContain("Reunião confirmada");
+        expect(sent.mock.calls[2]?.[0].text).toContain(labelInTz(current[1]!, zone));
+        expect(book).toHaveBeenCalledOnce();
+        expect(google.create).toHaveBeenCalledOnce();
+        expect((await bookings()).map(row => Number(row.epoch_ms))).toEqual([Date.parse(current[1]!)]);
+        return;
+      }
+      if (scenario === "esgotamento dos horários de sábado de manhã sem confirmar um número antigo") {
+        const { current, answer, bookings } = await askForAlternatives("de manhã");
+        expect(current).toEqual([]);
+        expect(answer).toMatch(/horário|opç|período|vaga/i);
+        expect(answer).not.toMatch(/^\d+\. /m);
+        await receive("sent", "1");
+        expect(book).not.toHaveBeenCalled();
+        expect(google.create).not.toHaveBeenCalled();
+        expect(await bookings()).toHaveLength(0);
+        return;
       }
       if (scenario === "oferta vencida, vaga ocupada e mudança de assunto para preço") {
         const { zone, startUtc, target, service, bookings } = await setupBookingDialog();
