@@ -33,25 +33,46 @@ export function normalizeChoice(text: string) {
     .replace(/[.!]+$/, "").replace(/\s+/g, " ");
 }
 
+export const weekdays = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+
+// Uma hora sem sufixo só faz sentido em contexto. "2" sozinho continua sendo a opção 2.
+export function normalizeBookingTime(text: string) {
+  return normalizeChoice(text).replace(/,? por favor$/, "")
+    .replace(/(\d) horas?\b/g, "$1h")
+    .replace(/\b(as|das|apos|antes de|depois de|a partir de) ([01]?\d|2[0-3])(?=$|[? ])/g, "$1 $2h")
+    .replace(/\b(0?[1-9]|1[0-2])(h(?:[0-5]\d)?|:[0-5]\d) da (manha|tarde|noite)\b/g,
+      (original, hour: string, minutes: string, period: string) => {
+        const n = Number(hour);
+        if ((period === "manha" && n === 12) || (period === "noite" && n < 6) ||
+            (period === "tarde" && n > 6 && n < 12)) return original;
+        return String(period === "manha" || n === 12 ? n : n + 12) + minutes;
+      });
+}
+
 // Só aceitar uma escolha inequívoca dentro da oferta. Nunca deduzir por substring.
-export function chooseSlot(slots: string[], zone: string, text: string) {
-  const value = normalizeChoice(text)
-    .replace(/^(?:pode ser|quero|prefiro|confirmo|escolho)(?:,)? /, "")
-    .replace(/^(?:a|o|na|no) /, "").replace(/,? por favor$/, "");
+export function chooseSlot(slots: string[], zone: string, text: string, now = new Date(), earlier: string[] = []) {
+  const value = normalizeBookingTime(text)
+    .replace(/^(?:pode ser|quero|prefiro|confirmo|escolho|pode marcar|pode agendar),? /, "")
+    .replace(/^(?:a|o|na|no) /, "")
+    .replace(/^(?:para |pra |dia )(?=.+ (?:as )?\d)/, "");
   const ordinal = /^(?:opcao |horario )?([1-5]|primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa])(?: horario| opcao)?$/.exec(value);
   if (ordinal) {
     if (/^(segunda|quarta|quinta)$/.test(value)) return null;
     const index = Number(ordinal[1]) || ["primeir","segund","terceir","quart","quint"].indexOf(ordinal[1]!.slice(0,-1)) + 1;
     return slots[index - 1] ?? null;
   }
-  const match = /^(?:(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)? |(\d{1,2})\/(\d{1,2}) )?(?:as )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$/.exec(value);
+  const match = /^(?:(?:(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:[- ]feira)?|(hoje|amanha|depois de amanha)|(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?),? )?(?:as )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$/.exec(value);
   if (!match) return null;
-  const time = match[4]!.padStart(2,"0") + ":" + (match[5] ?? match[6] ?? "00");
-  const matches = slots.filter(s => {
+  const [, weekday, relative, dd, mm, year, hour, minute, clockMinute] = match;
+  const time = hour!.padStart(2, "0") + ":" + (minute ?? clockMinute ?? "00");
+  // Uma referência a outro grupo de opções exige um dia explícito.
+  const candidates = weekday || relative || dd ? [...new Set([...slots, ...earlier])] : slots;
+  const matches = candidates.filter(s => {
     if (timeInTz(s, zone) !== time) return false;
     const day = dayIsoInTz(new Date(s), zone);
-    if (match[2]) return day.slice(5) === match[3]!.padStart(2,"0") + "-" + match[2].padStart(2,"0");
-    return !match[1] || ["domingo","segunda","terca","quarta","quinta","sexta","sabado"][new Date(day+"T12:00Z").getUTCDay()] === match[1];
+    if (relative) return day === addDaysISO(todayInTz(now, zone), ["hoje","amanha","depois de amanha"].indexOf(relative));
+    if (dd && mm) return day === [year ?? day.slice(0, 4), mm.padStart(2, "0"), dd.padStart(2, "0")].join("-");
+    return !weekday || weekdays[new Date(day+"T12:00Z").getUTCDay()] === weekday;
   });
   return matches.length === 1 ? matches[0]! : null;
 }
@@ -59,7 +80,7 @@ export function chooseSlot(slots: string[], zone: string, text: string) {
 // Only an affirmative, single booking command. Never infer consent from a
 // question, an ordinal, a model-generated date or an example in history.
 export function requestedMeeting(text: string) {
-  return /^(?:(?:oi|ola|por favor),? )?(?:(?:eu )?(?:quero|gostaria de|pode|vamos) )?(?:agende|marque|agendar|marcar|reserve|reservar)(?: (?:uma |a )?(?:reuniao|conversa|call|consulta|horario))?(?: (?:para|pra|no dia|dia))? (hoje|amanha|depois de amanha|\d{1,2}\/\d{1,2}(?:\/\d{4})?)(?:,)? (?:as )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))(?:,? por favor)?$/.exec(normalizeChoice(text));
+  return /^(?:(?:oi|ola|por favor),? )?(?:(?:eu )?(?:quero|gostaria de|pode|vamos) )?(?:agende|marque|agendar|marcar|reserve|reservar)(?: (?:uma |a )?(?:reuniao|conversa|call|consulta|horario))?(?: (?:para|pra|no dia|dia))? (hoje|amanha|depois de amanha|\d{1,2}\/\d{1,2}(?:\/\d{4})?)(?:,)? (?:as )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$/.exec(normalizeBookingTime(text));
 }
 
 export function requestedSlot(slots: string[], zone: string, text: string, now: Date) {

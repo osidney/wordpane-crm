@@ -1,6 +1,7 @@
 "use client";
 
 import hours from "./hours.module.css";
+import Link from "next/link";
 import {Plus,X} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,15 @@ export function AgendaClient() {
       }
     })();
   }, []);
+
+  const loaded = settings !== null;
+  useEffect(() => {
+    if (!loaded || window.location.hash !== "#lembretes") return;
+    // The anchor is rendered only after the calendar settings have loaded.
+    const reminders = document.getElementById("lembretes");
+    reminders?.scrollIntoView({ block: "center" });
+    reminders?.focus({ preventScroll: true });
+  }, [loaded]);
 
   async function refreshPreview() {
     const res = await fetch("/api/calendar/availability").catch(() => null);
@@ -307,15 +317,27 @@ export function AgendaClient() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="lembretes" tabIndex={-1} aria-labelledby="titulo-lembretes"
+        className="scroll-mt-6 target:ring-2 target:ring-brand-text/40">
         <CardHeader>
-          <CardTitle>Lembretes para clientes</CardTitle>
-          <CardDescription>Escolha quando avisar o cliente antes da reunião. O lembrete inclui opções para confirmar presença ou cancelar.</CardDescription>
+          <CardTitle id="titulo-lembretes">Lembretes para clientes</CardTitle>
+          <CardDescription>
+            Escolha com quanto tempo de antecedência avisar o cliente e clique em Salvar.
+            O lembrete vai para a conversa ou o e-mail vinculado à reunião, inclusive nas reservas feitas pela IA.
+            O cliente pode confirmar a presença ou cancelar.
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
           {[[15,"15 minutos"],[30,"30 minutos"],[60,"1 hora"],[1440,"1 dia"],[2880,"2 dias"]].map(([n,label])=><label key={n} className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={settings.reminderMinutes?.includes(Number(n)) ?? false}
               onChange={e=>patch({reminderMinutes:e.target.checked?[...(settings.reminderMinutes??[]),Number(n)]:(settings.reminderMinutes??[]).filter(v=>v!==n)})}/>{label}</label>)}
+          <p className="w-full border-t pt-3 text-xs leading-5 text-text-2">
+            Para receber avisos neste dispositivo, ative “Reuniões próximas” e permita as notificações em{" "}
+            <Link href="/perfil" target="_blank" rel="noopener"
+              className="font-semibold text-brand-text underline underline-offset-2">
+              Meu perfil → Notificações ↗
+            </Link>
+          </p>
         </CardContent>
       </Card>
       <Card>

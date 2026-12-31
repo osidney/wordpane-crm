@@ -7,6 +7,7 @@ import { authorizedBilling } from "./authorized-billing";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getSettings } from "@/server/agenda/settings";
 import { computeAvailability } from "@/server/agenda/availability";
+import { selectBookingSlots, type BookingFilter } from "@/server/agenda/booking-preference";
 import { replaceOffers } from "@/server/agenda/offers";
 import { BookingError, createSessionBooking } from "@/server/agenda/service";
 import type { Agent } from "@/lib/agent-team";
@@ -19,12 +20,17 @@ export type Challenge = {
   action: "billing" | "booking";
   token?: string;
   slots?: string[];
+  filter?: BookingFilter;
+  seen?: string[];
+  earlier?: { slots: string[]; until: number };
   timezone?: string;
   limits?: BookingLimits;
   share?: string;
   change?: { kind: "cancel" | "move"; id: string; start: string };
 };
-export function acceptance(challenge: Challenge, text: string) {
+export type BookingContext = { challenge: Challenge; until: number; refresh?: "expired" | "changed" };
+
+export function acceptance(challenge: Challenge, text: string, now = new Date()) {
   const value = text.trim().toUpperCase();
   if (challenge.action === "billing")
     return !!challenge.token && value === "CONFIRMO " + challenge.code
@@ -35,7 +41,8 @@ export function acceptance(challenge: Challenge, text: string) {
   return (
     challenge.slots?.find(
       (_, i) => value === "AGENDAR " + challenge.code + " " + (i + 1),
-    ) ?? (challenge.timezone && challenge.slots ? chooseSlot(challenge.slots, challenge.timezone, text) : null)
+    ) ?? (challenge.timezone && challenge.slots ? chooseSlot(challenge.slots, challenge.timezone, text, now,
+      challenge.earlier && challenge.earlier.until > now.getTime() ? challenge.earlier.slots : []) : null)
   );
 }
 async function bookingLimits(actor: SessionContext, agent: Agent) {
@@ -93,6 +100,7 @@ export async function prepare(
   action: Challenge["action"],
   agent: Agent,
   request = "",
+  prior?: BookingContext,
 ) {
   const org = actor.organizationId;
   const code = randomBytes(3).toString("hex").toUpperCase();
@@ -143,7 +151,9 @@ export async function prepare(
     const timezone = settings.timezone;
     const intent = normalizeChoice(request);
     const cancel = /\b(cancelar|cancele|desmarcar|desmarque)\b/.test(intent);
-    const move = /\b(reagendar|remarcar|reagende|remarque|mudar o horario)\b/.test(intent);
+    const previous = prior?.challenge;
+    const continuingMove = previous?.change?.kind === "move" && !cancel;
+    const move = continuingMove || /\b(reagendar|remarcar|reagende|remarque|mudar o horario)\b/.test(intent);
     let change: Challenge["change"];
     if (cancel || move) {
       if ((cancel && move) || (cancel ? !policy?.bookingCancel : !policy?.bookingReschedule)) return null;
@@ -153,6 +163,7 @@ export async function prepare(
       if (rows.length !== 1) return null;
       const row = rows[0]!;
       change = { kind: cancel ? "cancel" : "move", id: row.id, start: new Date(Number(row.start_ms)).toISOString() };
+      if (continuingMove && (change.id !== previous.change?.id || change.start !== previous.change.start)) return null;
       if (cancel) return {
         challenge: { action, code, change },
         reply: "Para cancelar a reunião de " + labelInTz(change.start, timezone) +
@@ -160,16 +171,32 @@ export async function prepare(
       };
       if (row.duration_minutes !== settings.slotMinutes) return null;
     }
-    const available = await computeAvailability(org, { settings, now: new Date() });
-    if (!available.length) return {
-      challenge: undefined,
-      reply: "Não encontrei horários livres dentro do período permitido pela agenda. Nenhuma alteração foi feita. Quer falar com a equipe sobre outras opções?",
-    };
+    const now = new Date();
+    const available = await computeAvailability(org, { settings, now });
+    if (!available.length) {
+      if (prior) await replaceOffers(org, thread, []);
+      return {
+        challenge: undefined,
+        reply: "Não encontrei horários livres dentro do período permitido pela agenda. Nenhuma alteração foi feita. Quer falar com a equipe sobre outras opções?",
+      };
+    }
     const mode = move ? "text" : policy?.bookingMode === "choice"
-      ? /\blink\b/.test(intent) ? "link" : /\b(horarios|opcoes)\b/.test(intent) ? "text" : "both"
+      ? /\blink\b/.test(intent) ? "link" : prior || /\b(horarios|opcoes)\b/.test(intent) ? "text" : "both"
       : policy?.bookingMode ?? "text";
     let share: string | undefined;
-    if (mode !== "text" && settings.connector === "google" && canUseModule(actor, "pipeline", true)) {
+    // Um cliente que alterna entre o link e o texto mantém a mesma chave de reserva.
+    if (!move && previous?.share && settings.connector === "google" && canUseModule(actor, "pipeline", true)) {
+      const [active] = await getSql()`select s.id, b.id as booked from sales_share s left join booking b
+        on b.organization_id=s.organization_id and b.id='shared-' || s.id::text
+        where s.id=${previous.share} and s.organization_id=${org} and s.conversation_id=${thread}
+        and s.kind='booking' and s.expires_at>now()`;
+      if (active?.booked) return {
+        challenge: undefined,
+        reply: "Já existe uma reserva vinculada a este convite. Confira os detalhes em " + shareUrl(previous.share),
+      };
+      if (active) share = previous.share;
+    }
+    if (!share && mode !== "text" && settings.connector === "google" && canUseModule(actor, "pipeline", true)) {
       const id = randomUUID();
       const [created] = await getSql()`insert into sales_share(id,organization_id,lead_id,conversation_id,kind,title,details,expires_at)
         select ${id},c.organization_id,l.id,c.id,'booking','Agendar reunião',${"agent:"+JSON.stringify(limits)},now()+interval '24 hours'
@@ -179,22 +206,46 @@ export async function prepare(
       if (created) share = id;
     }
     if (!share && mode === "link") return null;
-    const slots = mode === "link" ? [] : available.slice(0, policy?.bookingCount ?? 3);
-    await replaceOffers(org, thread, slots.map(({label,startUtc}) => ({label,startUtc})));
-    const lines = slots.length ? [
-      (move ? "Escolha um novo horário" : "Escolha um horário") + " (" + timezone + "):",
-      ...slots.map((x,i) => (i+1) + ". " + x.label),
-      "Responda com o número da opção em até 15 minutos.",
-    ] : [];
+    const continuing = prior && !prior.refresh && prior.until > now.getTime() && previous?.timezone === timezone
+      && previous.change?.id === change?.id && mode !== "link" ? previous : undefined;
+    const selection = selectBookingSlots(available, {
+      timezone, now, limit: policy?.bookingCount ?? 3, text: request, previous: continuing,
+      refreshFilter: prior?.refresh && previous?.timezone === timezone ? previous.filter : undefined,
+    });
+    const slots = mode === "link" ? [] : selection.slots;
+    const earlierSlots = available.filter(s => continuing?.slots?.includes(s.startUtc) && !slots.includes(s));
+    const earlier = earlierSlots.length && prior
+      ? { slots: earlierSlots.map(x => x.startUtc), until: prior.until } : undefined;
+    await replaceOffers(org, thread, [...slots, ...earlierSlots].map(({label,startUtc}) => ({label,startUtc})));
+    const lines: string[] = [];
+    if (prior?.refresh === "expired") lines.push("A oferta anterior venceu. Consultei a agenda novamente.");
+    if (prior?.refresh === "changed") lines.push("A disponibilidade mudou. Nenhuma alteração foi feita.");
+    if (slots.length) {
+      const heading = move ? "Opções para reagendar" : slots.length === 1 ? "Encontrei este horário livre" :
+        selection.filter.time && !selection.filter.comparison ? "Esse horário está livre em mais de uma data" :
+        selection.filter.days === "business" ? "Tenho estes horários de segunda a sexta" : "Tenho estes horários disponíveis";
+      lines.push(heading + " (" + timezone + "):", ...slots.map((x,i) => (i+1) + ". " + x.label),
+        "Para confirmar, responda com o dia e a hora ou o número da opção em até 15 minutos. Se preferir, peça outro período.");
+    } else if (mode !== "link") {
+      lines.push(selection.seen.length
+        ? "Não encontrei outras opções nesse período. Quer consultar outro dia ou horário?"
+        : "Não encontrei horários livres nesse período. Qual outro dia ou horário funciona para você?");
+    }
     if (limits.hostName) lines.unshift("Reunião com " + limits.hostName);
-    if (share) lines.push("Escolha pela agenda (link válido por 24 horas): " + shareUrl(share));
+    if (share && mode !== "text") lines.push((share === previous?.share ? "Consulte o mesmo convite: " :
+      "Escolha pela agenda (link válido por 24 horas): ") + shareUrl(share));
     return {
-      challenge: { action, code, slots: slots.map(x => x.startUtc), timezone, share, limits, change },
+      challenge: { action, code, slots: slots.map(x => x.startUtc), timezone, share, limits, change,
+        earlier, filter: selection.filter, seen: selection.seen },
       reply: lines.join("\n"),
     };
   }
   return null;
 }
+export function canRefreshBooking(error: unknown) {
+  return error instanceof BookingError && (error.code === "slot_taken" || error.code === "slot_not_offered");
+}
+
 export async function confirm(
   actor: SessionContext,
   thread: string,

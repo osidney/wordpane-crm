@@ -45,6 +45,13 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     const token=shareToken(challenge.share!);
     const url="https://local.invalid/api/public/sales/"+token;
     expect(offer?.reply).toContain(url);
+    const followup = await prepare(actor,id,"booking",agent,"Tem outras opções?", {
+      challenge, until: Date.now() + 900000,
+    });
+    expect(followup?.challenge?.share).toBe(challenge.share);
+    expect(followup?.challenge?.slots?.some(s => slots.includes(s))).toBe(false);
+    expect(followup?.challenge?.earlier?.slots).toEqual(slots);
+    expect(await pg`select id from sales_share where organization_id=${org}`).toHaveLength(1);
     const ctx={params:Promise.resolve({token})};
     provider.busy.mockRejectedValueOnce(new Error("indisponível"));
     expect((await GET(new Request(url),ctx)).status).toBe(503);
@@ -63,20 +70,30 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in',${text})`;
     await confirm(actor,id,mid,turn,challenge,text);
     }
-    await reply(challenge,"o segundo horário");
+    await reply(followup!.challenge!,"o segundo horário");
     await post(slots[2]!);
     expect(provider.create).toHaveBeenCalledTimes(1);
     expect(await pg`select id from booking where organization_id=${org}`).toHaveLength(1);
     expect(await pg`select id from scheduled_chat where organization_id=${org}`).toHaveLength(1);
+    const alreadyBooked = await prepare(actor,id,"booking",agent,"Mais opções?", {
+      challenge: followup!.challenge!, until: Date.now() + 900000,
+    });
+    expect(alreadyBooked?.challenge).toBeUndefined();
+    expect(alreadyBooked?.reply).toContain(url);
     expect(await prepare(actor,id,"booking",agent,"quero cancelar")).toBeNull();
     const edit={...agent,policy:{...agent.policy,bookingCancel:true,bookingReschedule:true}};
     const move=await prepare(actor,id,"booking",edit,"quero reagendar");
     expect(move?.challenge?.change?.kind).toBe("move");
-    expect(move?.challenge?.change?.start).toBe(slots[1]);
-    await reply(move!.challenge!,"1");
+    expect(move?.challenge?.change?.start).toBe(followup?.challenge?.slots?.[1]);
+    const afternoon=await prepare(actor,id,"booking",edit,"à tarde",{
+      challenge:move!.challenge!, until:Date.now()+900000,
+    });
+    expect(afternoon?.challenge?.change).toEqual(move?.challenge?.change);
+    await reply(afternoon!.challenge!,"1");
     expect(provider.move).toHaveBeenCalledTimes(1);
+    expect(provider.create).toHaveBeenCalledTimes(1);
     const cancel=await prepare(actor,id,"booking",edit,"quero cancelar");
-    expect(cancel?.challenge?.change?.start).toBe(move!.challenge!.slots![0]);
+    expect(cancel?.challenge?.change?.start).toBe(afternoon!.challenge!.slots![0]);
     await reply(cancel!.challenge!,"CANCELAR "+cancel!.challenge!.code);
     expect(provider.cancel).toHaveBeenCalledTimes(1);
     expect(await pg`select id from booking where organization_id=${org} and status='cancelada'`).toHaveLength(1);

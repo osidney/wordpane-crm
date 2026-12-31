@@ -148,6 +148,15 @@ it("oferece somente horários disponíveis para a conversa", async () => {
   );
   expect(reserve).toHaveBeenCalledOnce();
 });
+it("não volta a oferecer sábado se não há nenhuma vaga em dia útil", async () => {
+  const available = { startUtc: "2027-01-02T13:00:00Z", label: "sáb 2 jan, 10:00" };
+  slots.mockResolvedValueOnce([available]);
+  const result = await prepare(owner, "thread", "booking", agent, "Durante a semana não tem horário?");
+  expect(result?.reply).toContain("Não encontrei horários livres nesse período");
+  expect(result?.reply).not.toContain(available.label);
+  expect(result?.challenge?.slots).toEqual([]);
+  expect(reserve).toHaveBeenCalledWith("org", "thread", []);
+});
 it("cria rascunho com preço de catálogo e desconto fixo, rejeita homônimos", async () => {
   const product = {
     id: crypto.randomUUID(),

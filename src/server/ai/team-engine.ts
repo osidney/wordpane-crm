@@ -24,7 +24,8 @@ import { budgetStatus, splitReply } from "@/lib/agent-controls";
 import { monthlySpend } from "./team-budget";
 import { attachment } from "./team-media";
 import { requestedMeeting } from "@/server/agenda/agent-booking";
-import { reserveRequestedMeeting, prepare, confirm, acceptance, type Challenge } from "./team-confirm";
+import { isBookingFollowup } from "@/server/agenda/booking-preference";
+import { reserveRequestedMeeting, prepare, confirm, acceptance, canRefreshBooking, type BookingContext, type Challenge } from "./team-confirm";
 import { stageGuidance } from "./stage-guidance";
 import { briefInstruction, canShareBrief } from "@/lib/agent-brief";
 import { approvedMemory, memoryDigest } from "./team-memory";
@@ -135,6 +136,7 @@ export async function generate(
   thread?: {
     turn?:string;
     inputIds?: string[];
+    bookingPreference?: boolean;
     onProviderFailure?: () => void;
     instagramProduct?:string;
     business?:ReturnType<typeof import("@/lib/agent-business").businessSummary>;
@@ -162,8 +164,8 @@ export async function generate(
   if (!a) return reject("Nenhum agente disponível para este passo.");
   if (d.graphRun?.direct) return directOutput(a, d.graphRun.direct);
   if (d.mode === "auto" && a.permissions.includes("booking") &&
-      a.policy?.automatic?.includes("booking") && requestedMeeting(text)) {
-    return { action: "booking" as const, detail: "", summary: "Pedido direto de reunião",
+      a.policy?.automatic?.includes("booking") && (requestedMeeting(text) || thread?.bookingPreference)) {
+    return { action: "booking" as const, detail: "", summary: thread?.bookingPreference ? "Consulta de horários" : "Pedido direto de reunião",
       reply: "Vou verificar a disponibilidade na agenda.", plan: undefined };
   }
   const pg = getSql(),
@@ -296,7 +298,7 @@ export async function generate(
                 ].includes(t),
               )
               .join(","),
-          allow.includes("booking") ? "Para marcar reunião, pedir horários ou link de agenda, use booking. Nunca invente horários, links ou confirmações. Para cancelar ou reagendar use booking somente quando o cliente pedir expressamente essa alteração." : "",
+          allow.includes("booking") ? "Para marcar reunião, consultar outros dias ou horários ou pedir link de agenda, use booking. Se o cliente mudar de assunto, responda à pergunta atual sem repetir a oferta de horários. Nunca invente horários, links ou confirmações. Para cancelar ou reagendar use booking somente quando o cliente pedir expressamente essa alteração." : "",
           policy?.sequence && !d.link?.stage
             ? "Quando houver mais de uma ação necessária, adicione plan com 2 a 5 objetos {action,detail}. Repita a primeira ação e detalhe nos campos action e detail do JSON principal. Dentro de plan use somente ações permitidas entre qualify, task, followup, offer, discount e stage. Use uma vez cada ação, no máximo uma proposta (offer ou discount), stage sempre por último. Não combine followup com stage, pois o avanço cancela o retorno. Para task e followup use títulos de até 140 caracteres. Mantenha billing, booking e human isolados. Para ação única omita plan."
             : "Sugira apenas uma ação e não inclua plan.",
@@ -638,6 +640,7 @@ export async function handleTeam(
     // autorização, confirmação, resumo ou caminho de uma publicação anterior.
     const recent = await pg`select id,agent,revision,audit_sources,
       result->'graphRun' graph_run,result->'challenge' challenge,
+      extract(epoch from sent_at + interval '15 minutes') * 1000 as offer_until,
       case when result->'commercial'->>'resolution' is distinct from 'clarification' then result->>'summary' end summary,
       created_at > now() - interval '30 minutes' as fresh
       from agent_turn where organization_id=${org} and conversation_id=${id}
@@ -676,11 +679,17 @@ export async function handleTeam(
       outcome = "done";
     };
     const challenge: Challenge | undefined = prev?.challenge;
+    const singleText = e.messages.length === 1 && e.messages[0]?.type === "text" &&
+      e.messages[0].text?.trim() === text.trim();
+    const prior: BookingContext | undefined = challenge?.action === "booking" &&
+        challenge.change?.kind !== "cancel" && prev?.offer_until && singleText
+      ? { challenge, until: Number(prev.offer_until) } : undefined;
     if (
       challenge &&
       !unavailable &&
       mode === "auto" &&
       acceptance(challenge, text) &&
+      (challenge.action !== "booking" || singleText) &&
       e.messages.length === 1
     ) {
       const agent = team.agents.find(
@@ -703,7 +712,26 @@ export async function handleTeam(
         await pg`update agent_turn set state='cancelled' where organization_id=${org} and id=${turn}`;
         return;
       }
-      const confirmation = await confirm(actor, id, c.latest, prev!.id, challenge, text);
+      const refresh = async (context: BookingContext, reason: "expired" | "changed") => {
+        // Falha de disponibilidade é recuperável. Nunca tente outra vaga sem nova escolha.
+        const offer = await prepare(actor, id, "booking", restrictAgent(agent, prev?.graph_run), "", {
+          ...context, refresh: reason,
+        });
+        if (!offer) throw Error("booking");
+        await pg`update agent_turn set state='sending',reason='Nova consulta de horários',
+          result=${JSON.stringify({ action: "booking", ...offer })}::text::jsonb,updated_at=now()
+          where organization_id=${org} and id=${turn} and state='thinking'`;
+        const delivered = await deliver(org, turn, offer.reply);
+        outcome = delivered === false ? "review" : "done";
+      };
+      if (prior && prior.until <= Date.now()) return await refresh(prior, "expired");
+      let confirmation;
+      try {
+        confirmation = await confirm(actor, id, c.latest, prev!.id, challenge, text);
+      } catch (error) {
+        if (prior && canRefreshBooking(error)) return await refresh(prior, "changed");
+        throw error;
+      }
       if (confirmation) {
         await sendConfirmation(confirmation);
         return;
@@ -772,6 +800,9 @@ export async function handleTeam(
     let providerFailed = false;
     let rejection: string | undefined;
     let commercial: CommercialEvidence | undefined;
+    const bookingContext = prior && prev?.agent === a?.id && !d.graphRun?.direct ? prior : undefined;
+    const bookingPreference = !!bookingContext && prev?.fresh && !d.requestedHuman &&
+      humanIntent(text) === "other" && isBookingFollowup(text);
     const result =
       a &&
       (mediaMessage ? !!media : !!text) &&
@@ -786,6 +817,7 @@ export async function handleTeam(
               id,
               turn,
               inputIds: graphInputs,
+              bookingPreference,
               media,
               business,
               instagramProduct: origin?.product ?? undefined,
@@ -826,7 +858,7 @@ export async function handleTeam(
     const price =
       usage.calls && p?.inputRate != null && p.outputRate != null
         ? (usage.input * p.inputRate + usage.output * p.outputRate) / 1000000
-        : result && !("foodAdvice" in result) && !d.graphRun?.direct && !(result.action === "booking" && !model && requestedMeeting(text))
+        : result && !("foodAdvice" in result) && !d.graphRun?.direct && !(result.action === "booking" && !model && (requestedMeeting(text) || bookingPreference))
           ? (a?.cost ?? 0)
           : 0;
     const target = d.graphRun?.trace?.at(-1);
@@ -872,8 +904,8 @@ export async function handleTeam(
       if (!(await valid(org, turn))) state = "cancelled";
       else {
         if (result.action === "booking" || result.action === "billing") {
-          if (result.action === "booking" && e.messages.length === 1 &&
-              e.messages[0]?.type === "text" && e.messages[0].text?.trim() === text.trim() &&
+          if (result.action === "booking" && singleText && !prior?.challenge.change &&
+              !prior?.challenge.share && (!prior || prior.until > Date.now()) &&
               !d.graphRun?.direct && requestedMeeting(text)) {
             const confirmation = await reserveRequestedMeeting(actor, id, a, text,
               async () => !!(await valid(org, turn)));
@@ -883,7 +915,7 @@ export async function handleTeam(
               return;
             }
           }
-          const offer = await prepare(actor, id, result.action, a, text);
+          const offer = await prepare(actor, id, result.action, a, text, bookingContext);
           if (!offer) state = "pending";
           else {
             result.reply = offer.reply;

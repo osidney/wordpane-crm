@@ -1,12 +1,24 @@
-import { addDaysISO, todayInTz } from "@/lib/time/slots";
+import { addDaysISO, dayIsoInTz, labelInTz, todayInTz, weekdayKeyOf, zonedWallClockToUtc } from "@/lib/time/slots";
 import * as supervisor from "@/app/api/agent/supervisor/route";
 import {runLearning,learningStats} from "@/server/ai/learning-lab";
 import { auditTurn } from "@/server/ai/supervisor-audit";
 import { confirm, acceptance, type Challenge } from "@/server/ai/team-confirm";
+import { getOffers } from "@/server/agenda/offers";
 import { encryptSecret } from "@/lib/crypto";
 const book=vi.hoisted(()=>vi.fn());
+const google = vi.hoisted(() => ({
+  busy: vi.fn(async () => [] as { startUtc: string; endUtc: string }[]),
+  create: vi.fn(async () => ({ externalId: "event", joinUrl: "https://meet.example.invalid/test" })),
+}));
+vi.mock("@/server/agenda/connectors/google", () => ({ listGoogleBusy: google.busy }));
+vi.mock("@/server/agenda/connectors", () => ({
+  bindConnector: async () => ({ createMeeting: google.create }),
+}));
 vi.mock("@/server/agenda/flag",()=>({agendaEnabled:()=>true}));
-vi.mock("@/server/agenda/service",()=>({createSessionBooking:book}));
+vi.mock("@/server/agenda/service", async (original) => ({
+  ...(await original<typeof import("@/server/agenda/service")>()),
+  createSessionBooking: book,
+}));
 const billing = vi.hoisted(() =>
   vi.fn(async () => Response.json({ issued: true })),
 );
@@ -97,6 +109,8 @@ it.skipIf(!url).each([
   "erro do provedor",
   "menção em agendamento",
   "reserva direta",
+  "consulta de dias úteis e escolha por extenso de um sábado oferecido antes",
+  "oferta vencida, vaga ocupada e mudança de assunto para preço",
   "recuperação comercial",
   "preço de catálogo e revisão",
   "comparação de pacotes em uma prospecção em andamento",
@@ -274,6 +288,107 @@ it.skipIf(!url).each([
         await dispatch("auto", "human", "Quero um atendente humano agora");
         expect((await status())[0]).toMatchObject({ai_enabled:false,handoff_reason:"cliente"});
         expect(sent).toHaveBeenCalledTimes(2);
+        return;
+      }
+      async function setupBookingDialog() {
+        const zone = "America/Sao_Paulo";
+        const today = todayInTz(new Date(), zone);
+        const days = 6 - new Date(today + "T12:00:00Z").getUTCDay() || 7;
+        const saturday = addDaysISO(today, days);
+        const target = zonedWallClockToUtc(saturday, "10:00", zone)!.toISOString();
+        const hours = Object.fromEntries(
+          ["mon", "tue", "wed", "thu", "fri", "sat"].map(day => [day, [{ start: "10:00", end: "12:15" }]]),
+        );
+        await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
+        await pg`insert into calendar_settings(id,organization_id,weekly_hours,connector,timezone,slot_minutes,min_notice_hours,max_days_ahead)
+          values(${id},${org},${JSON.stringify(hours)}::text::jsonb,'google',${zone},45,0,${days + 5})`;
+        // O Google bloqueia tudo até o sábado. Restam três horários nesse dia e vários na semana seguinte.
+        const startUtc = zonedWallClockToUtc(today, "00:00", zone)!.toISOString();
+        google.busy.mockResolvedValue([{ startUtc, endUtc: target }]);
+        team.agents[0]!.permissions.push("booking");
+        team.agents[0]!.policy = { automatic: ["booking"], bookingMode: "text", bookingCount: 3 };
+        const service = await vi.importActual<typeof import("@/server/agenda/service")>("@/server/agenda/service");
+        const bookings = () => pg`select extract(epoch from scheduled_at)*1000 as epoch_ms from booking where organization_id=${org}
+          and conversation_id=${id} and kind='session'`;
+        return { zone, startUtc, target, service, bookings };
+      }
+      if (scenario === "oferta vencida, vaga ocupada e mudança de assunto para preço") {
+        const { zone, startUtc, target, service, bookings } = await setupBookingDialog();
+        team.agents[0]!.permissions.push("catalog");
+        await pg`insert into settings_module (organization_id, module) values (${org}, 'proposals') on conflict do nothing`;
+        await pg`insert into proposal_product (id, organization_id, name, unit_cents)
+          values (gen_random_uuid(), ${org}, 'Plano Aurora', 30000)`;
+        reply.mockResolvedValueOnce({
+          ok: true, data: { reply: "Vou consultar a agenda.", action: "booking", summary: "Disponibilidade", detail: "" },
+        });
+        const first = await dispatch("auto", "sent", "Quais horários disponíveis?");
+        expect((await getOffers(org, id))[0]?.startUtc).toBe(target);
+        await pg`update agent_turn set sent_at=now()-interval '16 minutes' where organization_id=${org} and id=${first}`;
+        google.busy.mockClear();
+        await receive("sent", "1");
+        expect(google.busy).toHaveBeenCalled();
+        expect(sent.mock.calls[1]?.[0].text).toContain("oferta anterior venceu");
+        expect(sent.mock.calls[1]?.[0].text).toContain(labelInTz(target, zone));
+        expect(book).not.toHaveBeenCalled();
+
+        // A vaga some do Google entre a nova oferta e a tentativa de reserva pelo CRM.
+        const next = new Date(Date.parse(target) + 45 * 60_000).toISOString();
+        google.busy.mockResolvedValue([{ startUtc, endUtc: next }]);
+        book.mockImplementationOnce(service.createSessionBooking);
+        const updated = await receive("sent", "1");
+        await expect(book.mock.results[0]?.value).rejects.toMatchObject({ code: "slot_taken" });
+        const answer = sent.mock.calls[2]?.[0].text;
+        expect(answer).toContain("disponibilidade mudou");
+        expect(answer).not.toContain(labelInTz(target, zone));
+        expect(answer).toContain(labelInTz(next, zone));
+        const slots: string[] = (await valid(org, updated))?.r.result.challenge.slots;
+        expect(slots[0]).toBe(next);
+        expect((await getOffers(org, id)).map(slot => slot.startUtc)).toEqual(slots);
+
+        const price = "Plano Aurora custa R$ 300,00.";
+        reply.mockResolvedValueOnce({ ok: true, data: { reply: price, action: "none", summary: "", detail: "" } });
+        google.busy.mockClear();
+        await receive("sent", "Qual o valor?");
+        expect(JSON.stringify(reply.mock.calls.at(-1))).toContain("Qual o valor?");
+        expect(sent.mock.calls[3]?.[0].text).toBe(price);
+        expect(google.busy).not.toHaveBeenCalled();
+        expect(sent).toHaveBeenCalledTimes(4);
+        expect(book).toHaveBeenCalledOnce();
+        expect(google.create).not.toHaveBeenCalled();
+        expect(await bookings()).toHaveLength(0);
+        return;
+      }
+      if (scenario === "consulta de dias úteis e escolha por extenso de um sábado oferecido antes") {
+        const { zone, target, service, bookings } = await setupBookingDialog();
+        await book.withImplementation(service.createSessionBooking, async () => {
+          await reply.withImplementation(async () => ({
+            ok: true, data: { reply: "Vou consultar a agenda.", action: "booking", summary: "Disponibilidade", detail: "" },
+          }), async () => {
+            await dispatch("auto", "sent", "Quais horários disponíveis?");
+            expect(google.busy).toHaveBeenCalled();
+            expect(sent.mock.calls[0]?.[0].text).toContain(labelInTz(target, zone));
+            const turn = await receive("sent", "Durante a semana não tem horário?");
+            const [row] = await pg`select result from agent_turn where organization_id=${org} and id=${turn}`;
+            const slots: string[] = row?.result?.challenge?.slots ?? [];
+            expect(slots.length).toBeGreaterThan(0);
+            const answer = sent.mock.calls[1]?.[0].text;
+            expect(answer).not.toMatch(/\b(?:sáb|dom)\b/i);
+            for (const slot of slots) {
+              expect(["mon", "tue", "wed", "thu", "fri"]).toContain(weekdayKeyOf(dayIsoInTz(new Date(slot), zone), zone));
+              expect(answer).toContain(labelInTz(slot, zone));
+            }
+            expect(await bookings()).toHaveLength(0);
+            expect(google.create).not.toHaveBeenCalled();
+            // receive executa o mesmo despacho em paralelo para verificar a idempotência.
+            await receive("sent", "Pode ser sábado às 10");
+            expect(sent).toHaveBeenCalledTimes(3);
+            expect(sent.mock.calls[2]?.[0].text).toContain("Reunião confirmada");
+            expect(sent.mock.calls[2]?.[0].text).toContain(labelInTz(target, zone));
+            expect(book).toHaveBeenCalledOnce();
+            expect(google.create).toHaveBeenCalledOnce();
+            expect((await bookings()).map(row => Number(row.epoch_ms))).toEqual([Date.parse(target)]);
+          });
+        });
         return;
       }
       if (scenario === "reserva direta") {
@@ -840,6 +955,7 @@ it.skipIf(!url).each([
       await pg`update uazapi_credentials set sync_policy='{"mode":"selective","ai":false}' where organization_id=${org}`;
       expect(await valid(org, transfer)).toBeNull();
     } finally {
+      google.busy.mockReset();
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${user}`;
       delete db.__wordpanecrmSql;

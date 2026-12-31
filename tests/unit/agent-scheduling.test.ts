@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { agentCalendar, chooseSlot, shareLimits, withinWindow } from "@/server/agenda/agent-booking";
+import { agentCalendar, chooseSlot, requestedMeeting, requestedSlot, shareLimits, withinWindow } from "@/server/agenda/agent-booking";
 import { googleBusy } from "@/server/agenda/google-busy";
 import { DEFAULT_CALENDAR_SETTINGS } from "@/server/agenda/settings";
 import { filterFreeSlots } from "@/server/agenda/availability";
@@ -24,6 +24,65 @@ describe("Agenda por agente", () => {
       expect(chooseSlot(slots,zone,reply)).toBe(slots[1]);
     for(const reply of ["segunda", "às 15h", "sim", "não quero o segundo", "2 ou 3", "5", "14h"])
       expect(chooseSlot(slots,zone,reply)).toBeNull();
+  });
+  describe("Escolha de horário na conversa", () => {
+    // Sexta-feira, 1º de janeiro, às 22h em São Paulo. Em UTC já é sábado.
+    const now = new Date("2027-01-02T01:00:00Z");
+    const saturday = ["2027-01-02T13:00:00Z", "2027-01-02T13:45:00Z", "2027-01-02T14:30:00Z"];
+    const weekdays = ["2027-01-04T13:00:00Z", "2027-01-05T18:00:00Z"];
+
+    it("aceita dia e hora sem exigir número da opção ou sufixo h", () => {
+      expect(chooseSlot(saturday, zone, "Pode ser sábado às 10", now)).toBe(saturday[0]);
+      expect(chooseSlot(saturday, zone, "Sábado às 10 da manhã", now)).toBe(saturday[0]);
+      expect(chooseSlot(weekdays, zone, "Pode marcar na terça às 3 da tarde", now)).toBe(weekdays[1]);
+      expect(chooseSlot(saturday, zone, "sábado às 10 da noite", now)).toBeNull();
+      expect(chooseSlot(saturday, zone, "02/01/2027 às 10:45", now)).toBe(saturday[1]);
+      expect(chooseSlot(saturday, zone, "às 11:30", now)).toBe(saturday[2]);
+      expect(chooseSlot(saturday, zone, "02/01/2028 às 10:45", now)).toBeNull();
+    });
+
+    it("só recupera uma oferta anterior com dia explícito", () => {
+      const choose = (text: string) => chooseSlot(weekdays, zone, text, now, saturday);
+      expect(choose("Pode ser sábado às 10")).toBe(saturday[0]);
+      expect(choose("02/01 às 10:45")).toBe(saturday[1]);
+      expect(choose("1")).toBe(weekdays[0]);
+      expect(choose("o segundo horário")).toBe(weekdays[1]);
+      expect(choose("às 10h")).toBe(weekdays[0]);
+      expect(choose("10:45")).toBeNull();
+      expect(choose("3")).toBeNull();
+    });
+
+    it("usa a data local da agenda para hoje e amanhã", () => {
+      const options = ["2027-01-02T02:00:00Z", ...saturday];
+      expect(chooseSlot(options, zone, "Hoje às 23h", now)).toBe(options[0]);
+      expect(chooseSlot(options, zone, "Amanhã às 10h", now)).toBe(saturday[0]);
+      expect(chooseSlot(options, zone, "Hoje às 10h", now)).toBeNull();
+      expect(requestedSlot(options, zone, "Agende hoje às 23h", now)).toBe(options[0]);
+      expect(requestedSlot(options, zone, "Marque amanhã às 10h", now)).toBe(saturday[0]);
+    });
+
+    it("não confirma perguntas, recusas, alternativas ou horários indisponíveis", () => {
+      for (const text of [
+        "Durante a semana não tem horário?", "sábado às 10?", "Pode ser sábado às 10?",
+        "Não", "Não quero sábado às 10", "sábado às 10 ou 10:45", "sábado às 10:15",
+        "1 ou 2", "Qual o preço?", "Quero falar com um atendente",
+      ]) expect(chooseSlot(saturday, zone, text, now), text).toBeNull();
+      const twoSaturdays = [...saturday, "2027-01-09T13:00:00Z"];
+      expect(chooseSlot(twoSaturdays, zone, "sábado às 10", now)).toBeNull();
+    });
+
+    it("só reserva sem oferta quando recebe um comando explícito", () => {
+      for (const text of [
+        "Pode ser sábado às 10", "Amanhã às 10h", "Agende amanhã às 10h?",
+        "Não marque amanhã às 10h", "Marque amanhã às 10h ou 10:45", "2",
+      ]) {
+        expect(requestedMeeting(text), text).toBeNull();
+        expect(requestedSlot(saturday, zone, text, now), text).toBeNull();
+      }
+      const command = "Agende 02/01/2027 às 10:45";
+      expect(requestedMeeting(command)).not.toBeNull();
+      expect(requestedSlot(saturday, zone, command, now)).toBe(saturday[1]);
+    });
   });
   it("respeita eventos de dia inteiro, transparência, cancelamentos, páginas e o evento em edição",async()=>{
     const load = vi.fn().mockResolvedValueOnce({timeZone:zone,items:[

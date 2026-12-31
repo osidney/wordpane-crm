@@ -10,6 +10,7 @@ As versões [4.0.0](../CHANGELOG.md#400) e [4.7.0](../CHANGELOG.md#470) estão i
 
 | Publicação | Destaque | Notas por versão |
 |---|---|---|
+| 6.12.2 | Agendamento por dia e horário na conversa e atalhos para lembretes | [6.12.2](../CHANGELOG.md#6122) |
 | 6.12.1 | Resposta do agente independente do avanço no funil e contexto de perguntas sobre preços | [6.12.1](../CHANGELOG.md#6121) |
 | 6.12.0 | NFS-e pelo Emissor Nacional com A1, homologação e histórico por empresa | [6.12.0](../CHANGELOG.md#6120) |
 | 6.11.9 | Comparação de pacotes na prospecção e continuidade das conversas sobre preços | [6.11.9](../CHANGELOG.md#6119) |

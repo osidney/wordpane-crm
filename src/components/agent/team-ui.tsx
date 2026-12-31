@@ -1,4 +1,5 @@
 "use client";
+import NextLink from "next/link";
 import { specialties, specialtyKeys, type Specialty } from "@/lib/agent-expertise";
 import { AgentVoice } from "./agent-voice";
 import {verticalCatalog,verticalIds} from "@/lib/verticals";
@@ -1011,7 +1012,7 @@ function Controls({
           <p className={muted}>{auto.includes("booking")
             ? "Em canais automáticos, o agente pode reservar sem aprovação da equipe quando o cliente pedir uma data e hora livres por texto. Exemplo de pedido direto — Agende uma reunião para 25/08 às 14h. Se faltar uma escolha, o agente oferece horários ou o link da agenda."
             : "Para reservar sem aprovação da equipe, selecione Automática em Agendar com confirmação e use o canal em modo Automático."}</p>
-          <p className={muted}>A Agenda da empresa define expediente, duração, calendário, Meet e lembretes. O agente respeita sempre o prazo mais restritivo.</p>
+          <p className={muted}>A Agenda da empresa define expediente, duração, calendário e Meet. O agente respeita sempre o prazo mais restritivo.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Como oferecer horários">
               <select className={field} value={p.bookingMode ?? "text"}
@@ -1048,6 +1049,23 @@ function Controls({
               {key === "bookingCancel" ? "Permitir cancelamento com código de confirmação" : "Permitir reagendamento com confirmação"}
             </label>
           ))}
+          <div className="space-y-1.5 rounded-xl bg-subtle p-3">
+            <h4 className="text-sm font-semibold">Confirmação e lembretes</h4>
+            <p className={muted}>
+              O agente confirma a reserva na conversa. Para avisar o cliente antes da reunião,{" "}
+              <NextLink href="/settings/modules/calendar#lembretes" target="_blank" rel="noopener"
+                className="font-semibold text-brand-text underline underline-offset-2">
+                configure os lembretes da Agenda ↗
+              </NextLink>
+            </p>
+            <p className={muted}>
+              O responsável pela conversa pode ativar “Reuniões próximas” em{" "}
+              <NextLink href="/perfil" target="_blank" rel="noopener"
+                className="font-semibold text-brand-text underline underline-offset-2">
+                Meu perfil → Notificações ↗
+              </NextLink>
+            </p>
+          </div>
         </section>
       )}
       {a.permissions.includes("followup") &&

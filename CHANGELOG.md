@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 6.12.2
+
+- O agente considera dias úteis, fim de semana, datas, turnos e horários antes de limitar as sugestões. É possível pedir outras opções ou escolher pelo dia e pela hora, como em “Pode ser sábado às 10”.
+- A escolha pelo número vale para a última lista. O cliente ainda pode escolher por dia e hora uma opção da lista imediatamente anterior enquanto ela estiver válida. A Agenda confere a disponibilidade novamente e solicita nova escolha se a vaga foi ocupada ou o prazo venceu.
+- A configuração do agente agora indica onde ativar lembretes para o cliente e avisos para o responsável pela conversa.
+- Atualize o aplicativo. A correção dispensa migração adicional e mantém as preferências atuais de lembretes.
+
 ## 6.12.1
 
 - O agente automático pode responder mesmo quando o funil recusa um avanço por falta de um campo obrigatório. A resposta precisa ser independente da ação. O histórico identifica a pendência e preserva as ações concluídas.
