@@ -60,6 +60,18 @@ try {
     const live = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
     assert.ok(live?.ok(), "A rota deve estar disponível");
     await area.getByText("Horários de atendimento", { exact: true }).waitFor();
+    const nav = page.getByRole("navigation", { name: "Configurações", exact: true });
+    await page.getByRole("heading", { name: "Configurações", exact: true }).waitFor();
+    await page.getByRole("navigation", { name: "Localização" }).getByRole("link", { name: "Módulos" }).waitFor();
+    await nav.getByRole("searchbox").waitFor();
+    const currentPage = nav.locator('a[href="/settings/modules/calendar"][aria-current=page]');
+    await currentPage.waitFor();
+    const menuBox = await nav.boundingBox();
+    const panelBox = await area.boundingBox();
+    assert.ok(menuBox && panelBox && menuBox.x + menuBox.width <= panelBox.x + 1,
+      "A navegação de Configurações deve ficar à esquerda do painel da Agenda no computador");
+    assert.equal(await page.locator("main h1").count(), 1);
+    await page.getByRole("heading", { name: "Agenda", exact: true }).waitFor();
     for (const name of ["Disponibilidade", "Reuniões", "Confirmações", "Equipe e funil"]) {
       await button(name).waitFor();
     }
@@ -94,6 +106,8 @@ try {
     assert.equal((await firstPreview).status(), 200);
     await time.waitFor();
     await capture("agenda");
+    await capture("agenda-ampla", 1720, 1120);
+    await capture("agenda-notebook", 1366, 768);
     const theme = async tema => {
       await ctx.addCookies([{ name: "vocero-apariencia", url: origin, value: encodeURIComponent(
         JSON.stringify({ tema, letra: "inter", tamano: "normal", densidad: "normal" })
@@ -107,6 +121,13 @@ try {
     await theme("menta");
     await capture("agenda-tablet", 800, 1040);
     await capture("agenda-celular", 375, 834);
+    const picker = nav.getByRole("button", { name: "Horários", exact: true });
+    assert.equal(await picker.getAttribute("aria-expanded"), "false");
+    await picker.click();
+    await nav.getByRole("searchbox").waitFor();
+    await currentPage.waitFor();
+    await picker.click();
+    await currentPage.waitFor({ state: "hidden" });
     await capture("agenda-compacta", 320, 755);
     await page.setViewportSize({ width: 1440, height: 1080 });
     const edit = button("Editar segunda-feira das 09:00 às 12:00");
@@ -214,8 +235,6 @@ try {
     assert.equal(await button("Confirmações").count(), 0);
     assert.equal(await button("Salvar alterações").count(), 0);
     assert.ok(await edit.isDisabled());
-    const nav = page.getByRole("navigation", { name: "Configurações", exact: true });
-    await nav.getByRole("button", { name: /Configurações.*Agenda/ }).click();
     const search = nav.getByRole("searchbox");
     await search.fill("Agenda");
     const item = nav.locator("[data-settings-result]").first();

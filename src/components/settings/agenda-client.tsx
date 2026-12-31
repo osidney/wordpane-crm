@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, Check, CircleCheck, CircleDashed, Clock3, Eye, RefreshCw, Video, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
 import { meetingNoticesPatchSchema, type MeetingNoticeOptions } from "@/lib/meeting-notices";
 import { AgendaHours } from "./agenda-hours";
 import { AgendaLayout } from "./agenda-panel";
@@ -118,12 +117,12 @@ function Editor({ initial, options, googleResult }: {
     if (hash) window.history.replaceState(window.history.state, "", hash);
     setTab(next);
     setExpanded(false);
-    scrollTop();
   }
 
   function preview(show: boolean) {
     setExpanded(show);
-    scrollTop();
+    if (show) scrollTop();
+    else requestAnimationFrame(() => top.current?.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.focus());
   }
 
   function patch(next: Partial<AgendaSettings>) {
@@ -195,24 +194,22 @@ function Editor({ initial, options, googleResult }: {
   return (
     <div ref={top} className={styles.editor}>
       {!expanded && <>
-        <PageHeader variant="standard" className={styles.header}
-          title={<>Agenda <span className={styles.badge}>Ativa</span></>}
-          description="Defina quando e como os clientes podem agendar reuniões."
-          actions={<>
+        <div className={styles.toolbar}>
+          <div className={styles.tabs} role="group" aria-label="Configurações da Agenda">
+            {tabs.map(({ key, label, icon: Icon }) => {
+              if (!hasNotices && (key === "team" || key === "confirmations")) return null;
+              return <button key={key} type="button" aria-pressed={tab === key} disabled={busy}
+                onClick={() => select(key)}><Icon size={16} aria-hidden />{label}</button>;
+            })}
+          </div>
+          <div className={styles.actions}>
             <Button variant="outline" disabled={busy} onClick={() => preview(true)}>
               <Eye size={16} aria-hidden /> Ver como cliente
             </Button>
             {canManage && <Button disabled={busy} onClick={() => void save()} aria-disabled={!dirty || busy}>
               <Check size={16} aria-hidden />{saving ? "Salvando…" : feedback && !dirty ? "Salvo" : "Salvar alterações"}
             </Button>}
-          </>}
-        />
-        <div className={styles.tabs} role="group" aria-label="Configurações da Agenda">
-          {tabs.map(({ key, label, icon: Icon }) => {
-            if (!hasNotices && (key === "team" || key === "confirmations")) return null;
-            return <button key={key} type="button" aria-pressed={tab === key} disabled={busy}
-              onClick={() => select(key)}><Icon size={16} aria-hidden />{label}</button>;
-          })}
+          </div>
         </div>
         {tab === "meetings" && (oauth === "error" || (oauth === "success" && settings.connector === "google"
           && connection?.connector === "google" && connection.state === "connected")) && <p className={styles.banner}

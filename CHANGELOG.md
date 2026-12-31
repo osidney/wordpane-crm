@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 6.12.5
+
+- A Agenda volta a usar o cabeçalho, a navegação lateral com busca e o botão de retorno a Módulos das demais configurações do CRM. No celular, use o seletor de seções do próprio painel.
+- As quatro abas, os horários e a simulação continuam disponíveis. A prévia se ajusta ao espaço do painel sem encobrir os controles.
+- Atualize o aplicativo. Os dados e as integrações da 6.12.4 são preservados, sem migrações adicionais.
+
 ## 6.12.4
 
 - As configurações da Agenda agora se dividem em **Disponibilidade**, **Reuniões**, **Confirmações** e **Equipe e funil**. Os ajustes das abas podem ser salvos ou descartados juntos. As credenciais continuam com validação e salvamento separados.

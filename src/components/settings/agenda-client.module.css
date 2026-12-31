@@ -9,45 +9,27 @@
   scroll-margin-top: .6rem;
 }
 .editor [hidden] { display: none !important; }
-.header { margin-bottom: .85rem; }
-.header h1 {
+.toolbar, .actions, .tabs {
   display: flex;
   align-items: center;
-  gap: .65rem;
-  font-size: clamp(1.7rem, 3.35cqi, 2.15rem);
-  line-height: 1.17;
-  font-weight: 750;
-  letter-spacing: -.045em;
+  min-width: 0;
 }
-.header p { line-height: 1.45; }
-.header button, .tabs button {
-  font-size: .8325rem;
+.toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1rem;
+}
+.actions {
+  gap: .5rem;
+  padding-bottom: .4rem;
+}
+.actions button, .tabs button {
+  font-size: .8125rem;
   font-weight: 620;
 }
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: .35rem;
-  padding: .32rem .6rem;
-  font-size: .72rem;
-  letter-spacing: 0;
-  background: var(--accent-tint);
-  color: var(--accent-text);
-  border-radius: 1rem;
-}
-.badge::before {
-  content: "";
-  width: .4rem;
-  height: .4rem;
-  border-radius: 50%;
-  background: currentColor;
-}
-.tabs {
-  display: flex;
-  gap: clamp(.8rem, 2.4cqi, 1.8rem);
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 1.15rem;
-}
+.tabs { gap: clamp(.7rem, 1.8cqi, 1.3rem); }
 .tabs button {
   display: inline-flex;
   align-items: center;
@@ -141,14 +123,18 @@
 .choice:has(input:checked) { border-color: var(--accent); background: var(--accent-tint); }
 .choice:has(input:checked) .tile { background: var(--bg-raised); }
 .choice:hover, .summary:hover { border-color: var(--accent-text); }
+@container agenda-settings (max-width: 55rem) {
+  .toolbar { gap: .25rem; }
+  .actions { order: -1; margin-left: auto; padding-bottom: 0; }
+  .tabs { width: 100%; }
+}
 @container agenda-settings (max-width: 47rem) {
-  .header > div:last-child { margin-left: 0; }
   .tabs { justify-content: space-between; gap: .4rem; }
   .tabs button { font-size: .8rem; gap: .35rem; }
 }
 @container agenda-settings (max-width: 36rem) {
-  .header > div:last-child { width: 100%; flex-wrap: nowrap; }
-  .header button {
+  .actions { width: 100%; }
+  .actions button {
     flex: 1;
     height: auto;
     min-height: 2.7rem;

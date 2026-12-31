@@ -57,9 +57,6 @@ export default async function ModulePage({
   if(id==="marketing" && s.role!=="owner") notFound();
   const selected = (await modulesFor(s.organizationId)).find((m) => m.id === id);
   if (!selected) notFound();
-  if (selected.id === "calendar" && selected.active) {
-    return <Calendar searchParams={searchParams} />;
-  }
   if (selected.id === "instagram_automations" && selected.active && canManageInstagramAutomations(s)) {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(await searchParams)) {
@@ -213,6 +210,8 @@ export default async function ModulePage({
             </section>
           ) : selected.id === "uazapi" ? (
             <UazapiSettings />
+          ) : selected.id === "calendar" ? (
+            <Calendar searchParams={searchParams} />
           ) : isVerticalId(selected.id) ? (
             <section className="space-y-4 rounded-2xl border bg-card p-5">
               <h2 className="text-lg font-bold">{selected.detail}</h2>

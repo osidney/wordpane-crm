@@ -14,7 +14,6 @@ import {
   Cake,
   Bot,
   ChevronDown,
-  ChevronRight,
   Code2,
   FileText,
   Layers3,
@@ -122,7 +121,6 @@ export function SettingsNav(props: MenuOptions) {
   return (
     <Navigation
       key={path + "-" + tab}
-      calendarPage={path === "/settings/modules/calendar"}
       initial={active}
       managedBrand={props.managedBrand}
       groups={groups}
@@ -131,13 +129,11 @@ export function SettingsNav(props: MenuOptions) {
   );
 }
 function Navigation({
-  calendarPage,
   initial,
   managedBrand,
   groups,
   current,
 }: {
-  calendarPage: boolean;
   initial: string;
   managedBrand?: boolean;
   groups: ReturnType<typeof centerSections>;
@@ -148,18 +144,6 @@ function Navigation({
     [mobile, show] = useState(false);
   const input = useRef<HTMLInputElement>(null),
     nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!calendarPage || !mobile) return;
-    const closeOutside = (e: Event) => {
-      if (e.target instanceof Node && !nav.current?.contains(e.target)) show(false);
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("focusin", closeOutside);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("focusin", closeOutside);
-    };
-  }, [calendarPage, mobile]);
   useEffect(() => {
     const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (el && nav.current)
@@ -198,15 +182,9 @@ function Navigation({
         onClick={() => show(!mobile)}
       >
         <SlidersHorizontal size={17} />
-        {calendarPage ? <>
-          Configurações <ChevronRight size={13} aria-hidden />
-          {initial} <ChevronRight size={13} aria-hidden /><strong>Agenda</strong>
-        </> : current?.label ?? "Seções"}
+        {current?.label ?? "Seções"}
         <ChevronDown size={16} className="ml-auto" />
       </button>
-      {calendarPage && <Link className={styles.moduleLink} href="/settings/modules">
-        <Layers3 size={15} aria-hidden />Módulos
-      </Link>}
       <div className={styles.tree} data-visible={mobile}>
         <label className={styles.search}>
           <Search size={17} />
@@ -224,9 +202,6 @@ function Navigation({
           />
           <kbd>/</kbd>
         </label>
-        {calendarPage && !q && <Link className={styles.link} href="/onboarding">
-          <ListPlus size={16} aria-hidden />Guia de início
-        </Link>}
         {matches.map((g) => {
           const Icon = groupIcons[g.title] ?? Settings;
           const visible = !!q || open === g.title;
