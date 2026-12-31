@@ -1,4 +1,5 @@
 import { readContactProfile } from "@/server/contact-profile";
+import { calendarModuleActive } from "@/server/agenda/module-active";
 import { getSql } from "@/lib/db";
 import {
   empty,
@@ -59,7 +60,7 @@ export async function accounts(org: string) {
   }))];
 }
 export async function directory(org: string): Promise<Directory> {
-  const [channels, funnels, stages, members] = await Promise.all([
+  const [channels, funnels, stages, members, calendarActive] = await Promise.all([
     accounts(org),
     funnelDirectory(org),
     getSql()<
@@ -68,8 +69,10 @@ export async function directory(org: string): Promise<Directory> {
     getSql()<
       { id: string; name: string }[]
     >`select m.id,u.name from member m join "user" u on u.id=m.user_id where m.organization_id=${org} order by u.name`,
+    calendarModuleActive(org),
   ]);
   return {
+    calendarActive,
     members,
     businessModules: await (await import("@/server/verticals/access")).enabledVerticals(org),
     channels: channels.map((a) => ({

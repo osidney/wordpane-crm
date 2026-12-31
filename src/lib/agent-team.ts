@@ -535,6 +535,7 @@ export function advanceSimulation(
 
 export type Option = { id: string; name: string };
 export type Directory = {
+  calendarActive?: boolean;
   businessModules?: import("./verticals").VerticalId[];
   members?: Option[];
   channels: Option[];

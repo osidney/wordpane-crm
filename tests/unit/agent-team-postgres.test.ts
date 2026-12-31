@@ -28,7 +28,7 @@ vi.mock("@/server/ai/authorized-billing", () => ({
 import { afterAll, it, expect, vi } from "vitest";
 import postgres from "postgres";
 import { configSchema } from "@/lib/agent-team";
-import { save, published, context } from "@/server/ai/team-store";
+import { save, published, context, directory } from "@/server/ai/team-store";
 import {
   alertIncident,
   dismissIncident,
@@ -350,6 +350,7 @@ it.skipIf(!url).each([
         return { ...dialog, current, answer };
       }
       if (scenario === "pedido de link sem ativação da Agenda") {
+        expect((await directory(org)).calendarActive).toBe(false);
         await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
         team.agents[0]!.permissions.push("booking");
         team.agents[0]!.policy = { automatic: ["booking"], bookingMode: "both" };
@@ -364,6 +365,7 @@ it.skipIf(!url).each([
       }
       if (scenario === "link da agenda interna, retomada de horários e reenvio com o mesmo convite") {
         const { bookings } = await setupBookingDialog("18:15");
+        expect((await directory(org)).calendarActive).toBe(true);
         await pg`update calendar_settings set connector='enlace-fijo' where organization_id=${org}`;
         await pg`insert into pipeline_stage(id,organization_id,name,position) values(${id},${org},'Entrada',1)`;
         await pg`insert into lead(id,organization_id,contact_id,stage_id) values(${id},${org},${id},${id})`;

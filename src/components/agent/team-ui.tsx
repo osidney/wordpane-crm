@@ -1009,6 +1009,11 @@ function Controls({
       {a.permissions.includes("booking") && (
         <section className="col-span-full space-y-3 rounded-xl border bg-card p-4">
           <h3 className="font-semibold">Agendamentos</h3>
+          {options.calendarActive === false && (
+            <p role="status" className="rounded-xl border bg-background p-3 text-sm">
+              <strong>Agenda inativa.</strong> Ative a Agenda nos módulos do CRM para o agente consultar horários, enviar convites e reservar reuniões.
+            </p>
+          )}
           <p className={muted}>{auto.includes("booking")
             ? "Em canais automáticos, o agente pode reservar sem aprovação da equipe quando o cliente pedir uma data e hora livres por texto. Exemplo de pedido direto — Agende uma reunião para 25/08 às 14h. Se faltar uma escolha, o agente oferece horários ou o link da agenda."
             : "Para reservar sem aprovação da equipe, selecione Automática em Agendar com confirmação e use o canal em modo Automático."}</p>
@@ -1124,8 +1129,8 @@ function Controls({
           "0",
         )}
       <p className={muted}>
-        Agenda e cobrança pedem confirmação por código na conversa. A cobrança
-        exige oferta pré-autorizada, cadastro válido e teto maior que zero.
+        Na Agenda, o cliente pode escolher pelo número da opção, pelo dia e horário ou pelo convite disponível.
+        A cobrança exige confirmação por código, oferta pré-autorizada, cadastro válido e teto maior que zero.
         Propostas e descontos geram rascunhos de um item do catálogo, sem envio.
         Ative a consulta ao catálogo para essas ações.
       </p>
