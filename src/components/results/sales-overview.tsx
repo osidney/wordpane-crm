@@ -238,11 +238,11 @@ function Trend({
             }}
             onBlur={() => focus(undefined)}
           />
-          <div className={styles.xaxis}>
-            {marks.map((i) => (
-              <span key={i}>{bucket(current[i]!.bucket)}</span>
-            ))}
-          </div>
+        </div>
+        <div className={styles.xaxis}>
+          {marks.map((i) => (
+            <span key={i}>{bucket(current[i]!.bucket)}</span>
+          ))}
         </div>
       </div>
       <p>

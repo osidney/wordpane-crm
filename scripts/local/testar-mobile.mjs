@@ -101,6 +101,23 @@ try {
         .filter((n) => n.offsetWidth > 0 && n.scrollWidth - n.clientWidth > 3)
         .map((n) => n.tagName + ":" + (n.scrollWidth - n.clientWidth)),
     );
+  // O SVG pode crescer com a largura e empurrar as datas para o cartão seguinte.
+  await go("/results");
+  const sales = page.getByRole("slider", { name: "Vendas acumuladas por período" });
+  await sales.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 1440, 1880]) {
+    await page.setViewportSize({ width, height: 900 });
+    const fits = await sales.evaluate((input) => {
+      const card = input.closest("section");
+      const graph = input.parentElement;
+      const dates = graph.nextElementSibling?.getBoundingClientRect();
+      const caption = card.querySelector("p").getBoundingClientRect();
+      return dates && graph.getBoundingClientRect().bottom < dates.top &&
+        dates.bottom < caption.top && caption.bottom < card.getBoundingClientRect().bottom;
+    });
+    assert.ok(fits, `Gráfico, datas e legenda devem caber no cartão de vendas em ${width}px`);
+  }
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     for (const path of ["/results", "/formularios", "/pipeline", "/inbox"]) {

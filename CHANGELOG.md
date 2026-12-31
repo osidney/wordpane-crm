@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 6.12.9
+
+- Em Resultados, o gráfico Evolução das vendas mantém a linha do zero, as datas e a legenda dentro do cartão em telas grandes e pequenas. O ajuste preserva os valores e a comparação com o período anterior.
+- Atualize apenas o aplicativo. Não há migrações de banco nem alterações de configuração.
+
 ## 6.12.8
 
 - O agente entende pedidos como “Marca na segunda às 19” quando o dia e a hora identificam uma única vaga oferecida. Se a última oferta tem uma só opção, “Pode ser esse horário msm” também confirma a escolha.

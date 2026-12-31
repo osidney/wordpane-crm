@@ -1,5 +1,10 @@
 # Guion E2E — Resultados: ventas, el agente, de dónde llegan y qué se cae
 
+**Evolução das vendas** — No ambiente local de demonstração, abra Resultados → Vendas.
+Em 320, 390, 1440 e 1880 px, confira se o eixo zero acompanha a base do gráfico,
+as datas aparecem abaixo dele e a legenda fica dentro do cartão, sem sobreposição.
+O teste de geometria está em `scripts/local/testar-mobile.mjs`.
+
 > Automatizado en `scripts/e2e-resultados.mjs` (`pnpm test:e2e:resultados`,
 > app viva con los mocks). Spec: [019](../../specs/019-resultados/spec.md).
 > Corre con la bandera `AGENDA` apagada o encendida: la lee del mismo entorno
