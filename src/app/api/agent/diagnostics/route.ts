@@ -9,7 +9,7 @@ import { audioSettingsView } from "@/server/ai/audio-credentials";
 import { storedVoice } from "@/server/ai/voice-provider";
 import { criticalPassed } from "@/server/ai/team-critical";
 import { passed } from "@/server/ai/team-grade";
-import { agendaEnabled } from "@/server/agenda/flag";
+import { calendarModuleActive } from "@/server/agenda/module-active";
 import { getSettings } from "@/server/agenda/settings";
 import { asaasEnabled } from "@/server/asaas/access";
 import { enabledVerticals } from "@/server/verticals/access";
@@ -115,7 +115,7 @@ export const POST = withAuth(async (s, req: Request) => {
             ? "Zoom"
             : "Agenda interna",
       ok:
-        agendaEnabled() &&
+        await calendarModuleActive(org) &&
         Object.values(calendar.weeklyHours).some((slots) => slots?.length) &&
         (connector === "enlace-fijo" || info[connector]),
       notice: calendar.minNoticeHours,

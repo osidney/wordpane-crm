@@ -4,10 +4,10 @@ import { labelInTz } from "@/lib/time/slots";
 import { cancelBooking, rescheduleBooking } from "@/server/agenda/service";
 import { randomBytes, randomUUID } from "node:crypto";
 import { authorizedBilling } from "./authorized-billing";
-import { agendaEnabled } from "@/server/agenda/flag";
+import { calendarModuleActive } from "@/server/agenda/module-active";
 import { getSettings } from "@/server/agenda/settings";
-import { computeAvailability } from "@/server/agenda/availability";
-import { selectBookingSlots, type BookingFilter } from "@/server/agenda/booking-preference";
+import { computeAvailability, GoogleAvailabilityError } from "@/server/agenda/availability";
+import { isBookingLinkRequest, selectBookingSlots, type BookingFilter } from "@/server/agenda/booking-preference";
 import { replaceOffers } from "@/server/agenda/offers";
 import { BookingError, createSessionBooking } from "@/server/agenda/service";
 import type { Agent } from "@/lib/agent-team";
@@ -81,14 +81,17 @@ export async function reserveRequestedMeeting(
   booked?: (id:string, sequence:number, advanced?:{from:string;to:string}) => void,
 ) {
   if (!requestedMeeting(text) || !agent.permissions.includes("booking") ||
-      !agent.policy?.automatic?.includes("booking") || !agendaEnabled() ||
-      !canUseModule(actor, "calendar", true)) return null;
+      !agent.policy?.automatic?.includes("booking") || !canUseModule(actor, "calendar", true) ||
+      !await calendarModuleActive(actor.organizationId)) return null;
   const limits = await bookingLimits(actor, agent);
   if (!limits) return null;
   const organizationId = actor.organizationId;
   const settings = agentCalendar(await getSettings(organizationId), limits);
   const now = new Date();
-  const slots = await computeAvailability(organizationId, { settings, now });
+  const slots = await computeAvailability(organizationId, { settings, now }).catch(error => {
+    if (error instanceof GoogleAvailabilityError) return [];
+    throw error;
+  });
   const startUtc = requestedSlot(slots.map(s => s.startUtc), settings.timezone, text, now);
   if (!startUtc) return null;
   if (!await stillCurrent()) throw Error("stale");
@@ -157,9 +160,13 @@ export async function prepare(
   }
   if (
     action === "booking" &&
-    canUseModule(actor, "calendar", true) &&
-    agendaEnabled()
+    agent.permissions.includes("booking") &&
+    canUseModule(actor, "calendar", true)
   ) {
+    if (!await calendarModuleActive(org)) return {
+      challenge: undefined,
+      reply: "O agendamento online está indisponível no momento. Quer falar com a equipe para combinar um horário?",
+    };
     const policy = agent.policy;
     const limits = await bookingLimits(actor, agent);
     if (!limits) return null;
@@ -188,7 +195,14 @@ export async function prepare(
       if (row.duration_minutes !== settings.slotMinutes) return null;
     }
     const now = new Date();
-    const available = await computeAvailability(org, { settings, now });
+    let available;
+    try {
+      available = await computeAvailability(org, { settings, now });
+    } catch (error) {
+      if (!(error instanceof GoogleAvailabilityError)) throw error;
+      return { challenge: undefined,
+        reply: "Não consegui consultar a agenda agora. Nenhuma reserva foi feita. Quer tentar de novo ou falar com a equipe?" };
+    }
     if (!available.length) {
       if (prior) await replaceOffers(org, thread, []);
       return {
@@ -196,13 +210,19 @@ export async function prepare(
         reply: "Não encontrei horários livres dentro do período permitido pela agenda. Nenhuma alteração foi feita. Quer falar com a equipe sobre outras opções?",
       };
     }
-    const mode = move ? "text" : policy?.bookingMode === "choice"
-      ? /\blink\b/.test(intent) ? "link" : prior || /\b(horarios|opcoes)\b/.test(intent) ? "text" : "both"
-      : policy?.bookingMode ?? "text";
+    const mode = move ? "text" : policy?.bookingMode ?? "choice";
+    const requestedLink = isBookingLinkRequest(request);
+    const includeLink = mode !== "text" && (requestedLink || mode === "both" || mode === "link");
+    if (mode !== "text" && (settings.connector === "google" || settings.connector === "enlace-fijo") &&
+        canUseModule(actor, "pipeline", true)) limits.bookingConnector = settings.connector;
+    const canShare = !!limits.bookingConnector;
     let share: string | undefined;
     // Um cliente que alterna entre o link e o texto mantém a mesma chave de reserva.
-    if (!move && previous?.share && settings.connector === "google" && canUseModule(actor, "pipeline", true)) {
-      const [active] = await getSql()`select s.id, b.id as booked from sales_share s left join booking b
+    if (previous?.share && canShare) {
+      const [active] = await getSql()`select s.id, b.id as booked from sales_share s
+        join conversation c on c.id=s.conversation_id and c.organization_id=s.organization_id and not c.is_test
+        join lead l on l.id=s.lead_id and l.organization_id=s.organization_id and l.contact_id=c.contact_id
+        left join booking b
         on b.organization_id=s.organization_id and b.id='shared-' || s.id::text
         where s.id=${previous.share} and s.organization_id=${org} and s.conversation_id=${thread}
         and s.kind='booking' and s.expires_at>now()`;
@@ -211,9 +231,10 @@ export async function prepare(
         meetingShare: settings.meetingNotices?.buttons === false ? undefined : previous.share,
         reply: "Já existe uma reserva vinculada a este convite. Confira os detalhes: " + shareUrl(previous.share),
       };
-      if (active) share = previous.share;
+      if (active && (previous.limits?.bookingConnector ?? "google") === settings.connector &&
+          previous.limits?.hostMemberId === limits.hostMemberId) share = previous.share;
     }
-    if (!share && mode !== "text" && settings.connector === "google" && canUseModule(actor, "pipeline", true)) {
+    if (!share && includeLink && canShare) {
       const id = randomUUID();
       const [created] = await getSql()`insert into sales_share(id,organization_id,lead_id,conversation_id,kind,title,details,expires_at)
         select ${id},c.organization_id,l.id,c.id,'booking','Agendar reunião',${"agent:"+JSON.stringify(limits)},now()+interval '24 hours'
@@ -222,18 +243,22 @@ export async function prepare(
         order by l.id limit 1 returning id`;
       if (created) share = id;
     }
-    if (!share && mode === "link") return null;
+    // O vínculo continua no desafio mesmo quando a URL não é repetida na mensagem.
+    const sendLink = share && (requestedLink || share !== previous?.share) ? share : undefined;
     // Após 15 minutos a lista não autoriza mais reservas. Por mais 15 minutos
     // ainda podemos evitar repetições ao consultar outras opções na mesma agenda.
     const recent = prior && !prior.refresh && prior.until + 900_000 > now.getTime() && previous?.timezone === timezone
-      && previous.limits?.hostMemberId === limits.hostMemberId && previous.change?.id === change?.id &&
-      mode !== "link" ? previous : undefined;
+      && previous.limits?.hostMemberId === limits.hostMemberId && previous.change?.id === change?.id
+      ? previous : undefined;
     const continuing = prior && prior.until > now.getTime() ? recent : undefined;
     const selection = selectBookingSlots(available, {
       timezone, now, limit: policy?.bookingCount ?? 3, text: request, previous: recent,
       refreshFilter: prior?.refresh && previous?.timezone === timezone ? previous.filter : undefined,
     });
-    const slots = mode === "link" ? [] : selection.slots;
+    const wantsBoth = requestedLink && /\b(?:e (?:o |os |mais )?(?:link|horarios|opcoes)|(?:link|horarios) (?:tambem|junto))\b/.test(intent);
+    const linkOnly = !!sendLink && !selection.more && !wantsBoth && (requestedLink || mode === "link");
+    const linkUnavailable = !sendLink && (requestedLink || (mode === "link" && !prior));
+    const slots = linkOnly || (linkUnavailable && recent && !selection.more) ? [] : selection.slots;
     // Consultas vazias não substituem a última lista nem renovam seu prazo.
     const lastList = continuing?.slots?.length && prior
       ? { slots: continuing.slots, until: prior.until } : continuing?.earlier;
@@ -243,6 +268,7 @@ export async function prepare(
       ? { slots: earlierSlots.map(x => x.startUtc), until: lastList.until } : undefined;
     await replaceOffers(org, thread, [...slots, ...earlierSlots].map(({label,startUtc}) => ({label,startUtc})));
     const lines: string[] = [];
+    if (linkUnavailable) lines.push("O link de agendamento não está disponível. Podemos combinar o horário por aqui.");
     if (prior?.refresh === "expired") lines.push("A oferta anterior venceu. Consultei a agenda novamente.");
     if (prior?.refresh === "changed") lines.push("A disponibilidade mudou. Nenhuma alteração foi feita.");
     if (slots.length) {
@@ -255,19 +281,27 @@ export async function prepare(
         "", "Para confirmar, envie o número desta lista ou o dia e a hora em até 15 minutos.");
       const question = preferenceQuestion(selection.filter, selection.more);
       if (question) lines.push(question);
-    } else if (mode !== "link") {
+    } else if (linkOnly) {
+      lines.push("Você pode escolher um horário na agenda ou me dizer por aqui qual dia e período prefere.");
+    } else if (linkUnavailable && !selection.more) {
+      lines.push("Qual dia e horário funcionam melhor para você?");
+      if (earlier) lines.push("Se preferir uma opção anterior, me diga o dia e a hora.");
+    } else {
       lines.push(selection.exhausted ? "Por enquanto, esses são todos os horários livres na agenda." :
-        selection.more ? "Não encontrei outras opções nesse período." : "Não encontrei horários livres nesse período.",
+        selection.more || (recent && !selection.filter.time) ? "Não encontrei outras opções nesse período." : "Não encontrei horários livres nesse período.",
         "Qual dia e horário funcionam melhor para você? Pode indicar só o período, se preferir.");
       if (earlier) lines.push("Se preferir uma opção anterior, me diga o dia e a hora.");
     }
     if (limits.hostName) lines.unshift("Reunião com " + limits.hostName);
-    if (share && mode !== "text") lines.push((share === previous?.share ? "Consulte o mesmo convite: " :
-      "Escolha pela agenda (link válido por 24 horas): ") + shareUrl(share));
+    if (share && !sendLink && !slots.length && !selection.exhausted)
+      lines.push("Você também pode consultar os outros dias pelo convite que enviei.");
+    if (sendLink) lines.push("", (sendLink === previous?.share ? "Aqui está seu convite novamente: " :
+      "Escolha pela agenda (link válido por 24 horas): ") + shareUrl(sendLink));
     return {
-      meetingShare: settings.meetingNotices?.buttons === false ? undefined : share,
+      meetingShare: settings.meetingNotices?.buttons === false ? undefined : sendLink,
       challenge: { action, code, slots: slots.map(x => x.startUtc), timezone, share, limits, change,
-        earlier, filter: selection.filter, seen: selection.seen },
+        earlier, filter: requestedLink && !selection.more && !wantsBoth && recent ? recent.filter : selection.filter,
+        seen: selection.seen },
       reply: lines.join("\n"),
     };
   }
@@ -304,8 +338,8 @@ export async function confirm(
   }
   if (
     challenge.action === "booking" &&
-    agendaEnabled() &&
-    canUseModule(actor, "calendar", true)
+    canUseModule(actor, "calendar", true) &&
+    await calendarModuleActive(org)
   ) {
     const expected = challenge.change && { conversationId: thread, start: challenge.change.start };
     if (challenge.change?.kind === "cancel") {

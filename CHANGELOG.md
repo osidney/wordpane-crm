@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 6.12.7
+
+- O agente pode combinar sugestões com um convite individual de 24 horas para a Agenda interna ou o Google Agenda. O cliente pode pedir o reenvio, alternar entre convite e conversa e confirmar uma única reserva.
+- Pedidos de próximos horários, outros dias, novos turnos e horários mais cedo ou mais tarde consultam a disponibilidade novamente e evitam repetir as sugestões recentes. Perguntas sobre uma hora específica apenas consultam.
+- O envio e a reserva pelo convite dependem da Agenda ativa. Sem negociação vinculada ou com conector incompatível, o agente pode continuar pela conversa quando tiver acesso aos horários. Convites manuais, grupos e campanhas continuam exigindo Google Agenda.
+- Atualize o aplicativo sem migração de banco. No agente, use **Agendamentos → Como oferecer horários → Horários e link** para combinar os canais. Modos explícitos são preservados. Sem modo definido, o convite é enviado sob solicitação.
+
 ## 6.12.6
 
 - Ao receber “Só tem esses horários?” ou uma recusa das sugestões, o agente consulta a agenda novamente e oferece horários diferentes dos já mostrados na conversa recente. A quantidade por mensagem continua configurável.

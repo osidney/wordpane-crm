@@ -3,6 +3,7 @@ import { addDaysISO, dayIsoInTz, timeInTz, todayInTz } from "@/lib/time/slots";
 import type { CalendarSettings } from "./settings";
 
 const limits = z.object({
+  bookingConnector: z.enum(["google", "enlace-fijo"]).optional(),
   bookingStage: z.string().max(160).optional(),
   hostName: z.string().max(200).optional(),
   hostMemberId: z.string().max(160).optional(),

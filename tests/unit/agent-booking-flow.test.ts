@@ -6,6 +6,8 @@ import * as availability from "@/server/agenda/availability";
 import { isBookingFollowup } from "@/server/agenda/booking-preference";
 import * as offers from "@/server/agenda/offers";
 import * as settings from "@/server/agenda/settings";
+import * as moduleActive from "@/server/agenda/module-active";
+import { bookingLinkButtons } from "@/server/agenda/meeting-message";
 import { acceptance, reserveRequestedMeeting, prepare, confirm, type Challenge } from "@/server/ai/team-confirm";
 import { agentSchema } from "@/lib/agent-team";
 import { GET, POST } from "@/app/api/public/sales/[token]/route";
@@ -44,6 +46,7 @@ describe("Outros horários na conversa do WhatsApp", () => {
   });
 
   function calendar(rounds: number) {
+    vi.spyOn(moduleActive, "calendarModuleActive").mockResolvedValue(true);
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T15:00:00Z") });
     const candidates = first.flatMap(start => Array.from({ length: rounds }, (_, i) => {
       const ms = Date.parse(start) + i * 30 * 60_000;
@@ -101,6 +104,38 @@ describe("Outros horários na conversa do WhatsApp", () => {
     expect(await check("Pode ser sábado às 10:45?")).not.toContain("Tem preferência");
   });
 
+  it("não consulta vagas nem emite convite quando o módulo está desligado", async () => {
+    calendar(2);
+    vi.mocked(moduleActive.calendarModuleActive).mockResolvedValue(false);
+    const answer = await prepare(actor, "chat", "booking", agent, "Me envia o link da agenda?");
+    expect(answer?.challenge).toBeUndefined();
+    expect(answer?.reply).toContain("indisponível");
+    expect(answer?.reply).not.toContain("http");
+    expect(availability.computeAvailability).not.toHaveBeenCalled();
+  });
+
+  it("preserva o modo só por mensagem e responde sem repetir as vagas se o link não estiver disponível", async () => {
+    calendar(2);
+    const initial = await ask("Quais os horários?");
+    const link = await ask("Me envia o link da agenda?", initial.challenge);
+    expect(link.reply).toContain("Podemos combinar");
+    expect(link.challenge.share).toBeUndefined();
+    expect(link.challenge.slots).toEqual([]);
+    const next = await ask("Próximos horários", link.challenge);
+    expect(next.challenge.slots).toHaveLength(3);
+    for (const slot of first) expect(next.challenge.slots).not.toContain(slot);
+  });
+
+  it("usa horários por conversa quando o conector não suporta o convite", async () => {
+    calendar(2);
+    vi.mocked(settings.getSettings).mockResolvedValue({ ...settings.DEFAULT_CALENDAR_SETTINGS, timezone, connector:"zoom" });
+    const answer = await prepare(actor, "chat", "booking",
+      { ...agent, policy: { ...agent.policy, bookingMode: "link" } }, "quero agendar");
+    expect(answer?.reply).toContain("Podemos combinar");
+    expect(answer?.challenge?.slots).toHaveLength(3);
+    expect(answer?.challenge?.share).toBeUndefined();
+  });
+
   it("ao esgotar as opções, mantém a escolha por dia e hora sem renovar o prazo original", async () => {
     const { saved } = calendar(1);
     const initial = await ask("Quero agendar uma reunião");
@@ -154,7 +189,7 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     await pg`insert into calendar_settings(id,organization_id,weekly_hours,connector,timezone,min_notice_hours)
       values(${id},${org},${JSON.stringify(hours)}::text::jsonb,'google','America/Sao_Paulo',24)`;
     const agent=agentSchema.parse({id:"a",name:"Lia",enabled:true,role:"Agenda",tone:"",model:"",knowledge:"",instructions:"",cost:0,permissions:["booking"],policy:{bookingMode:"both",bookingNotice:48,bookingCount:3,automatic:["booking"]}});
-    const offer=await prepare(actor,id,"booking",agent,"quero agendar");
+    const offer=await prepare(actor,id,"booking",agent,"Pode me mandar o link da agenda e os horários?");
     const challenge=offer!.challenge!;
     const slots=challenge.slots!;
     expect(slots).toHaveLength(3);
@@ -166,10 +201,32 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
       challenge, until: Date.now() + 900000,
     });
     expect(followup?.challenge?.share).toBe(challenge.share);
+    expect(followup?.reply).not.toContain(url);
+    expect(followup?.meetingShare).toBeUndefined();
+    expect(bookingLinkButtons(offer!.reply, url)?.buttons[0]?.text).toBe("Ver horários");
+    const resend = await prepare(actor,id,"booking",agent,"Me envia o link novamente?", {
+      challenge: followup!.challenge!, until: Date.now() + 900000,
+    });
+    expect(resend?.reply).toContain(url);
+    expect(resend?.challenge?.slots).toEqual([]);
+    expect(resend?.challenge?.earlier?.slots).toEqual(followup?.challenge?.slots);
+    expect(resend?.challenge?.seen).toEqual(expect.arrayContaining([...slots, ...followup!.challenge!.slots!]));
+    const more = await prepare(actor,id,"booking",agent,"Tem mais horários?", {
+      challenge: resend!.challenge!, until: Date.now() + 900000,
+    });
+    expect(more?.reply).not.toContain(url);
+    expect(more?.challenge?.slots).toHaveLength(3);
+    for (const slot of more!.challenge!.slots!) expect(resend?.challenge?.seen).not.toContain(slot);
     expect(followup?.challenge?.slots?.some(s => slots.includes(s))).toBe(false);
     expect(followup?.challenge?.earlier?.slots).toEqual(slots);
     expect(await pg`select id from sales_share where organization_id=${org}`).toHaveLength(1);
     const ctx={params:Promise.resolve({token})};
+    provider.busy.mockRejectedValueOnce(new Error("indisponível"));
+    const failure = await prepare(actor,id,"booking",agent,"Me envia o link da agenda?");
+    expect(failure?.reply).toContain("Não consegui consultar");
+    expect(failure?.reply).not.toContain("http");
+    expect(failure?.challenge).toBeUndefined();
+    expect(await pg`select id from sales_share where organization_id=${org}`).toHaveLength(1);
     provider.busy.mockRejectedValueOnce(new Error("indisponível"));
     expect((await GET(new Request(url),ctx)).status).toBe(503);
     const page=await GET(new Request(url),ctx);
@@ -187,7 +244,7 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in',${text})`;
     await confirm(actor,id,mid,turn,challenge,text);
     }
-    await reply(followup!.challenge!,"o segundo horário");
+    await reply(more!.challenge!,"o segundo horário");
     await post(slots[2]!);
     expect(provider.create).toHaveBeenCalledTimes(1);
     expect(await pg`select id from booking where organization_id=${org}`).toHaveLength(1);
@@ -202,7 +259,7 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     const edit={...agent,policy:{...agent.policy,bookingCancel:true,bookingReschedule:true}};
     const move=await prepare(actor,id,"booking",edit,"quero reagendar");
     expect(move?.challenge?.change?.kind).toBe("move");
-    expect(move?.challenge?.change?.start).toBe(followup?.challenge?.slots?.[1]);
+    expect(move?.challenge?.change?.start).toBe(more?.challenge?.slots?.[1]);
     const afternoon=await prepare(actor,id,"booking",edit,"à tarde",{
       challenge:move!.challenge!, until:Date.now()+900000,
     });

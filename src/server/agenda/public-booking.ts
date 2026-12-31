@@ -144,7 +144,7 @@ export function renderPublicBooking(calendar: BookingCalendar) {
 
 export function renderBookingStatus(page: BookingPage, booking?: {
   status: string; startsAt: Date; timezone: string; meetingLink: string | null;
-  rescheduled?: boolean;
+  rescheduled?: boolean; linkPending?: boolean;
 }) {
   if (!booking) return document(page, '<section class="card state"><h2>Link indisponível</h2><p>Peça um novo link de agendamento à equipe.</p></section>', 410);
   if (booking.status === "cancelada") {
@@ -158,6 +158,6 @@ export function renderBookingStatus(page: BookingPage, booking?: {
     <p><strong>${escape(date)}</strong> · Fuso de ${zoneName(booking.timezone)}</p>
     ${booking.meetingLink?.startsWith("https://")
       ? `<a class="primary" href="${escape(booking.meetingLink)}" rel="noreferrer">Entrar na reunião</a>`
-      : booking.rescheduled ? "" : "<p>O link da reunião aparecerá nesta página quando estiver disponível.</p>"}
+      : booking.rescheduled || booking.linkPending === false ? "" : "<p>O link da reunião aparecerá nesta página quando estiver disponível.</p>"}
   </section>`);
 }

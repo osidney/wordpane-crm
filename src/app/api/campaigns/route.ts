@@ -15,8 +15,10 @@ import { withAuth, apiError, parseBody } from "@/lib/api";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { getSql } from "@/lib/db";
+import { googleBookingReady } from "@/server/sales/booking-access";
 import {
   campaign,
+  type Spec,
   draftCampaign,
   contactIds,
   segment,
@@ -37,6 +39,10 @@ import { getOrCreateConversation } from "@/server/inbox/ingest";
 const id = z.string().uuid(),
   phone = z.string().regex(/^[1-9][0-9]{7,14}$/);
 const revision = z.string().regex(/^[a-f0-9]{32}$/).optional();
+function includesBooking(spec: Spec) {
+  return [spec.first, spec.follow, ...(spec.alternatives ?? []).map(v => v.message)]
+    .some(content => content?.kind === "text" && content.booking);
+}
 async function authorizedOutcomes(session: SessionContext, id: string) {
   if (needsConversationFilter(session) || !canUseModule(session, "pipeline") || !canUseModule(session, "results")) return;
   const org = session.organizationId;
@@ -116,6 +122,9 @@ export const POST = withAuth(async (s, req: Request) => {
   const a = parsed.data,
     sql = getSql();
   try {
+    if ((a.op === "preview" || a.op === "launch" || a.op === "test") &&
+        includesBooking(a.spec) && !canUseModule(s, "calendar", true))
+      return apiError(403, "permission", "Seu perfil não permite oferecer agendamentos nesta campanha.");
     if (a.op === "suggestVariation" || a.op === "suggestNextTest") {
       if (!canUseModule(s, "agent"))
         return apiError(403, "permission", "Seu perfil não tem acesso ao assistente de IA.");
@@ -191,6 +200,16 @@ export const POST = withAuth(async (s, req: Request) => {
       });
     }
     if (a.op === "launch") await launch(org, a.id, a.spec, a.token, a.date, a.revision);
+    if (a.op === "resume") {
+      const [saved] = await sql`select spec from wa_campaign where organization_id=${org} and id=${a.id} and state='paused'`;
+      const spec = campaign.safeParse(saved?.spec);
+      if (!spec.success) throw new CampaignError("Confira os dados da campanha antes de retomar.");
+      if (includesBooking(spec.data)) {
+        if (!canUseModule(s, "calendar", true))
+          return apiError(403, "permission", "Seu perfil não permite oferecer agendamentos nesta campanha.");
+        if (!await googleBookingReady(org)) throw new CampaignError("Confira a conexão com o Google Agenda antes de retomar.");
+      }
+    }
     if (a.op === "pause" || a.op === "resume") {
       const changed =
         await sql`update wa_campaign set state=${a.op === "pause" ? "paused" : "scheduled"} where organization_id=${org} and id=${a.id} and state=${a.op === "pause" ? "scheduled" : "paused"} returning id`;

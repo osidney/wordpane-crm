@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { shareUrl } from "@/server/sales/shares";
+import { googleBookingReady } from "@/server/sales/booking-access";
 import { isUazGroup } from "@/lib/uaz-account";
 import { isDeepStrictEqual } from "node:util";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -106,7 +107,8 @@ export const POST = withAuth(async (session, req:Request) => {
   }
   const settings = await getSettings(org);
   if(input.action==="group-link"){
-    if(!group || settings.connector!=="google" || !await getGoogleCredentials(org))return apiError(409,"setup","Confira o grupo e a conexão com o Google Agenda.");
+    if (!group || !await googleBookingReady(org, settings))
+      return apiError(409, "setup", "Confira o grupo e a conexão com o Google Agenda.");
     const id=randomUUID();
     await getSql()`insert into group_booking_share(id,organization_id,conversation_id,title,expires_at)
     values(${id},${org},${input.target.conversationId},${input.title},now()+interval '30 days')`;

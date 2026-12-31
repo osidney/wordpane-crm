@@ -1015,12 +1015,12 @@ function Controls({
           <p className={muted}>A Agenda da empresa define expediente, duração, calendário e Meet. O agente respeita sempre o prazo mais restritivo.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Como oferecer horários">
-              <select className={field} value={p.bookingMode ?? "text"}
+              <select className={field} value={p.bookingMode ?? "choice"}
                 onChange={e => update({ bookingMode: e.target.value as Policy["bookingMode"] })}>
-                <option value="text">Horários por mensagem</option>
-                <option value="link">Link individual</option>
+                <option value="text">Somente por mensagem</option>
+                <option value="link">Link individual primeiro</option>
                 <option value="both">Horários e link</option>
-                <option value="choice">Conforme o pedido do cliente</option>
+                <option value="choice">Link quando solicitado</option>
               </select>
             </Field>
             <Field label="Anfitrião da reunião">
@@ -1042,7 +1042,13 @@ function Controls({
             {num("bookingDays", "Prazo máximo em dias", 1, 60, 1, "Da Agenda")}
             {num("bookingCount", "Sugestões por mensagem", 1, 5, 1, "3")}
           </div>
-          <p className={muted}>O link individual requer Google Agenda e negociação vinculada. Para atendimento sem intervenção, use a ação automática em um canal no modo Automático.</p>
+          <div className={muted}>
+            <p>{p.bookingMode === "text" ? "O agente sugere horários e confirma a escolha na conversa, sem enviar links de agendamento."
+              : p.bookingMode === "link" ? "O agente envia primeiro o convite individual. Se o cliente pedir horários, continua pela conversa."
+              : p.bookingMode === "both" ? "O agente oferece horários junto com o convite individual. Nas próximas consultas, só repete o link se o cliente pedir."
+              : "O agente sugere horários na conversa e envia o convite individual quando o cliente pede o link."}</p>
+            {p.bookingMode !== "text" && <p className="mt-1">O convite vale por 24 horas e requer Agenda ativa, negociação vinculada e Agenda interna ou Google Agenda. Sem convite, o agente pode sugerir horários se conseguir consultar a agenda.</p>}
+          </div>
           {(["bookingReschedule","bookingCancel"] as const).map(key => (
             <label key={key} className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={!!p[key]} onChange={e => update({[key]:e.target.checked})}/>

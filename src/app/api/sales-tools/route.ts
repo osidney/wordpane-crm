@@ -2,11 +2,12 @@ import { connectionAllowed } from "@/server/channels/connection-access";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { getSql } from "@/lib/db";
 import { shareUrl } from "@/server/sales/shares";
+import { googleBookingReady, matchesBookingConnector, visibleBookingConnector } from "@/server/sales/booking-access";
 import { getSettings } from "@/server/agenda/settings";
 import { agendaEnabled } from "@/server/agenda/flag";
-import { getGoogleCredentials } from "@/server/agenda/connectors/google-credentials";
 import {
   dayIsoInTz,
   addDaysISO,
@@ -107,11 +108,17 @@ export const GET = withAuth(async (s, req: Request) => {
         .join("\n"),
     });
   }
-  const rows =
-    await sql`select id,kind,title,cents,accepted_at,accepted_name,expires_at from sales_share where organization_id=${s.organizationId} and lead_id=${params.get("lead") || ""} order by created_at desc limit 30`;
+  const rows = await sql`select id,kind,title,cents,accepted_at,accepted_name,expires_at,
+      case when kind='booking' then details end booking_details
+    from sales_share where organization_id=${s.organizationId} and lead_id=${params.get("lead") || ""}
+    and (kind='proposal' or (conversation_id is not null and expires_at>now()))
+    order by created_at desc limit 30`;
+  const connector = rows.some(r => r.kind === "booking") ? await visibleBookingConnector(s) : null;
   return Response.json({
-    shares: rows.map((r) => ({ ...r, url: shareUrl(r.id) })),
-  });
+    shares: rows.flatMap(({ booking_details, ...r }) =>
+      r.kind === "booking" && !matchesBookingConnector(booking_details, connector)
+        ? [] : [{ ...r, url: shareUrl(r.id) }]),
+  }, { headers: { "Cache-Control": "no-store" } });
 });
 export const POST = withAuth(async (s, req: Request) => {
   if (!sameOriginWrite(req)) return apiError(403, "origin", "Origem inválida.");
@@ -135,6 +142,8 @@ export const POST = withAuth(async (s, req: Request) => {
     publish(org, { type: "assignment.changed", data: { email: false } });
     return Response.json({ ok: true });
   }
+  if (input.action === "booking" && !canUseModule(s, "calendar", true))
+    return apiError(403, "permission", "Seu perfil não permite gerar convites de agendamento.");
   const settings = await getSettings(org);
   return sql.begin(async (tx) => {
     const [lead] =
@@ -173,18 +182,15 @@ export const POST = withAuth(async (s, req: Request) => {
     }
     if (
       input.action === "booking" &&
-      (!chat ||
-        !agendaEnabled() ||
-        settings.connector !== "google" ||
-        !(await getGoogleCredentials(org)))
+      (!chat || !(await googleBookingReady(org, settings)))
     )
       return apiError(
         409,
         "agenda",
-        "Conecte o Google Agenda e selecione uma conversa.",
+        "Ative a Agenda, conecte o Google Agenda e selecione uma conversa.",
       );
     const id = randomUUID();
     await tx`insert into sales_share(id,organization_id,lead_id,conversation_id,kind,title,details,cents,expires_at) values(${id},${org},${input.lead},${chat?.id ?? null},${input.action},${input.title},${input.action === "proposal" ? input.details : ""},${input.action === "proposal" ? input.cents : null},now()+interval '30 days')`;
-    return Response.json({ url: shareUrl(id) });
+    return Response.json({ url: shareUrl(id) }, { headers: { "Cache-Control": "no-store" } });
   });
 });

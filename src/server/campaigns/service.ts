@@ -10,9 +10,7 @@ import {
   getCredentialsByOrg,
   cuentaDePlantillas,
 } from "@/server/whatsapp/credentials";
-import { getSettings } from "@/server/agenda/settings";
-import { agendaEnabled } from "@/server/agenda/flag";
-import { getGoogleCredentials } from "@/server/agenda/connectors/google-credentials";
+import { googleBookingReady } from "@/server/sales/booking-access";
 import { type Spec, type Content, type Filters } from "@/lib/wa-campaign";
 import { assignVariants, planExperiment } from "./variants";
 export class CampaignError extends Error {}
@@ -83,15 +81,9 @@ export async function validateContent(org: string, sender: string, c: Content) {
       if (asset.kind === "audio" && c.caption.trim())
         throw new CampaignError("O WhatsApp envia a nota de voz sem legenda. Remova a legenda para continuar.");
     }
-    if (
-      c.kind === "text" &&
-      c.booking &&
-      (!agendaEnabled() ||
-        (await getSettings(org)).connector !== "google" ||
-        !(await getGoogleCredentials(org)))
-    )
+    if (c.kind === "text" && c.booking && !await googleBookingReady(org))
       throw new CampaignError(
-        "Conecte a agenda Google para oferecer agendamento.",
+        "Ative a Agenda e conecte o Google Agenda para oferecer agendamento.",
       );
     return;
   }

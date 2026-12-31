@@ -105,6 +105,8 @@ export async function createSessionBooking(input: {
   customerReminders?: boolean;
   reminderEmail?: {accountId:string;thread:string;parent:string};
   bookingId?: string;
+  /** O convite público só autoriza o conector usado ao emiti-lo. */
+  expectedConnector?: ConnectorId;
   emailRecipient?: string;
   limits?: BookingLimits;
   requireOffer: boolean;
@@ -112,6 +114,9 @@ export async function createSessionBooking(input: {
 }): Promise<BookingResult> {
   const db = getDb();
   const settings = agentCalendar(await getSettings(input.organizationId), input.limits);
+  if (input.expectedConnector && settings.connector !== input.expectedConnector) {
+    throw new BookingError("not_found", "O conector da agenda mudou. Solicite outro convite.");
+  }
 
   if (Number.isNaN(Date.parse(input.startUtc))) {
     throw new BookingError("invalid", "Instante inválido");

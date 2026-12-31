@@ -23,12 +23,13 @@ import { recoverCommercial, repeatedClarification } from "@/lib/agent-recovery";
 import { budgetStatus, splitReply } from "@/lib/agent-controls";
 import { monthlySpend } from "./team-budget";
 import { attachment } from "./team-media";
-import { requestedMeeting } from "@/server/agenda/agent-booking";
+import { normalizeChoice, requestedMeeting } from "@/server/agenda/agent-booking";
+import { calendarModuleActive } from "@/server/agenda/module-active";
 import { bookingLinkButtons } from "@/server/agenda/meeting-message";
 import { shareUrl } from "@/server/sales/shares";
 import { canUseModule } from "@/lib/auth/crm-access";
 import type { inlineConfirmation } from "@/server/agenda/meeting-dispatch";
-import { isBookingFollowup } from "@/server/agenda/booking-preference";
+import { isBookingFollowup, isBookingLinkRequest } from "@/server/agenda/booking-preference";
 import { reserveRequestedMeeting, prepare, confirm, acceptance, canRefreshBooking, type BookingContext, type Challenge } from "./team-confirm";
 import { stageGuidance } from "./stage-guidance";
 import { briefInstruction, canShareBrief } from "@/lib/agent-brief";
@@ -302,7 +303,7 @@ export async function generate(
                 ].includes(t),
               )
               .join(","),
-          allow.includes("booking") ? "Para marcar reunião, consultar outros dias ou horários ou pedir link de agenda, use booking. Após uma oferta, trate perguntas como ‘só tem esses horários?’ como pedidos de alternativas. Se a preferência não estiver clara, pergunte qual dia e horário ou período funciona melhor. Se o cliente mudar de assunto, responda à pergunta atual sem repetir a oferta de horários. Nunca invente horários, links ou confirmações. Para cancelar ou reagendar use booking somente quando o cliente pedir expressamente essa alteração." : "",
+          allow.includes("booking") ? "Para marcar reunião, consultar dias, horários ou novos períodos e pedir um link para escolher um horário, use booking. O link de agendamento é diferente do link para entrar na reunião. Após uma oferta, trate ‘só tem esses horários?’, ‘outro dia’ e ‘quais os próximos?’ como pedidos de alternativas. Pergunte apenas o que faltar sobre o dia e o período de preferência. Se o cliente mudar de assunto, responda à pergunta atual sem repetir a oferta. Só o sistema pode fornecer horários, links de agendamento e confirmações. Nunca repita uma URL do histórico. Para cancelar ou reagendar use booking somente quando o cliente pedir expressamente essa alteração." : "",
           policy?.sequence && !d.link?.stage
             ? "Quando houver mais de uma ação necessária, adicione plan com 2 a 5 objetos {action,detail}. Repita a primeira ação e detalhe nos campos action e detail do JSON principal. Dentro de plan use somente ações permitidas entre qualify, task, followup, offer, discount e stage. Use uma vez cada ação, no máximo uma proposta (offer ou discount), stage sempre por último. Não combine followup com stage, pois o avanço cancela o retorno. Para task e followup use títulos de até 140 caracteres. Mantenha billing, booking e human isolados. Para ação única omita plan."
             : "Sugira apenas uma ação e não inclua plan.",
@@ -537,6 +538,8 @@ export async function deliver(org: string, id: string, reply: string, notice?: B
   let lastSent: string | undefined;
   const beforeSend = async () => {
     await notice?.recheck();
+    if (booking && (r.result?.challenge || r.result?.meetingShare) && !await calendarModuleActive(org))
+      throw Error("stale");
     const fresh = await valid(org, id, advance);
     if (!fresh?.a || fresh.r.state !== "sending" || fresh.c.contact !== current.c.contact)
       throw Error("stale");
@@ -655,7 +658,7 @@ export async function handleTeam(
     // Só a preferência pelo perfil atravessa revisões. Nunca reutilize uma
     // autorização, confirmação, resumo ou caminho de uma publicação anterior.
     const recent = await pg`select id,agent,revision,audit_sources,
-      result->'graphRun' graph_run,result->'challenge' challenge,
+      result->'graphRun' graph_run,result->'challenge' challenge,result->>'action' action,
       result->'meetingEmailRequest' email_request,
       extract(epoch from sent_at + interval '15 minutes') * 1000 as offer_until,
       case when result->'commercial'->>'resolution' is distinct from 'clarification' then result->>'summary' end summary,
@@ -879,9 +882,28 @@ export async function handleTeam(
     let providerFailed = false;
     let rejection: string | undefined;
     let commercial: CommercialEvidence | undefined;
-    const bookingContext = prior && prev?.agent === a?.id && !d.graphRun?.direct ? prior : undefined;
-    const bookingPreference = !!bookingContext && prev?.fresh && !d.requestedHuman &&
+    let bookingContext = prior && prev?.agent === a?.id && !d.graphRun?.direct ? prior : undefined;
+    const query = normalizeChoice(text);
+    const explicitCalendar = /\b(?:agend[ao]|agendar|agendamento|calendario|marcar|horarios?|datas?|vagas?)\b/.test(query);
+    const followup = singleText && !d.graphRun?.direct && !d.requestedHuman &&
       humanIntent(text) === "other" && isBookingFollowup(text);
+    // Uma pergunta intermediária não apaga as opções já vistas. Recupere só
+    // o contexto de busca do mesmo agente, nunca uma autorização de reserva.
+    if (followup && explicitCalendar && !bookingContext && a) {
+      for (const row of recent) {
+        if (!row.fresh || row.revision !== revision || row.agent !== a.id || row.graph_run?.direct) break;
+        if (row.challenge || row.action === "booking") {
+          const past: Challenge | undefined = row.challenge;
+          if (past?.action === "booking" && !past.change && row.offer_until) {
+            bookingContext = { challenge: { ...past, slots: [], earlier: undefined,
+              seen: [...new Set([...(past.seen ?? []), ...(past.slots ?? [])])] }, until: Number(row.offer_until) };
+          }
+          break;
+        }
+      }
+    }
+    const bookingPreference = followup && (!!bookingContext && prev?.fresh ||
+      (explicitCalendar && isBookingLinkRequest(text)));
     const result =
       a &&
       (mediaMessage ? !!media : !!text) &&
@@ -984,7 +1006,7 @@ export async function handleTeam(
       else {
         if (result.action === "booking" || result.action === "billing") {
           if (result.action === "booking" && singleText && !prior?.challenge.change &&
-              !prior?.challenge.share && (!prior || prior.until > Date.now()) &&
+              !bookingContext?.challenge.share && !prior?.challenge.share && (!prior || prior.until > Date.now()) &&
               !d.graphRun?.direct && requestedMeeting(text)) {
             const confirmation = await reserveRequestedMeeting(actor, id, a, text,
               async () => !!(await valid(org, turn)),booked);

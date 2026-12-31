@@ -102,6 +102,8 @@ let shared: ReturnType<typeof postgres> | undefined;
 afterAll(async () => { await shared?.end(); });
 it.skipIf(!url).each([
   "publicação, modos, concorrência e intervenção humana",
+  "link da agenda interna, retomada de horários e reenvio com o mesmo convite",
+  "pedido de link sem ativação da Agenda",
   "avanço automático",
   "avanço direto",
   "avanço após qualificação",
@@ -346,6 +348,46 @@ it.skipIf(!url).each([
           expect(timeInTz(slot, zone) < "12:00").toBe(period === "de manhã");
         }
         return { ...dialog, current, answer };
+      }
+      if (scenario === "pedido de link sem ativação da Agenda") {
+        await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
+        team.agents[0]!.permissions.push("booking");
+        team.agents[0]!.policy = { automatic: ["booking"], bookingMode: "both" };
+        await dispatch("auto", "sent", "Me envia o link da agenda?");
+        expect(sent.mock.calls[0]?.[0].text).toContain("indisponível");
+        expect(sent.mock.calls[0]?.[0].text).not.toContain("http");
+        expect(sent.mock.calls[0]?.[0].meetingButtons).toBeUndefined();
+        expect(await pg`select id from sales_share where organization_id=${org}`).toHaveLength(0);
+        expect(book).not.toHaveBeenCalled();
+        expect(reply).not.toHaveBeenCalled();
+        return;
+      }
+      if (scenario === "link da agenda interna, retomada de horários e reenvio com o mesmo convite") {
+        const { bookings } = await setupBookingDialog("18:15");
+        await pg`update calendar_settings set connector='enlace-fijo' where organization_id=${org}`;
+        await pg`insert into pipeline_stage(id,organization_id,name,position) values(${id},${org},'Entrada',1)`;
+        await pg`insert into lead(id,organization_id,contact_id,stage_id) values(${id},${org},${id},${id})`;
+        team.agents[0]!.policy!.bookingMode = "choice";
+        await dispatch("auto", "sent", "Me envia o link da agenda?");
+        const invite = sent.mock.calls[0]?.[0].text.match(/https:\/\/\S+/)?.[0];
+        expect(invite).toContain("/api/public/sales/");
+        expect(sent.mock.calls[0]?.[0].text).not.toMatch(/^1\. /m);
+        const first = await receive("sent", "Quais os próximos horários?");
+        const slots = (await valid(org, first))?.r.result.challenge.slots as string[];
+        expect(slots).toHaveLength(3);
+        expect(sent.mock.calls[1]?.[0].text).not.toContain("http");
+        expect(reply).not.toHaveBeenCalled();
+        await receive("sent", "Qual o endereço de vocês?");
+        const next = await receive("sent", "Tem mais horários?");
+        const more = (await valid(org, next))?.r.result.challenge.slots as string[];
+        expect(new Set([...slots, ...more]).size).toBe(6);
+        expect(sent.mock.calls[3]?.[0].text).not.toContain("http");
+        await receive("sent", "Pode mandar o link novamente?");
+        expect(sent.mock.calls[4]?.[0].text).toContain(invite);
+        expect(await pg`select id from sales_share where organization_id=${org}`).toHaveLength(1);
+        expect(await bookings()).toHaveLength(0);
+        expect(reply).toHaveBeenCalledOnce();
+        return;
       }
       if (scenario === "outras opções no sábado à tarde e confirmação pelo número da nova lista") {
         const { zone, current, answer, service, bookings } = await askForAlternatives("à tarde");
@@ -874,6 +916,7 @@ it.skipIf(!url).each([
       await expect(accept()).rejects.toThrow("expired");
       expect(billing).toHaveBeenCalledOnce();
       const meeting:Challenge={action:"booking",code:"ACE123",slots:["2027-01-12T12:00:00Z"]};
+      await pg`insert into settings_module(organization_id,module) values(${org},'calendar') on conflict do nothing`;
       const msg=crypto.randomUUID();
       await pg`update agent_turn set result=${JSON.stringify({challenge:meeting})}::text::jsonb,sent_at=clock_timestamp() where organization_id=${org} and id=${transfer}`;
       await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${msg},${org},${id},'in','AGENDAR ACE123 1')`;

@@ -23,6 +23,13 @@ import { getSettings, type CalendarSettings } from "@/server/agenda/settings";
 
 export type AvailableSlot = SlotUtc & { label: string };
 
+export class GoogleAvailabilityError extends Error {
+  constructor() {
+    super("Não foi possível consultar o Google Agenda. Tente novamente antes de reservar.");
+    this.name = "GoogleAvailabilityError";
+  }
+}
+
 /**
  * PURA: expande el horario semanal a slots candidatos en UTC. Sin BD, sin
  * reloj — se testea sola (tests/unit/availability.test.ts).
@@ -109,7 +116,7 @@ export async function computeAvailability(
     try {
       busy.push(...await listGoogleBusy(organizationId, range.fromUtc, range.toUtc, tz, own?.ref));
     } catch {
-      throw new Error("Não foi possível consultar o Google Agenda. Tente novamente antes de reservar.");
+      throw new GoogleAvailabilityError();
     }
   }
 

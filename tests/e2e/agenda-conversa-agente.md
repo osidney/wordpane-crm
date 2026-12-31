@@ -17,6 +17,14 @@ Use uma organização de teste com Agenda habilitada, canal simulado em modo aut
 4. Repita o passo anterior e responda “Prefiro terça depois das 15h”. Verifique o dia e a hora de cada sugestão e confirme que o agente atende à restrição também ao receber “mais opções”.
 5. Repita o esgotamento. Dentro do prazo original, confirme por dia e hora da última lista e confira a disponibilidade no momento da reserva. Repita depois de 15 minutos e confirme que nenhuma reserva foi feita com a oferta vencida.
 
+## Link de agendamento e preferências
+
+1. Ative a Agenda interna e use um contato com negociação principal ativa, fora do Laboratório, em um canal de teste. No agente, selecione **Horários e link**. Confira a primeira lista e o convite de 24 horas. Na Uazapi com botões ativos, confira **Ver horários**. Nos demais canais, confira a URL.
+2. Peça “Próximos horários”, “Outro dia”, “Tem algo mais cedo?” e “Mais opções”. Confira que nenhum horário já sugerido é repetido, que as datas respeitam as preferências e que o convite não aparece outra vez. Consulte uma data e hora específicas com uma pergunta e confira que não houve reserva.
+3. Peça “Pode mandar o link novamente?”. Confira o mesmo convite e a validade original. Volte a pedir horários, escolha pela conversa e abra o link. A página deve exibir a reserva existente. Repita escolhendo pela página e confirme que a conversa não duplica a reserva.
+4. Teste **Link quando solicitado**, **Somente por mensagem** e **Link individual primeiro**. Peça o link da sala e o de pagamento separadamente. Nenhum deles deve iniciar o agendamento.
+5. Sem negociação ativa, confirme a alternativa por mensagem. Com a Agenda desativada, confira que nenhum convite é emitido e que os convites já enviados não permitem consultar vagas nem reservar. Simule uma falha do Google Agenda para verificar que a resposta não divulga horários sem confirmação de disponibilidade.
+
 ## Reservas e acompanhamento
 
 Use uma organização de teste com SMTP e canais simulados. Defina a URL do CRM com HTTPS e ative os botões. Configure a política de alteração e cancelamento do agente.
