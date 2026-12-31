@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from "vitest";
+import { afterAll, afterEach, describe, it, expect, vi } from "vitest";
 import postgres from "postgres";
 import { dayIsoInTz, labelInTz, timeInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import { requestedSlot } from "@/server/agenda/agent-booking";
@@ -45,11 +45,11 @@ describe("Outros horários na conversa do WhatsApp", () => {
     vi.useRealTimers();
   });
 
-  function calendar(rounds: number) {
+  function calendar(rounds: number, stepMinutes = 30) {
     vi.spyOn(moduleActive, "calendarModuleActive").mockResolvedValue(true);
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T15:00:00Z") });
     const candidates = first.flatMap(start => Array.from({ length: rounds }, (_, i) => {
-      const ms = Date.parse(start) + i * 30 * 60_000;
+      const ms = Date.parse(start) + i * stepMinutes * 60_000;
       return { startUtc: new Date(ms).toISOString(), endUtc: new Date(ms + 30 * 60_000).toISOString() };
     }));
     const slots = availability.filterFreeSlots(candidates, [], { now: new Date(), timezone, minNoticeHours: 0 });
@@ -91,6 +91,52 @@ describe("Outros horários na conversa do WhatsApp", () => {
       expect(acceptance(challenge, "2")).toBe(challenge.slots![1]);
     }
     expect(shown).toEqual(new Set(slots.map(slot => slot.startUtc)));
+  });
+
+  async function laterOnMonday() {
+    calendar(3, 45);
+    const initial = await ask("Quais horários disponíveis?");
+    expect(initial.challenge.slots).toEqual(first);
+    const { challenge } = await ask("Na segunda tem horário mais tarde?", initial.challenge);
+    expect(challenge.slots).toEqual(["2027-01-04T21:15:00.000Z", "2027-01-04T22:00:00.000Z"]);
+    return challenge;
+  }
+
+  it("aceita o pedido de marcar às 19h entre as duas opções de segunda, sem buscar outra lista", async () => {
+    const later = await laterOnMonday();
+    for (const text of ["Marca na segunda às 19?", "Não marca na segunda às 19",
+      "Marca na segunda às 18:15 ou às 19", "Pode ser esse horário msm"]) {
+      expect(acceptance(later, text), text).toBeNull();
+    }
+    expect(acceptance(later, "Marca na segunda às 19")).toBe("2027-01-04T22:00:00.000Z");
+    expect(availability.computeAvailability).toHaveBeenCalledTimes(2);
+  });
+
+  it("confirma uma referência à única opção atual e não confunde com o horário anterior", async () => {
+    const later = await laterOnMonday();
+    const single = await prepare(actor, "chat", "booking", agent, "Segunda às 19?", {
+      challenge: later, until: Date.now() + 900_000,
+    });
+    const choice = single!.challenge!;
+    expect(choice.slots).toEqual(["2027-01-04T22:00:00.000Z"]);
+    expect(choice.earlier?.slots).toEqual(["2027-01-04T21:15:00.000Z"]);
+    for (const text of ["Pode ser esse horário msm?", "Esse horário não serve", "Não, pode ser outro?"]) {
+      expect(acceptance(choice, text), text).toBeNull();
+    }
+    expect(acceptance(choice, "Pode ser esse horário msm")).toBe("2027-01-04T22:00:00.000Z");
+    expect(acceptance(choice, "Sim")).toBeNull();
+    const clarification = await prepare(actor, "chat", "booking", agent, "Esse mesmo?", {
+      challenge: choice, until: Date.now() + 900_000,
+    });
+    expect(clarification?.reply).toContain("Quer confirmar?");
+    expect(acceptance(clarification!.challenge!, "Sim, por favor!")).toBe(choice.slots![0]);
+    expect(acceptance(clarification!.challenge!, "Sim?")).toBeNull();
+    expect(acceptance(clarification!.challenge!, "Sim, mas pode ser mais tarde?")).toBeNull();
+
+    const exhausted = await ask("Mais horários na segunda?", choice);
+    expect(exhausted.challenge.slots).toEqual([]);
+    expect(exhausted.challenge.earlier?.slots).toEqual(choice.slots);
+    expect(acceptance(exhausted.challenge, "Pode ser esse horário msm")).toBeNull();
   });
 
   it("pergunta só o que falta quando a preferência já foi informada", async () => {
@@ -172,9 +218,14 @@ describe("Outros horários na conversa do WhatsApp", () => {
 });
 
 const dbUrl = process.env.AGENT_TEST_DB;
-it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única no Postgres",async()=>{
+// O Drizzle mantém a conexão da primeira chamada em cache até o fim da suíte.
+let shared: ReturnType<typeof postgres> | undefined;
+afterAll(async () => { await shared?.end(); });
+it.skipIf(!dbUrl).each(["o segundo horário", "Pode ser esse horário msm"])(
+  "liga mensagem, link assinado, reserva e confirmação única no Postgres com '%s'", async (choice) => {
   if(!dbUrl || new URL(dbUrl).hostname!=="127.0.0.1") throw Error("Somente banco local");
-  const pg=postgres(dbUrl,{max:1});
+  vi.clearAllMocks();
+  const pg = shared ??= postgres(dbUrl, { max: 1, connection: { TimeZone: "UTC" } });
   const db=globalThis as typeof globalThis & {__wordpanecrmSql?:typeof pg};
   db.__wordpanecrmSql=pg;
   const org=crypto.randomUUID(), id=crypto.randomUUID(), user=crypto.randomUUID();
@@ -244,7 +295,22 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in',${text})`;
     await confirm(actor,id,mid,turn,challenge,text);
     }
-    await reply(more!.challenge!,"o segundo horário");
+    const zone = "America/Sao_Paulo";
+    const selected = more!.challenge!.slots![1]!;
+    let current = more!.challenge!;
+    if (choice === "Pode ser esse horário msm") {
+      const day = dayIsoInTz(new Date(selected), zone).split("-").reverse().join("/");
+      const follow = await prepare(actor, id, "booking", agent, `Tem horário ${day} às ${timeInTz(selected, zone)}?`, {
+        challenge: current, until: Date.now() + 900_000,
+      });
+      current = follow!.challenge!;
+      expect(current.slots).toEqual([selected]);
+      expect(current.earlier?.slots).toHaveLength(2);
+      expect(current.share).toBe(challenge.share);
+    }
+    await reply(current, choice);
+    expect(provider.create).toHaveBeenCalledTimes(1);
+    expect(await pg`select id from booking where organization_id=${org} and scheduled_at=${selected}::timestamptz`).toHaveLength(1);
     await post(slots[2]!);
     expect(provider.create).toHaveBeenCalledTimes(1);
     expect(await pg`select id from booking where organization_id=${org}`).toHaveLength(1);
@@ -272,7 +338,6 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     await reply(cancel!.challenge!,"CANCELAR "+cancel!.challenge!.code);
     expect(provider.cancel).toHaveBeenCalledTimes(1);
     expect(await pg`select id from booking where organization_id=${org} and status='cancelada'`).toHaveLength(1);
-    const zone = "America/Sao_Paulo";
     const slot = slots[0]!;
     const date = dayIsoInTz(new Date(slot), zone).split("-").reverse().join("/");
     const command = "Quero agendar uma reunião para " + date + " às " + timeInTz(slot, zone);
@@ -288,7 +353,7 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     expect(await pg`select id from booking where organization_id=${org} and status='agendada'`).toHaveLength(1);
   } finally {
     await pg`delete from organization where id=${org}`;
-    await pg.end(); delete db.__wordpanecrmSql;
+    delete db.__wordpanecrmSql;
   }
 });
 

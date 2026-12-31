@@ -119,6 +119,11 @@ it.skipIf(!url).each([
   "convite pelo endereço informado após reserva",
   "consulta de dias úteis e escolha por extenso de um sábado oferecido antes",
   "outras opções no sábado à tarde e confirmação pelo número da nova lista",
+  "pedido informal para marcar na segunda às 19",
+  "aceite da única opção por referência",
+  "citação de outra oferta exige escolha explícita",
+  "escolha ambígua mantém a numeração e o prazo",
+  "esclarecimento não renova a oferta vencida",
   "esgotamento dos horários de sábado de manhã sem confirmar um número antigo",
   "oferta vencida, vaga ocupada e mudança de assunto para preço",
   "recuperação comercial",
@@ -192,9 +197,10 @@ it.skipIf(!url).each([
         n++;
         return receive(expected, text);
       }
-      async function receive(expected: string | string[], text: string) {
+      async function receive(expected: string | string[], text: string, quoted?: string) {
         const mid = crypto.randomUUID();
-        await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in',${text})`;
+        await pg`insert into message(id,organization_id,conversation_id,direction,text,reply_to_wa_message_id)
+          values(${mid},${org},${id},'in',${text},${quoted ?? null})`;
         const e = {
           organization: { id: org },
           conversation: { id },
@@ -389,6 +395,90 @@ it.skipIf(!url).each([
         expect(await pg`select id from sales_share where organization_id=${org}`).toHaveLength(1);
         expect(await bookings()).toHaveLength(0);
         expect(reply).toHaveBeenCalledOnce();
+        return;
+      }
+      if (scenario === "pedido informal para marcar na segunda às 19" ||
+          scenario === "aceite da única opção por referência" ||
+          scenario === "citação de outra oferta exige escolha explícita") {
+        const { zone, saturday, bookings, service } = await setupBookingDialog();
+        const hours = { sat: [{ start: "10:45", end: "11:30" }],
+          mon: [{ start: "17:30", end: "19:45" }], tue: [{ start: "17:30", end: "18:15" }] };
+        await pg`update calendar_settings set weekly_hours=weekly_hours || ${JSON.stringify(hours)}::text::jsonb
+          where organization_id=${org}`;
+        reply.mockResolvedValueOnce({
+          ok: true, data: { reply: "Vou consultar a agenda.", action: "booking", summary: "Disponibilidade", detail: "" },
+        });
+        await dispatch("auto", "sent", "Quais horários disponíveis?");
+        const later = await receive("sent", "Na segunda tem horário mais tarde?");
+        const monday = addDaysISO(saturday, 2);
+        const target = zonedWallClockToUtc(monday, "19:00", zone)!.toISOString();
+        expect((await valid(org, later))?.r.result.challenge.slots).toEqual([
+          zonedWallClockToUtc(monday, "18:15", zone)!.toISOString(), target,
+        ]);
+        let choice = "Marca na segunda às 19";
+        if (scenario !== "pedido informal para marcar na segunda às 19") {
+          const single = await receive("sent", "Segunda às 19?");
+          expect((await valid(org, single))?.r.result.challenge.slots).toEqual([target]);
+          choice = "Pode ser esse horário msm";
+          if (scenario === "citação de outra oferta exige escolha explícita") {
+            await receive("sent", choice, "outra-oferta");
+            expect(sent.mock.calls.at(-1)?.[0].text).toContain("último horário sugerido");
+            choice = "segunda às 19";
+          } else {
+            google.busy.mockClear();
+            await receive("sent", "Pode ser esse horário msm?");
+            expect(sent.mock.calls.at(-1)?.[0].text).toContain("Quer confirmar?");
+            expect(google.busy).not.toHaveBeenCalled();
+          }
+        }
+        expect(book).not.toHaveBeenCalled();
+        book.mockImplementationOnce(service.createSessionBooking);
+        await receive("sent", choice);
+        expect(sent.mock.calls.at(-1)?.[0].text).toContain("Reunião confirmada");
+        expect(reply).toHaveBeenCalledOnce();
+        expect(google.create).toHaveBeenCalledOnce();
+        expect((await bookings()).map(row => Number(row.epoch_ms))).toEqual([Date.parse(target)]);
+        return;
+      }
+      if (scenario === "escolha ambígua mantém a numeração e o prazo" ||
+          scenario === "esclarecimento não renova a oferta vencida") {
+        const waId = crypto.randomUUID();
+        const sendList = async ({ text }: { text: string }) => {
+          const messageId = crypto.randomUUID();
+          await pg`insert into message(id,organization_id,conversation_id,direction,text,ai_generated,wa_message_id)
+            values(${messageId},${org},${id},'out',${text},true,${waId})`;
+          return { messageId };
+        };
+        sent.mockResolvedValueOnce(undefined).mockImplementationOnce(sendList);
+        const { current, service, bookings } = await askForAlternatives("à tarde");
+        google.busy.mockClear();
+        const question = await receive("sent", "Pode ser esse horário msm");
+        const kept = (await valid(org, question))?.r.result.challenge;
+        expect(kept.slots).toEqual(current);
+        expect(kept.choiceUntil).toBeGreaterThan(Date.now());
+        expect(sent.mock.calls.at(-1)?.[0].text).toContain("número da opção");
+        expect(reply).toHaveBeenCalledOnce();
+        expect(google.busy).not.toHaveBeenCalled();
+        expect(book).not.toHaveBeenCalled();
+        if (scenario === "esclarecimento não renova a oferta vencida") {
+          await pg`update agent_turn set result=jsonb_set(result,'{challenge,choiceUntil}','1'::jsonb)
+            where organization_id=${org} and id=${question}`;
+          await receive("sent", "2");
+          expect(sent.mock.calls.at(-1)?.[0].text).toContain("oferta anterior venceu");
+          expect(book).not.toHaveBeenCalled();
+          expect(await bookings()).toHaveLength(0);
+        } else {
+          const quoted = await receive("sent", "1", "outra-lista");
+          const after = (await valid(org, quoted))?.r.result.challenge;
+          expect(after.slots).toEqual(current);
+          expect(after.choiceUntil).toBe(kept.choiceUntil);
+          expect(book).not.toHaveBeenCalled();
+          expect(google.busy).not.toHaveBeenCalled();
+          book.mockImplementationOnce(service.createSessionBooking);
+          await receive("sent", "2", waId);
+          expect(book).toHaveBeenCalledOnce();
+          expect((await bookings()).map(row => Number(row.epoch_ms))).toEqual([Date.parse(current[1]!)]);
+        }
         return;
       }
       if (scenario === "outras opções no sábado à tarde e confirmação pelo número da nova lista") {

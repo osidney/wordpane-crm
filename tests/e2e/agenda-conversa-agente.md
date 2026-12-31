@@ -17,6 +17,13 @@ Use uma organização de teste com Agenda habilitada, canal simulado em modo aut
 4. Repita o passo anterior e responda “Prefiro terça depois das 15h”. Verifique o dia e a hora de cada sugestão e confirme que o agente atende à restrição também ao receber “mais opções”.
 5. Repita o esgotamento. Dentro do prazo original, confirme por dia e hora da última lista e confira a disponibilidade no momento da reserva. Repita depois de 15 minutos e confirme que nenhuma reserva foi feita com a oferta vencida.
 
+## Escolha de um horário na conversa
+
+1. Use um canal de teste com horários disponíveis na segunda às 17h30, 18h15 e 19h. Solicite horários, depois pergunte “Na segunda tem horário mais tarde?”. Com as opções de 18h15 e 19h na tela, envie “Marca na segunda às 19”. Confira uma única reunião às 19h e a mensagem de confirmação.
+2. Em outro teste com a vaga livre, pergunte “Segunda às 19?”. Confira uma única sugestão. Envie “Pode ser esse horário msm?” e confirme que a pergunta não criou uma reserva. Responda “Pode ser esse horário msm” e confira a reunião.
+3. Com duas vagas na última lista, envie “Esse mesmo” ou responda “1” citando uma lista anterior. Confira o pedido de esclarecimento e a ausência de reserva. Envie “2” sem citação e confira a segunda vaga da última lista.
+4. Repita o esclarecimento e aguarde vencerem os 15 minutos desde a oferta original. A resposta por número deve renovar a consulta sem criar reunião. Repita com a vaga ocupada por outro contato e verifique que o CRM não agendou uma alternativa por conta própria.
+
 ## Link de agendamento e preferências
 
 1. Ative a Agenda interna e use um contato com negociação principal ativa, fora do Laboratório, em um canal de teste. No agente, selecione **Horários e link**. Confira a primeira lista e o convite de 24 horas. Na Uazapi com botões ativos, confira **Ver horários**. Nos demais canais, confira a URL.

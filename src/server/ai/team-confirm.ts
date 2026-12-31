@@ -1,5 +1,5 @@
 import { shareUrl } from "@/server/sales/shares";
-import { requestedMeeting, requestedSlot, agentCalendar, chooseSlot, normalizeChoice, type BookingLimits } from "@/server/agenda/agent-booking";
+import { requestedMeeting, requestedSlot, agentCalendar, chooseSlot, slotReference, normalizeChoice, type BookingLimits } from "@/server/agenda/agent-booking";
 import { labelInTz } from "@/lib/time/slots";
 import { cancelBooking, rescheduleBooking } from "@/server/agenda/service";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -22,13 +22,22 @@ export type Challenge = {
   slots?: string[];
   filter?: BookingFilter;
   seen?: string[];
+  // Perguntar qual opção o cliente escolheu não renova a autorização.
+  choiceUntil?: number;
+  choiceMessage?: string;
   earlier?: { slots: string[]; until: number };
   timezone?: string;
   limits?: BookingLimits;
   share?: string;
   change?: { kind: "cancel" | "move"; id: string; start: string };
 };
-export type BookingContext = { challenge: Challenge; until: number; refresh?: "expired" | "changed" };
+export type BookingContext = {
+  challenge: Challenge;
+  until: number;
+  offerMessage?: string;
+  quotedOther?: boolean;
+  refresh?: "expired" | "changed";
+};
 
 function preferenceQuestion(filter: BookingFilter, more: boolean) {
   if (more) return "Se nenhuma opção servir, qual dia e horário funcionam melhor para você?";
@@ -49,6 +58,12 @@ export function acceptance(challenge: Challenge, text: string, now = new Date())
       : null;
   if (challenge.change?.kind === "cancel")
     return value === "CANCELAR " + challenge.code ? challenge.change.id : null;
+  if (challenge.change && slotReference(text)) return null;
+  // Só o esclarecimento de uma única vaga pergunta diretamente "Quer confirmar?".
+  if (!challenge.change && challenge.choiceUntil && challenge.slots?.length === 1 &&
+      /^(?:sim|pode sim|pode ser|confirmo)(?:,? por favor)?$/.test(normalizeChoice(text))) {
+    return challenge.slots[0]!;
+  }
   return (
     challenge.slots?.find(
       (_, i) => value === "AGENDAR " + challenge.code + " " + (i + 1),
@@ -195,6 +210,22 @@ export async function prepare(
       if (row.duration_minutes !== settings.slotMinutes) return null;
     }
     const now = new Date();
+    if (prior && previous && !prior.refresh && (prior.quotedOther || slotReference(request)) &&
+        previous.timezone === timezone && previous.limits?.hostMemberId === limits.hostMemberId &&
+        previous.change?.id === change?.id) {
+      if (prior.until > now.getTime() && (previous.slots?.length || (previous.earlier?.until ?? 0) > now.getTime())) {
+        const single = !change && previous.slots?.length === 1 ? previous.slots[0] : undefined;
+        return {
+          challenge: { ...previous, choiceUntil: prior.until, choiceMessage: previous.choiceMessage ?? prior.offerMessage },
+          reply: single
+            ? "O último horário sugerido foi " + labelInTz(single, timezone) + ". Quer confirmar? Responda “sim” ou informe outro dia e horário."
+            : previous.slots?.length
+            ? "Qual horário da última lista você quer confirmar? Envie o número da opção ou o dia e a hora."
+            : "Qual horário anterior você quer confirmar? Envie o dia e a hora, por favor.",
+        };
+      }
+      if (prior.until <= now.getTime()) prior = { ...prior, refresh: "expired" };
+    }
     let available;
     try {
       available = await computeAvailability(org, { settings, now });
@@ -324,7 +355,14 @@ export async function confirm(
   if (!value) throw Error("confirmation");
   const org = actor.organizationId;
   const [lock] =
-    await getSql()`update agent_turn t set result=result-'challenge' where t.organization_id=${org} and t.conversation_id=${thread} and t.id=${previous} and t.state='sent' and t.result->'challenge'=${JSON.stringify(challenge)}::text::jsonb and t.sent_at>now()-interval '15 minutes' and exists(select 1 from message m where m.organization_id=t.organization_id and m.conversation_id=t.conversation_id and m.direction='in' and m.id=${id} and upper(trim(m.text))=${text.trim().toUpperCase()} and m.created_at>t.sent_at) and not exists(select 1 from message m where m.organization_id=t.organization_id and m.conversation_id=t.conversation_id and m.created_at>t.sent_at and m.id<>${id} and m.direction in ('out','in')) returning t.id`;
+    await getSql()`update agent_turn t set result=result-'challenge'
+      where t.organization_id=${org} and t.conversation_id=${thread} and t.id=${previous} and t.state='sent'
+      and t.result->'challenge'=${JSON.stringify(challenge)}::text::jsonb and t.sent_at>now()-interval '15 minutes'
+      and coalesce((t.result#>>'{challenge,choiceUntil}')::numeric > extract(epoch from now())*1000,true)
+      and exists(select 1 from message m where m.organization_id=t.organization_id and m.conversation_id=t.conversation_id
+        and m.direction='in' and m.id=${id} and upper(trim(m.text))=${text.trim().toUpperCase()} and m.created_at>t.sent_at)
+      and not exists(select 1 from message m where m.organization_id=t.organization_id and m.conversation_id=t.conversation_id
+        and m.created_at>t.sent_at and m.id<>${id} and m.direction in ('out','in')) returning t.id`;
   if (!lock) throw Error("expired");
   if (challenge.action === "billing" && canUseModule(actor, "finance", true)) {
     const res = await authorizedBilling(org, {

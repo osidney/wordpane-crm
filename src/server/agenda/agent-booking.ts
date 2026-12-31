@@ -53,12 +53,30 @@ export function normalizeBookingTime(text: string) {
       });
 }
 
+// Um "sim" isolado também pode responder à
+// pergunta sobre preferências que acompanha a lista de horários.
+export function slotReference(text: string): "accept" | "question" | null {
+  const normalized = normalizeChoice(text);
+  const value = normalized.replace(/\?+$/, "").trim()
+    .replace(/,? (?:por favor|pfv)$/, "")
+    .replace(/^sim,? /, "")
+    .replace(/\bmsm\b/g, "mesmo");
+  const matches =
+    /^(?:fechado|pode (?:marcar|agendar|reservar|confirmar)(?: (?:pra|para) mim)?|(?:marca|marque|agenda|agende) (?:pra|para) mim)$/.test(value) ||
+    /^(?:es[st]e(?: horario)? (?:mesmo|(?:ta|esta) (?:otimo|perfeito)|serve(?: pra mim)?)|es[st]a(?: opcao)? mesm[oa])$/.test(value) ||
+    /^(?:pode ser|pode (?:marcar|agendar|confirmar)|confirmo|quero|escolho|marca|marque|agenda|agende) (?:n?es[st]e(?: horario)?(?: mesmo)?|es[st]a opcao(?: mesm[ao])?)$/.test(value);
+  return !matches ? null : normalized.includes("?") ? "question" : "accept";
+}
+
 // Só aceitar uma escolha inequívoca dentro da oferta. Nunca deduzir por substring.
 export function chooseSlot(slots: string[], zone: string, text: string, now = new Date(), earlier: string[] = []) {
+  const reference = slotReference(text);
+  if (reference) return reference === "accept" && slots.length === 1 ? slots[0]! : null;
   const value = normalizeBookingTime(text)
-    .replace(/^(?:pode ser|quero|prefiro|confirmo|escolho|pode marcar|pode agendar),? /, "")
-    .replace(/^(?:a|o|na|no) /, "")
+    .replace(/^(?:por favor|pfv),? /, "")
+    .replace(/^(?:pode ser|quero|prefiro|confirmo|escolho|pode (?:marcar|agendar|reservar)|marca|marque|agenda|agende|reserve)(?: (?:para|pra) mim)?,? /, "")
     .replace(/^(?:para |pra )(?=.+ (?:as )?\d)/, "")
+    .replace(/^(?:a|o|na|no) /, "")
     .replace(/^dia (?=\d{1,2}\/)/, "");
   const ordinal = /^(?:opcao |horario )?([1-5]|primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa])(?: horario| opcao)?$/.exec(value);
   if (ordinal) {

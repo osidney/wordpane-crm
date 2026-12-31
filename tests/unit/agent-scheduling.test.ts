@@ -31,6 +31,37 @@ describe("Agenda por agente", () => {
     const saturday = ["2027-01-02T13:00:00Z", "2027-01-02T13:45:00Z", "2027-01-02T14:30:00Z"];
     const weekdays = ["2027-01-04T13:00:00Z", "2027-01-05T18:00:00Z"];
 
+    it("reconhece comandos informais com dia e hora sem agendar por aproximação", () => {
+      const monday = ["2027-01-04T21:15:00Z", "2027-01-04T22:00:00Z"];
+      for (const text of [
+        "Marca na segunda às 19", "Marca pra mim na segunda às 19h!", "Agenda para segunda-feira às 19:00",
+        "Marque segunda às 7 da noite", "Agende 04/01 às 19", "Pode reservar segunda às 19 horas, por favor",
+      ]) expect(chooseSlot(monday, zone, text, now), text).toBe(monday[1]);
+      for (const text of [
+        "Marca na segunda às 19?", "Não marca na segunda às 19", "Marca na segunda às 19 ou 18:15",
+        "Marca na segunda às 19 e manda o preço", "Marca na segunda às 19:15", "Agenda para segunda",
+      ]) expect(chooseSlot(monday, zone, text, now), text).toBeNull();
+      expect(chooseSlot([...monday, "2027-01-11T22:00:00Z"], zone, "Marca na segunda às 19", now)).toBeNull();
+    });
+
+    it("só aceita referência afirmativa com uma única opção na mensagem atual", () => {
+      const single = [saturday[1]!];
+      for (const text of [
+        "Pode ser esse horário msm", "Esse mesmo!", "Pode marcar", "Agenda pra mim", "Fechado.",
+        "Esse tá ótimo", "Esse horário está perfeito!", "Sim, pode confirmar esse horário", "Pode ser essa opção",
+      ]) {
+        expect(chooseSlot(single, zone, text, now, weekdays), text).toBe(single[0]);
+        expect(chooseSlot([], zone, text, now, single), text).toBeNull();
+        expect(chooseSlot(saturday, zone, text, now), text).toBeNull();
+        expect(requestedMeeting(text), text).toBeNull();
+      }
+      for (const text of [
+        "Esse mesmo?", "Pode ser esse horário msm?", "Esse não", "Não pode marcar", "Esse ou outro",
+        "Sim", "Ok", "Talvez", "Esse mesmo se der", "Pode marcar mais tarde?", "Marca outro horário",
+        "Pode confirmar o valor", "Fechado, mas pode ser outro dia?", "Pode ser esse horário ou sexta",
+      ]) expect(chooseSlot(single, zone, text, now), text).toBeNull();
+    });
+
     it("aceita dia e hora sem exigir número da opção ou sufixo h", () => {
       expect(chooseSlot(saturday, zone, "Pode ser sábado às 10", now)).toBe(saturday[0]);
       expect(chooseSlot(saturday, zone, "Sábado às 10 da manhã", now)).toBe(saturday[0]);

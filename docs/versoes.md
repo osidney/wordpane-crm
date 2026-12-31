@@ -10,6 +10,7 @@ As versões [4.0.0](../CHANGELOG.md#400) e [4.7.0](../CHANGELOG.md#470) estão i
 
 | Publicação | Destaque | Notas por versão |
 |---|---|---|
+| 6.12.8 | Confirmação de reuniões em linguagem natural e esclarecimento de escolhas ambíguas | [6.12.8](../CHANGELOG.md#6128) |
 | 6.12.7 | Convite individual da Agenda e consulta de outras datas e horários na conversa | [6.12.7](../CHANGELOG.md#6127) |
 | 6.12.6 | Sugestões de horários sem repetição e busca por preferência na conversa | [6.12.6](../CHANGELOG.md#6126) |
 | 6.12.5 | Agenda integrada à navegação padrão de Configurações | [6.12.5](../CHANGELOG.md#6125) |

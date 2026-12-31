@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 6.12.8
+
+- O agente entende pedidos como “Marca na segunda às 19” quando o dia e a hora identificam uma única vaga oferecida. Se a última oferta tem uma só opção, “Pode ser esse horário msm” também confirma a escolha.
+- Quando a resposta é ambígua, é uma pergunta sobre a opção sugerida ou cita outra lista, o agente pede esclarecimento. A numeração e o prazo da oferta são preservados. O CRM confere a disponibilidade antes de reservar.
+- Atualize o aplicativo sem migração de banco ou alteração nas orientações do agente.
+
 ## 6.12.7
 
 - O agente pode combinar sugestões com um convite individual de 24 horas para a Agenda interna ou o Google Agenda. O cliente pode pedir o reenvio, alternar entre convite e conversa e confirmar uma única reserva.

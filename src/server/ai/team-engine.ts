@@ -23,7 +23,7 @@ import { recoverCommercial, repeatedClarification } from "@/lib/agent-recovery";
 import { budgetStatus, splitReply } from "@/lib/agent-controls";
 import { monthlySpend } from "./team-budget";
 import { attachment } from "./team-media";
-import { normalizeChoice, requestedMeeting } from "@/server/agenda/agent-booking";
+import { normalizeChoice, requestedMeeting, slotReference } from "@/server/agenda/agent-booking";
 import { calendarModuleActive } from "@/server/agenda/module-active";
 import { bookingLinkButtons } from "@/server/agenda/meeting-message";
 import { shareUrl } from "@/server/sales/shares";
@@ -610,8 +610,11 @@ export async function deliver(org: string, id: string, reply: string, notice?: B
     a.permissions.includes("followup")
   ) {
     await scheduleWait(org, id, run.waitMinutes, run.followup, reply);
-  } else
-    await getSql()`update agent_turn set state='sent',sent_at=clock_timestamp(),result=result||jsonb_build_object('sentReply',${reply}::text),updated_at=now() where organization_id=${org} and id=${id}`;
+  } else {
+    const sent = { sentReply: reply, offerMessage: booking && r.result?.challenge ? lastSent : undefined };
+    await getSql()`update agent_turn set state='sent',sent_at=clock_timestamp(),
+      result=result||${JSON.stringify(sent)}::text::jsonb,updated_at=now() where organization_id=${org} and id=${id}`;
+  }
   notify(org, r.conversation_id);
 }
 export async function handleTeam(
@@ -659,8 +662,9 @@ export async function handleTeam(
     // autorização, confirmação, resumo ou caminho de uma publicação anterior.
     const recent = await pg`select id,agent,revision,audit_sources,
       result->'graphRun' graph_run,result->'challenge' challenge,result->>'action' action,
-      result->'meetingEmailRequest' email_request,
-      extract(epoch from sent_at + interval '15 minutes') * 1000 as offer_until,
+      result->'meetingEmailRequest' email_request,result->>'offerMessage' offer_message,
+      least(extract(epoch from sent_at + interval '15 minutes') * 1000,
+        (result#>>'{challenge,choiceUntil}')::numeric) as offer_until,
       case when result->'commercial'->>'resolution' is distinct from 'clarification' then result->>'summary' end summary,
       created_at > now() - interval '30 minutes' as fresh
       from agent_turn where organization_id=${org} and conversation_id=${id}
@@ -732,7 +736,7 @@ export async function handleTeam(
       e.messages[0].text?.trim() === text.trim();
     const prior: BookingContext | undefined = challenge?.action === "booking" &&
         challenge.change?.kind !== "cancel" && prev?.offer_until && singleText
-      ? { challenge, until: Number(prev.offer_until) } : undefined;
+      ? { challenge, until: Number(prev.offer_until), offerMessage: prev.offer_message } : undefined;
     if (mode==="auto" && singleText && prev?.email_request && previous===prev.agent &&
         Number(prev.offer_until)>Date.now() && z.email().max(254).safeParse(text.trim()).success) {
       const agent=team.agents.find(x=>x.enabled && x.id===previous);
@@ -766,14 +770,20 @@ export async function handleTeam(
         }
       }
     }
-    if (
-      challenge &&
-      !unavailable &&
-      mode === "auto" &&
-      acceptance(challenge, text) &&
-      (challenge.action !== "booking" || singleText) &&
-      e.messages.length === 1
-    ) {
+    const choice = challenge && !unavailable && mode === "auto" && e.messages.length === 1 &&
+      (challenge.action !== "booking" || singleText) && acceptance(challenge, text);
+    // Ao citar outra lista, nem “esse mesmo” nem um número identificam a oferta atual.
+    if (prior && choice) {
+      const [matching] = await pg`
+        select 1 from message m where m.organization_id=${org} and m.conversation_id=${id}
+        and m.id=${c.latest} and m.direction='in' and (m.reply_to_wa_message_id is null or exists (
+          select 1 from message o
+          where o.organization_id=m.organization_id and o.conversation_id=m.conversation_id
+          and o.direction='out' and o.ai_generated and o.wa_message_id=m.reply_to_wa_message_id
+          and o.id in (${prior.offerMessage ?? null}, ${prior.challenge.choiceMessage ?? null})))`;
+      if (!matching) prior.quotedOther = true;
+    }
+    if (challenge && choice && !prior?.quotedOther) {
       const agent = team.agents.find(
         (x) =>
           x.enabled &&
@@ -885,8 +895,9 @@ export async function handleTeam(
     let bookingContext = prior && prev?.agent === a?.id && !d.graphRun?.direct ? prior : undefined;
     const query = normalizeChoice(text);
     const explicitCalendar = /\b(?:agend[ao]|agendar|agendamento|calendario|marcar|horarios?|datas?|vagas?)\b/.test(query);
+    const refersToOffer = !!prior && (prior.quotedOther || !!slotReference(text));
     const followup = singleText && !d.graphRun?.direct && !d.requestedHuman &&
-      humanIntent(text) === "other" && isBookingFollowup(text);
+      humanIntent(text) === "other" && (refersToOffer || isBookingFollowup(text));
     // Uma pergunta intermediária não apaga as opções já vistas. Recupere só
     // o contexto de busca do mesmo agente, nunca uma autorização de reserva.
     if (followup && explicitCalendar && !bookingContext && a) {
@@ -1005,7 +1016,7 @@ export async function handleTeam(
       if (!(await valid(org, turn))) state = "cancelled";
       else {
         if (result.action === "booking" || result.action === "billing") {
-          if (result.action === "booking" && singleText && !prior?.challenge.change &&
+          if (result.action === "booking" && singleText && !prior?.challenge.change && !prior?.quotedOther &&
               !bookingContext?.challenge.share && !prior?.challenge.share && (!prior || prior.until > Date.now()) &&
               !d.graphRun?.direct && requestedMeeting(text)) {
             const confirmation = await reserveRequestedMeeting(actor, id, a, text,
