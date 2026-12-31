@@ -4,7 +4,12 @@
 
 - O Meu Dia deixa de exibir o resumo de anúncios de ontem. O proprietário vê uma única pendência em Prioridades se houver falha de sincronização, atraso confirmado superior a 24 horas ou proteção de campanha que exige revisão. O atalho leva à seção correspondente de Marketing.
 - A visão geral e a prévia do relatório de Marketing diferenciam ausência de dados de campanhas com investimento zero.
-- Para atualizar a partir da versão 6.13.0, substitua apenas o aplicativo. Sem nova migração nem mudança de permissões.
+- A Agenda reconhece confirmações pelo dia e pela hora ou pela referência à única opção oferecida. Em caso de dúvida, o agente pede esclarecimento antes de reservar.
+- Em Resultados, o gráfico Evolução das vendas mantém as datas, a legenda e a linha do zero dentro do cartão no computador e no celular.
+- O módulo opcional Banco Inter Empresas permite emitir boleto com Pix, acompanhar a baixa e preparar a NFS-e para revisão. Ele vem desativado e não altera as cobranças do Asaas.
+- O arquivo de instalação automática do Dokploy usa a imagem 6.13.1 por padrão e respeita a versão ou imagem definida pela instalação.
+
+**Atualização a partir da 6.12.7** — A inicialização da imagem aplica a migração 0265 do Banco Inter. Quem já está na 6.13.0 precisa apenas substituir o aplicativo. O módulo bancário exige configuração própria e validação em homologação antes do uso em produção.
 
 ## 6.13.0
 
