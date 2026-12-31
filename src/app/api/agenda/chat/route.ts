@@ -16,6 +16,7 @@ import { scoped } from "@/lib/db/tenant";
 import { scheduledChatDue } from "@/server/agenda/chat-time";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
 import { getSettings } from "@/server/agenda/settings";
+import { canConfirmManually } from "@/server/agenda/manual-confirmation";
 import { agendaEnabled, agendaDisabledResponse } from "@/server/agenda/flag";
 import { createSessionBooking } from "@/server/agenda/service";
 import { bookingPayload, bookingErrorResponse } from "@/server/agenda/http";
@@ -32,7 +33,9 @@ const action = z.discriminatedUnion("action", [
   z.object({action:z.literal("interactive"), target:z.object({conversationId:ref}), id:z.uuid(), date:z.iso.date(),
     time:z.string().regex(/^\d{2}:\d{2}$/), interactive:interactiveSchema}),
   z.object({action:z.literal("message"), target, id:z.uuid(), date:z.string(), time:z.string(), body:z.string().trim().min(1).max(10000)}),
-  z.object({action:z.literal("meet"),leadId:z.string().trim().min(1).max(128).optional(),customerReminders:z.boolean().optional(), target, startUtc:z.iso.datetime(),title:z.string().trim().min(1).max(150).optional(),hostName:z.string().trim().max(120).optional()}),
+  z.object({action:z.literal("meet"),leadId:z.string().trim().min(1).max(128).optional(),customerReminders:z.boolean().optional(),
+    notifyCustomer:z.boolean().optional(), origin:z.enum(["inbox","agenda"]).optional(),
+    target, startUtc:z.iso.datetime(),title:z.string().trim().min(1).max(150).optional(),hostName:z.string().trim().max(120).optional()}),
 ]);
 const jobs = schema.scheduledChat;
 const querySchema=z.union([z.object({conversationId:ref}),z.object({accountId:ref,thread:ref,proof:z.string().length(64)})]);
@@ -64,6 +67,9 @@ export const POST = withAuth(async (session, req:Request) => {
   const parsed = await parseBody(req,action);
   if (!parsed.ok) return parsed.response;
   const input = parsed.data, dest = input.target, org = session.organizationId;
+  const notify = input.action === "meet" && input.notifyCustomer === true;
+  if (notify && !("conversationId" in dest))
+    return apiError(422, "recipient", "A confirmação automática exige uma conversa individual do CRM.");
   if ("conversationId" in dest) {
     if (!canUseModule(session, "inbox", true) || !canUseModule(session, "calendar", true))
       return apiError(403, "permission", "Seu perfil não permite agendar mensagens ou reuniões.");
@@ -74,12 +80,16 @@ export const POST = withAuth(async (session, req:Request) => {
   if (input.action === "meet" && input.leadId && !canLinkDeal)
     return apiError(403, "permission", "Não é possível vincular uma negociação a esta reunião.");
   let group=false;
+  let contactId: string | undefined;
   let recipient: string, channel: string;
   if ("conversationId" in dest) {
     const row = await getConversation(org,dest.conversationId);
     if (!row) return apiError(404,"missing","Conversa não encontrada.");
     channel = row.conversation.channel;
+    contactId = row.contact.id;
     group=channel==="whatsapp" && isUazGroup(row.contact.waIdentity);
+    if (notify && (group || row.conversation.isTest || row.conversation.archived || row.contact.archivedAt))
+      return apiError(409, "recipient", "Escolha uma conversa individual ativa para confirmar a reunião.");
     if(group && (row.conversation.isTest || input.action==="interactive"))return apiError(409,"group","Formato indisponível neste grupo.");
     recipient = row.contact.name || row.contact.phone || "Contato";
     if (input.action === "message" && !textFits(row.conversation.channel,input.body))
@@ -103,18 +113,27 @@ export const POST = withAuth(async (session, req:Request) => {
     return Response.json({url:shareUrl(id)},{headers:{"Cache-Control":"no-store"}});
   }
   if (input.action === "meet") {
+    if (notify && (!contactId || !await canConfirmManually(org, settings.meetingNotices, contactId, true)))
+      return apiError(409, "no_channel", "Nenhum canal disponível para confirmar com este contato. Revise a Agenda ou desmarque a confirmação automática.");
     if (settings.connector !== "google" || !await getGoogleCredentials(org)) return apiError(409,"setup","Vincule o Google Calendar em Configurações → Agenda e selecione Google Meet.");
     try {
       const title = input.title || "Reunião com "+recipient;
       const [user] = await getDb().select({name:schema.user.name}).from(schema.user).where(eq(schema.user.id,session.userId)).limit(1);
       const hostName = input.hostName || user?.name || "Equipe de atendimento";
       const booking = await createSessionBooking({organizationId:org,creatorUserId:session.userId,customerReminders:group?false:input.customerReminders, startUtc:input.startUtc,title,hostName,
+        noticeOrigin: notify ? input.origin ?? "inbox" : undefined,
         conversationId:"conversationId" in dest ? dest.conversationId : undefined,
         leadId:canLinkDeal ? input.leadId : null,
         reminderEmail:"thread" in dest ? {accountId:dest.accountId,thread:dest.thread,parent:dest.parent} : undefined,
         emailRecipient:"thread" in dest ? recipient : undefined, notes:"thread" in dest ? recipient : undefined,
         source:"manual",requireOffer:false});
-      return Response.json({...bookingPayload(booking),inviteText:meetingInvitation(title,hostName,booking.booking.scheduledAt,settings.timezone,booking.booking.durationMinutes)},{status:201});
+      const noticeQueued = Boolean(booking.booking.noticeContext?.origin);
+      return Response.json({
+        ...bookingPayload(booking),
+        ...(noticeQueued ? { noticeQueued } : {
+          inviteText: meetingInvitation(title,hostName,booking.booking.scheduledAt,settings.timezone,booking.booking.durationMinutes),
+        }),
+      },{status:201});
     } catch (e) { return bookingErrorResponse(e); }
   }
   const due = scheduledChatDue(input.date,input.time,settings.timezone);

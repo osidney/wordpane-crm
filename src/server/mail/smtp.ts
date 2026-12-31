@@ -68,8 +68,25 @@ export async function sendAccountEmail(input: {
   }
   const logoUrl = icon ? "cid:logo-crm" : new URL("/api/branding/app-icon?size=192", input.url).href;
   const content = renderAccountEmail({ ...input, branding, logoUrl });
+  const transport = await openSmtpTransport(settings);
+  try {
+    const result = await transport.sendMail({
+      ...content,
+      from: { name: branding.name.replace(/[\r\n]+/g, " "), address: settings.fromEmail },
+      to: input.to,
+      replyTo: settings.replyTo || undefined,
+      attachments: icon ? [{ filename: "marca.png", contentType: "image/png", content: icon, cid: "logo-crm" }] : [],
+    });
+    return result.accepted.length > 0;
+  } finally {
+    transport.close();
+  }
+}
+
+/** Transporte transacional da organização. Quem abriu deve encerrá-lo em finally. */
+export async function openSmtpTransport(settings: Settings) {
   const { default: nodemailer } = await import("nodemailer");
-  const transport = nodemailer.createTransport({
+  return nodemailer.createTransport({
     host: settings.host,
     port: settings.port,
     secure: settings.security === "tls",
@@ -84,16 +101,4 @@ export async function sendAccountEmail(input: {
     disableFileAccess: true,
     disableUrlAccess: true,
   });
-  try {
-    const result = await transport.sendMail({
-      ...content,
-      from: { name: branding.name.replace(/[\r\n]+/g, " "), address: settings.fromEmail },
-      to: input.to,
-      replyTo: settings.replyTo || undefined,
-      attachments: icon ? [{ filename: "marca.png", contentType: "image/png", content: icon, cid: "logo-crm" }] : [],
-    });
-    return result.accepted.length > 0;
-  } finally {
-    transport.close();
-  }
 }

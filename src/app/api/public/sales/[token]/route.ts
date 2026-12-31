@@ -158,6 +158,7 @@ export async function POST(req: Request, ctx: Context) {
     try {
       await createSessionBooking({
         bookingId: "shared-" + r.id,
+        noticeOrigin: "shared",
         organizationId: r.organization_id,
         conversationId: r.conversation_id,
         // Only a link explicitly shared by the team carries a selected card.

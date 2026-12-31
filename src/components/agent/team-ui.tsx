@@ -1052,14 +1052,14 @@ function Controls({
           <div className="space-y-1.5 rounded-xl bg-subtle p-3">
             <h4 className="text-sm font-semibold">Confirmação e lembretes</h4>
             <p className={muted}>
-              O agente confirma a reserva na conversa. Para avisar o cliente antes da reunião,{" "}
+              Para definir os avisos na conversa, os botões do WhatsApp e os convites por e-mail,{" "}
               <NextLink href="/settings/modules/calendar#lembretes" target="_blank" rel="noopener"
                 className="font-semibold text-brand-text underline underline-offset-2">
-                configure os lembretes da Agenda ↗
+                configure as confirmações e os lembretes da Agenda ↗
               </NextLink>
             </p>
             <p className={muted}>
-              O responsável pela conversa pode ativar “Reuniões próximas” em{" "}
+              O responsável pela conversa pode ativar “Reuniões e lembretes” em{" "}
               <NextLink href="/perfil" target="_blank" rel="noopener"
                 className="font-semibold text-brand-text underline underline-offset-2">
                 Meu perfil → Notificações ↗

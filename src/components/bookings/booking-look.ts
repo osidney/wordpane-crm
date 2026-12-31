@@ -14,6 +14,7 @@ export const STATUS_LABEL: Record<Booking["status"], string> = {
 /** Un bloqueo no se "agenda" ni se "cancela": está activo o se quitó. */
 export function statusLabel(b: Booking): string {
   if (b.kind === "block") return b.status === "cancelada" ? "Removido" : "Ativo";
+  if (b.status === "agendada" && b.confirmed) return "Presença confirmada";
   return STATUS_LABEL[b.status];
 }
 

@@ -16,6 +16,7 @@ export type PlannedItem = {
   day: string;
   time: string;
   href: string;
+  meeting?: { status: string; agendaHref: string };
   google?: { status: string; masked: boolean; endTime?: string };
 };
 export function PeriodNav({ horizon, team = false }: { horizon: number; team?: boolean }) {
@@ -98,7 +99,7 @@ export function planningRows({
     const stamp = <time dateTime={r.day}>{label}{until && <small><span className="sr-only">até </span>{until}</small>}{r.day !== today && <small>{date}</small>}</time>;
     return (
       <li key={r.kind + r.id} className={styles.planned}>
-        {agenda ? <Link className={styles.stamp} href={"/agenda?vista=dia&data=" + r.day} prefetch={false}
+        {agenda ? <Link className={styles.stamp} href={r.meeting?.agendaHref ?? "/agenda?vista=dia&data=" + r.day} prefetch={false}
           aria-label={"Abrir agenda de " + dayLabel(r.day) + " · " + label + (until ? " até " + until : "")}>{stamp}</Link>
           : <span className={styles.stamp}>{stamp}</span>}
         <Link className={styles.row} href={r.href} prefetch={r.google ? false : null} data-tone={r.google ? "meeting" : tone}>
@@ -109,6 +110,9 @@ export function planningRows({
           </span>
           {r.google ? (r.google.masked ? <span className={styles.tag} title="Detalhes ocultos"><LockKeyhole size={13} aria-label="Detalhes ocultos"/></span>
             : r.title !== r.google.status && <span className={styles.tag}>{r.google.status}</span>)
+            : r.meeting ? <span className={r.meeting.status === "Desfecho pendente" ? styles.late : styles.tag}>
+              {r.meeting.status === "Presença confirmada" ? "Confirmada" : r.meeting.status === "No horário da reunião" ? "Agora" : "Pendente"}
+            </span>
             : r.overdue ? <span className={styles.late}>{r.kind === "Cobrança" ? "Vencida" : r.kind.includes("tarefa") ? "Atrasada" : "Em atraso"}</span>
             : <span className={styles.tag}>Agendado</span>}
           <ChevronRight size={15} aria-hidden />

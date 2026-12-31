@@ -52,7 +52,7 @@ import {
 } from "@/server/ai/team-learning";
 import * as comparisons from "@/app/api/agent/comparisons/route";
 vi.mock("@/lib/env", () => ({
-  getEnv: () => ({ ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64") }),
+  getEnv: () => ({ APP_BASE_URL:"https://agenda.example.invalid", ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64") }),
 }));
 import {
   GET as teamReport,
@@ -75,6 +75,10 @@ vi.mock("@/lib/api", () => ({
       handler(session, req),
 }));
 const sent = vi.hoisted(() => vi.fn());
+const invite = vi.hoisted(() => vi.fn(async (_input:unknown)=>{}));
+vi.mock("@/server/agenda/meeting-email",async original=>({
+  ...await original<typeof import("@/server/agenda/meeting-email")>(),sendMeetingEmail:invite,
+}));
 const reply = vi.hoisted(() =>
   vi.fn(async () => ({
     ok: true,
@@ -109,6 +113,8 @@ it.skipIf(!url).each([
   "erro do provedor",
   "menção em agendamento",
   "reserva direta",
+  "reserva com envio após avançar para fora da etapa do agente",
+  "convite pelo endereço informado após reserva",
   "consulta de dias úteis e escolha por extenso de um sábado oferecido antes",
   "oferta vencida, vaga ocupada e mudança de assunto para preço",
   "recuperação comercial",
@@ -384,11 +390,52 @@ it.skipIf(!url).each([
             expect(sent).toHaveBeenCalledTimes(3);
             expect(sent.mock.calls[2]?.[0].text).toContain("Reunião confirmada");
             expect(sent.mock.calls[2]?.[0].text).toContain(labelInTz(target, zone));
+            expect(sent.mock.calls[2]?.[0].meetingButtons.text).not.toContain("https://");
+            expect(sent.mock.calls[2]?.[0].meetingButtons.buttons[0]).toMatchObject({text:"Entrar na reunião",id:"https://meet.example.invalid/test"});
+            expect(sent.mock.calls[2]?.[0].text).not.toContain("Também enviamos");
             expect(book).toHaveBeenCalledOnce();
             expect(google.create).toHaveBeenCalledOnce();
             expect((await bookings()).map(row => Number(row.epoch_ms))).toEqual([Date.parse(target)]);
           });
         });
+        return;
+      }
+      if (scenario === "convite pelo endereço informado após reserva") {
+        const {service}=await setupBookingDialog();
+        await pg`insert into smtp_settings(organization_id,enabled,host,port,security,username,from_email)
+          values(${org},true,'smtp.example.invalid',587,'starttls','','empresa@example.com')`;
+        await pg`update calendar_settings set meeting_notices='{"askEmail":true}' where organization_id=${org}`;
+        reply.mockResolvedValueOnce({
+          ok:true,data:{reply:"Conferindo a agenda",action:"booking",summary:"Disponibilidade",detail:""},
+        });
+        await dispatch("auto","sent","Quais horários disponíveis?");
+        book.mockImplementationOnce(service.createSessionBooking);
+        await receive("sent","1");
+        expect(sent.mock.calls[1]?.[0].text).toContain("responda apenas com seu e-mail");
+        expect(invite).not.toHaveBeenCalled();
+        await receive("sent","ana@example.com");
+        expect(invite).toHaveBeenCalledOnce();
+        expect(invite.mock.calls[0]?.[0]).toMatchObject({org,to:"ana@example.com"});
+        expect(sent.mock.calls[2]?.[0].text).toContain("a***@example.com");
+        expect(sent.mock.calls[2]?.[0].text).not.toContain("ana@example.com");
+        return;
+      }
+      if (scenario === "reserva com envio após avançar para fora da etapa do agente") {
+        const { service }=await setupBookingDialog();
+        const from=crypto.randomUUID(),to=crypto.randomUUID();
+        await pg`insert into pipeline_stage(id,organization_id,name,position) values
+          (${from},${org},'Entrada',1),(${to},${org},'Agendada',2)`;
+        await pg`insert into lead(id,organization_id,contact_id,stage_id) values(${id},${org},${id},${from})`;
+        team.rules[0]!.stage=from;
+        reply.mockResolvedValueOnce({
+          ok:true,data:{reply:"Conferindo a agenda",action:"booking",summary:"Disponibilidade",detail:""},
+        });
+        await dispatch("auto","sent","Quais horários disponíveis?");
+        book.mockImplementationOnce(service.createSessionBooking);
+        await receive("sent","1");
+        expect((await context(org,id))?.stage).toBe(to);
+        expect(sent.mock.calls[1]?.[0].text).toContain("Reunião confirmada");
+        expect(await pg`select 1 from meeting_notice where organization_id=${org} and channel='chat' and status='sent'`).toHaveLength(1);
         return;
       }
       if (scenario === "reserva direta") {

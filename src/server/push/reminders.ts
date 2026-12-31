@@ -51,11 +51,14 @@ async function meetings(org: string) {
   if (!agendaEnabled()) return;
   const pg = getSql();
   const rows =
-    await pg`select b.id,b.scheduled_at,greatest(b.created_at,b.scheduled_at - interval '15 minutes') as trigger_at,b.creator_user_id,v.assignee_id,a.assignee_id email_owner
+    await pg`select b.id,b.scheduled_at,greatest(b.created_at,b.scheduled_at - interval '15 minutes') as trigger_at,b.creator_user_id,v.assignee_id,a.assignee_id email_owner,
+   b.notice_context->'limits'->>'hostMemberId' host_id
    from booking b left join conversation v on v.id=b.conversation_id and v.organization_id=b.organization_id
+   left join calendar_settings cfg on cfg.organization_id=b.organization_id
    left join zernio_inbox_account box on box.organization_id=b.organization_id and box.account_id=b.reminder_email->>'accountId'
    left join email_assignment a on a.organization_id=box.organization_id and a.mailbox=box.id and a.thread_id=b.reminder_email->>'thread'
    where b.organization_id=${org} and b.kind='session' and b.status='agendada' and not b.is_test
+   and coalesce(cfg.meeting_notices->>'notifyTeam','true')='true'
    and greatest(b.created_at,b.scheduled_at - interval '15 minutes') >= now()-interval '5 minutes'
    and b.scheduled_at>now() and b.scheduled_at<=now()+interval '15 minutes'`;
   for (const b of rows) {
@@ -69,7 +72,7 @@ async function meetings(org: string) {
         } else {
           const [assigned] =
             await pg`select 1 from member where organization_id=${org} and user_id=${viewer.userId}
-           and id in (${b.assignee_id},${b.email_owner})`;
+           and id in (${b.assignee_id},${b.email_owner},${b.host_id ?? null})`;
           if (!assigned) return false;
         }
         return canReadBooking(viewer, b.id);

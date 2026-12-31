@@ -1090,6 +1090,7 @@ export const calendarSettings = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     /** `{"mon":[{"start":"09:00","end":"18:00"}]}` — hora de PARED, no UTC. */
     reminderMinutes: integer("reminder_minutes").array().notNull().default([]),
+    meetingNotices: jsonb("meeting_notices").notNull().default({}),
     weeklyHours: jsonb("weekly_hours").notNull(),
     slotMinutes: integer("slot_minutes").notNull().default(30),
     bufferMinutes: integer("buffer_minutes").notNull().default(0),
@@ -1145,6 +1146,11 @@ export const booking = pgTable(
     title: text("title"),
     creatorUserId: text("creator_user_id").references(() => user.id, { onDelete: "set null" }),
     customerReminders: boolean("customer_reminders").default(true).notNull(),
+    noticeContext: jsonb("notice_context").$type<{origin:string;limits?:import("@/server/agenda/agent-booking").BookingLimits}>(),
+    noticeReady: boolean("notice_ready").notNull().default(false),
+    rescheduledAt: timestamp("rescheduled_at"),
+    noticeSequence: integer("notice_sequence").notNull().default(0),
+    noticeInline: boolean("notice_inline").notNull().default(false),
     hostName: text("host_name"),
     reminderEmail: jsonb("reminder_email").$type<{accountId:string;thread:string;parent:string}>(),
     attendance: text("attendance"),
@@ -1193,6 +1199,24 @@ export const booking = pgTable(
       ),
   ]
 );
+
+export const meetingNotice = pgTable("meeting_notice", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  bookingId: text("booking_id").notNull().references(() => booking.id, {onDelete:"cascade"}),
+  sequence: integer("sequence").notNull(),
+  scheduledAt: timestamp("scheduled_at").notNull(),
+  kind: text("kind").notNull(),
+  channel: text("channel").notNull(),
+  minutes: integer("minutes").notNull().default(0),
+  status: text("status").notNull().default("pending"),
+  detail: text("detail"),
+  due: timestamp("due").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, t => [
+  primaryKey({columns:[t.organizationId,t.bookingId,t.sequence,t.kind,t.channel,t.minutes]}),
+  index("meeting_notice_due_idx").on(t.status,t.due),
+]);
 
 /**
  * La memoria de lo ofrecido. Es lo que hace verificable el requisito

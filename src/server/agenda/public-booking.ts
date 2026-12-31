@@ -24,6 +24,7 @@ type BookingCalendar = BookingPage & {
   duration: number;
   slots: AvailableSlot[];
   query: URLSearchParams;
+  reschedule?: { start: Date; signed: URLSearchParams };
   error?: { message: string; status: number };
 };
 
@@ -47,15 +48,18 @@ ${body}</main></body></html>`, {
   });
 }
 
-function location(week: string, day?: string, slot?: string) {
-  const query = new URLSearchParams({ week });
-  if (day) query.set("day", day);
-  if (slot) query.set("slot", slot);
-  return escape("?" + query.toString() + (slot ? "#confirmar" : "#agenda"));
-}
-
 export function renderPublicBooking(calendar: BookingCalendar) {
-  const { today, lastDay, slots, query, timezone } = calendar;
+  const { today, lastDay, slots, query, timezone, reschedule } = calendar;
+  function location(week: string, day?: string, slot?: string) {
+    const params = new URLSearchParams(reschedule?.signed);
+    params.set("week", week);
+    if (day) params.set("day", day);
+    if (slot) params.set("slot", slot);
+    return escape("?" + params.toString() + (slot ? "#confirmar" : "#agenda"));
+  }
+  const original = reschedule && new Intl.DateTimeFormat("pt-BR", {
+    timeZone: timezone, dateStyle: "full", timeStyle: "short",
+  }).format(reschedule.start);
   const firstWeek = monday(today);
   const lastWeek = monday(lastDay);
   const byDay = new Map<string, AvailableSlot[]>();
@@ -108,14 +112,16 @@ export function renderPublicBooking(calendar: BookingCalendar) {
   ).join("");
   const selection = selectedSlot
     ? `<section tabindex="-1" id="confirmar" class="card confirmation" aria-labelledby="confirmation-title">
-      <div><h2 id="confirmation-title">Confirme seu horário</h2>
+      <div><h2 id="confirmation-title">${reschedule ? "Confirme o novo horário" : "Confirme seu horário"}</h2>
       <p><strong>${escape(dayLabel)}</strong></p><p>${timeInTz(selectedSlot.startUtc, timezone)} – ${timeInTz(selectedSlot.endUtc, timezone)} · Fuso de ${zoneName(timezone)}</p></div>
-      <form method="post"><input type="hidden" name="slot" value="${escape(selectedSlot.startUtc)}"><button class="primary">Reservar horário</button></form>
+      <form method="post"><input type="hidden" name="slot" value="${escape(selectedSlot.startUtc)}"><button class="primary">${reschedule ? "Reagendar reunião" : "Reservar horário"}</button></form>
     </section>` : "";
   return document(calendar, `
     <section tabindex="-1" id="agenda" class="card calendar" aria-labelledby="calendar-title">
       <div class="calendar-top">
-        <div><h2 id="calendar-title">Escolha o dia e o horário</h2><p>${calendar.duration} min · Fuso de ${zoneName(timezone)}</p></div>
+        <div><h2 id="calendar-title">${reschedule ? "Escolha um novo horário" : "Escolha o dia e o horário"}</h2>
+          ${original ? `<p>Horário atual · ${escape(original)}</p><p>A reserva só muda após a confirmação.</p>` : ""}
+          <p>${calendar.duration} min · Fuso de ${zoneName(timezone)}</p></div>
         <nav class="week-nav" aria-label="Navegação por semana">
           ${nav("Semana anterior", "‹", addDaysISO(week, -7), week > firstWeek)}
           <strong>${escape(weekRange.formatRange(dateAtNoon(week), dateAtNoon(end)))}</strong>
@@ -138,6 +144,7 @@ export function renderPublicBooking(calendar: BookingCalendar) {
 
 export function renderBookingStatus(page: BookingPage, booking?: {
   status: string; startsAt: Date; timezone: string; meetingLink: string | null;
+  rescheduled?: boolean;
 }) {
   if (!booking) return document(page, '<section class="card state"><h2>Link indisponível</h2><p>Peça um novo link de agendamento à equipe.</p></section>', 410);
   if (booking.status === "cancelada") {
@@ -147,10 +154,10 @@ export function renderBookingStatus(page: BookingPage, booking?: {
     timeZone: booking.timezone, dateStyle: "full", timeStyle: "short",
   }).format(booking.startsAt);
   return document(page, `<section class="card state">
-    <div class="check" aria-hidden="true">✓</div><h2>Reunião confirmada</h2>
+    <div class="check" aria-hidden="true">✓</div><h2>${booking.rescheduled ? "Reunião reagendada" : "Reunião confirmada"}</h2>
     <p><strong>${escape(date)}</strong> · Fuso de ${zoneName(booking.timezone)}</p>
     ${booking.meetingLink?.startsWith("https://")
       ? `<a class="primary" href="${escape(booking.meetingLink)}" rel="noreferrer">Entrar na reunião</a>`
-      : "<p>O link da reunião aparecerá nesta página quando estiver disponível.</p>"}
+      : booking.rescheduled ? "" : "<p>O link da reunião aparecerá nesta página quando estiver disponível.</p>"}
   </section>`);
 }

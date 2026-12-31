@@ -13,7 +13,7 @@ import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/tim
 
 import { moduleEntries, type agendaModuleKinds } from "./module-events";
 
-export type AgendaEntry = Metadata & {id:string;kind:ExtraKind|"google"|"meet"|"message"|"charge"|"action"|"task"|"proposal"|"campaign"|"email"|"prospect"|"gym"|"barber"|"clinic"|"petshop"|"legal"|"project";recordHref?:string;recordLabel?:string;listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;endTime?:string;allDay?:boolean;privateEvent?:boolean;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
+export type AgendaEntry = Metadata & {id:string;kind:ExtraKind|"google"|"meet"|"message"|"charge"|"action"|"task"|"proposal"|"campaign"|"email"|"prospect"|"gym"|"barber"|"clinic"|"petshop"|"legal"|"project";recordHref?:string;recordLabel?:string;listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;endTime?:string;allDay?:boolean;privateEvent?:boolean;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean;readOnly?:boolean;confirmed?:boolean;endsAt?:number};
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
@@ -30,7 +30,16 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
       appointment:viewer && allows("aesthetics") ? sql<string | null>`(select a.id from aesthetics_appointment a
         where a.organization_id=${org} and a.booking_id=${b.id} and not ${b.isTest}
           and exists(select 1 from settings_module sm where sm.organization_id=a.organization_id and sm.module='aesthetics') limit 1)` : sql<null>`null`}).from(b).leftJoin(contact,and(eq(contact.id,b.contactId),eq(contact.organizationId,b.organizationId)))
-      .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end),meetingCreator === undefined ? undefined : eq(b.creatorUserId,meetingCreator),bookingScope(viewer))) : [],
+      .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end),meetingCreator === undefined ? undefined :
+        sql`(${b.creatorUserId}=${meetingCreator} or exists (
+          select 1 from member host where host.organization_id=${b.organizationId} and host.user_id=${meetingCreator}
+            and host.id=${b.noticeContext}->'limits'->>'hostMemberId'
+        ) or (
+          ${allows("inbox")} and ${b.creatorUserId} is null and ${b.source}='ai' and exists (
+            select 1 from conversation c join member m on m.id=c.assignee_id and m.organization_id=c.organization_id
+            where c.organization_id=${b.organizationId} and c.id=${b.conversationId} and m.user_id=${meetingCreator}
+          )
+        ))`,bookingScope(viewer))) : [],
     (filter==="all" || filter==="charge") && allows("finance") && process.env.ASAAS==="on" ? db.select({id:c.id,due:c.dueDate,amount:c.amountCents,description:c.description,status:c.paymentStatus,delivery:c.delivery,link:c.invoiceUrl,conversation:c.conversationId,name:contact.name})
       .from(c).leftJoin(conversation,and(eq(conversation.id,c.conversationId),eq(conversation.organizationId,c.organizationId)))
       .leftJoin(contact,and(eq(contact.id,conversation.contactId),eq(contact.organizationId,c.organizationId)))
@@ -64,7 +73,9 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
     ...actions.map(a=>({id:a.id,leadId:a.leadId,kind:"action" as const,...when(a.due!),owner:a.owner??undefined,customer:a.name,instant:a.due!.getTime(),name:[a.name,dealDescription({title:a.deal,service:a.service})].filter(Boolean).join(" · "),description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
     ...messages.map(m=>({id:m.id,kind:"message" as const,...when(m.due),automatic:true,instant:m.due.getTime(),channel:isChannel(m.channel)?CHANNEL_LABEL[m.channel]:m.channel,customer:m.recipient,name:m.recipient,description:[m.channel==="email"?"E-mail":isChannel(m.channel)?CHANNEL_LABEL[m.channel]:m.channel,m.interactive?.type==="buttons"?"Botões":m.interactive?.type==="carousel"?"Carrossel":null,m.body,m.detail].filter(Boolean).join(" · "),status:sentStatus[m.status]??m.status,conversation:m.conversationId,canCancel:m.status==="pending"})),
     ...meetings.filter(m=>!modulesOnly||!!m.appointment).map(({booking:m,name,appointment})=>({id:m.id,
-      ...(appointment ? { recordHref:"/esteticas?guia=appointments&atendimento="+appointment,recordLabel:"Abrir atendimento" } : {}),isTest:m.isTest,kind:"meet" as const,canCancel:m.status==="agendada",...when(m.scheduledAt),instant:m.scheduledAt.getTime(),owner:m.hostName||undefined,customer:name||undefined,channel:m.connector==="google"?"Google Meet":undefined,name:m.title || name || m.notes || "Reunião",description:[m.title && (name || m.notes),m.hostName && `Com: ${m.hostName}`,m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:m.attendance==="confirmed" && m.status==="agendada"?"Presença confirmada":bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),
+      ...(appointment ? { recordHref:"/esteticas?guia=appointments&atendimento="+appointment,recordLabel:"Abrir atendimento" } : {}),isTest:m.isTest,kind:"meet" as const,canCancel:m.status==="agendada",
+      confirmed:m.attendance==="confirmed", readOnly:!!viewer && !canUseModule(viewer,"calendar",true),
+      endsAt:m.scheduledAt.getTime()+m.durationMinutes*60_000,...when(m.scheduledAt),instant:m.scheduledAt.getTime(),owner:m.hostName||undefined,customer:name||undefined,channel:m.connector==="google"?"Google Meet":undefined,name:m.title || name || m.notes || "Reunião",description:[m.title && (name || m.notes),m.hostName && `Com: ${m.hostName}`,m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:m.attendance==="confirmed" && m.status==="agendada"?"Presença confirmada":bookingStatus[m.status],link:m.meetingLink,conversation:allows("inbox") ? m.conversationId : null})),
     ...charges.map(c=>({id:c.id,kind:"charge" as const,day:c.due,customer:c.name??undefined,time:"",name:c.name || "Cobrança",description:[(c.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),c.description,c.delivery==="sent"?"Link enviado":"Envio pendente"].join(" · "),status:paidStatus[c.status??"PENDING"]??"Consultar cobrança",link:c.link,conversation:c.conversation})),
   ];
   return result.sort((a,b)=>a.day.localeCompare(b.day)||a.time.localeCompare(b.time)||a.name.localeCompare(b.name));

@@ -1,10 +1,15 @@
 import { conSesion } from "@/server/http/compartido";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { getSql } from "@/lib/db";
+import { integrationAllows } from "@/lib/integration-permissions";
+import { canReadContact, canReadConversation } from "@/server/access/scope";
 import { parseRangeQuery } from "@/lib/time/calendar";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import { listBookings, listBookingsInRange } from "@/server/agenda/queries";
 import { getSettings } from "@/server/agenda/settings";
+import { canConfirmManually } from "@/server/agenda/manual-confirmation";
 import { createBlock, createSessionBooking } from "@/server/agenda/service";
 import { bookingErrorResponse, bookingPayload } from "@/server/agenda/http";
 
@@ -49,6 +54,7 @@ export const GET = conSesion(async (session, req: Request) => {
 const postSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("session"),
+    notifyCustomer: z.boolean().optional(),
     contactId: z.string().min(1),
     conversationId: z.string().min(1).nullish(),
     startUtc: z.string().min(1),
@@ -88,7 +94,36 @@ export const POST = conSesion(async (session, req: Request) => {
       return Response.json({ booking: { id: block.id } }, { status: 201 });
     }
 
+    const { notifyCustomer, conversationId, contactId } = body.data;
+    const canRemind = canUseModule(session, "inbox", true) && (
+      !("integrationScopes" in session) ||
+      (Array.isArray(session.integrationScopes) && session.integrationScopes.includes("send")
+        && integrationAllows(session.integrationScopes, "/api/v1/conversations", "POST"))
+    );
+    if (notifyCustomer) {
+      // A booking-only API key does not grant permission to send messages.
+      if ("integrationScopes" in session || !canUseModule(session, "calendar", true) || !canUseModule(session, "inbox", true)) {
+        return apiError(403, "permission", "A confirmação automática requer acesso à Agenda e à Caixa de entrada no CRM.");
+      }
+      if (!await canReadContact(session, contactId) || (conversationId && !await canReadConversation(session, conversationId))) {
+        return apiError(404, "missing", "Contato indisponível.");
+      }
+      const [eligible] = await getSql()`
+        select 1 from contact p where p.organization_id=${session.organizationId} and p.id=${contactId}
+          and p.archived_at is null and p.wa_identity not like '%@g.us'
+          and not exists (select 1 from conversation c where c.organization_id=p.organization_id and c.contact_id=p.id and c.is_test)
+          and (${conversationId ?? null}::text is null or exists (
+            select 1 from conversation c where c.organization_id=p.organization_id and c.contact_id=p.id
+              and c.id=${conversationId ?? null} and not c.archived))`;
+      if (!eligible) return apiError(422, "recipient", "Escolha um contato individual ativo para confirmar a reunião.");
+      const settings = await getSettings(session.organizationId);
+      if (!await canConfirmManually(session.organizationId, settings.meetingNotices, contactId, !!conversationId)) {
+        return apiError(409, "no_channel", "Nenhum canal disponível para confirmar com este contato.");
+      }
+    }
     const result = await createSessionBooking({
+      noticeOrigin: notifyCustomer ? "agenda" : undefined,
+      customerReminders: canRemind,
       creatorUserId: session.userId,
       organizationId: session.organizationId,
       contactId: body.data.contactId,
@@ -99,7 +134,8 @@ export const POST = conSesion(async (session, req: Request) => {
       requireOffer: false,
     });
     return Response.json(
-      { booking: { id: result.booking.id }, ...bookingPayload(result) },
+      { booking: { id: result.booking.id }, ...bookingPayload(result),
+        ...(notifyCustomer ? { noticeQueued: Boolean(result.booking.noticeContext?.origin) } : {}) },
       { status: 201 }
     );
   } catch (err) {

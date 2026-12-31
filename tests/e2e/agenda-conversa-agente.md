@@ -7,4 +7,16 @@ Use uma organização de teste com Agenda habilitada, canal simulado em modo aut
 3. Em outra conversa, peça “outras opções” e “terça à tarde”. Só devem aparecer vagas reais no período solicitado. Uma pergunta como “sábado às 10?” apenas consulta. Um número escolhe unicamente a opção da última lista.
 4. Ocupe a vaga no calendário simulado antes da confirmação ou deixe passar 15 minutos. Confira nova consulta sem reserva automática. Pergunte o preço de um produto cadastrado e confira se o agente responde sobre o produto.
 5. No modo com link e texto, refaça a consulta. Confira que o convite é o mesmo e que usar os dois caminhos cria uma única reunião. Ao reagendar, pedir outro período deve manter a reunião original como alvo.
-6. Em Agentes de IA, abra a configuração de agendamento e siga o atalho em **Confirmação e lembretes**. Verifique o foco em **Lembretes para clientes** após carregar a página. Confira as opções e o atalho de **Meu perfil** sem habilitar envios reais.
+6. Em Agentes de IA, siga o atalho para **Confirmações e lembretes**. Confira o foco após carregar, os intervalos e o atalho para **Meu perfil** sem habilitar envios reais.
+
+## Reservas e acompanhamento
+
+Use uma organização de teste com SMTP e canais simulados. Defina a URL do CRM com HTTPS e ative os botões. Configure a política de alteração e cancelamento do agente.
+
+1. Com um contato que tem e-mail no diretório, confirme uma reserva pela conversa. Confira um envio em cada canal e o endereço mascarado na resposta. Abra o convite, confira o fuso e o arquivo de calendário. As notas internas ficam no CRM.
+2. Simule uma recusa do SMTP. Confira a reserva e a mensagem na conversa sem promessa de envio. Em **Agenda**, abra o histórico e confira a orientação de falha. Repita com um timeout da Uazapi e confira que a mensagem de texto não é reenviada.
+3. Com a solicitação de e-mail ativada e contato sem endereço, responda à pergunta da IA com um e-mail em até 15 minutos. Confira o cadastro e um convite. Repita com uma mensagem intermediária ou um endereço já cadastrado e confira que o campo continua intacto.
+4. Crie outra reunião manualmente e confira que o envio automático começa desmarcado. Marque-o e confira que o convite não fica pronto para enviar uma segunda vez no compositor.
+5. Configure os lembretes. Após um reagendamento, confira que o convite atualizado preserva o identificador do evento, que links do horário anterior são recusados e que lembretes vencidos não se acumulam. Abrir o link sem confirmar a ação não modifica a reserva.
+6. Confira presença via link, depois marque comparecimento ou falta na Agenda. Verifique o mesmo registro na Caixa de entrada, no Meu Dia e nos Resultados. Configure etapas automáticas e confira que outro negócio do mesmo cliente não se move.
+7. Repita com conversa de laboratório, grupo e usuário de outra empresa. Nenhum deles deve receber o convite individual nem acessar detalhes de outra conta.

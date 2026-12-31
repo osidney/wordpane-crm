@@ -32,6 +32,7 @@ import { useProposalsEnabled } from "@/components/proposals/module-context";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { ConversationFollowup } from "@/components/followup/workspace";
 import { ConversationNextAction } from "./conversation-next-action";
+import { ConversationMeeting } from "./conversation-meeting";
 import { ProfileDialog } from "@/components/contacts/profile-dialog";
 import { PriorityBadge, PriorityPicker } from "@/components/pipeline/priority-picker";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
@@ -109,6 +110,7 @@ export function ContactPanel({
   assignment,
   visibility,
   agenda,
+  showMeeting,
   customerPortal,
   feedback,
   legal,
@@ -133,6 +135,7 @@ export function ContactPanel({
   assignment?: ReactNode;
   visibility?: ReactNode;
   agenda?: boolean;
+  showMeeting?: boolean;
   customerPortal?: boolean;
   feedback?: boolean;
   legal?: boolean;
@@ -656,6 +659,7 @@ export function ContactPanel({
               </div>
             </section>
 
+            {showMeeting && <ConversationMeeting key={conversation.id} id={conversation.id} />}
             {leadId && (
               <ConversationNextAction
                 key={leadId}
@@ -1071,6 +1075,9 @@ export function ContactPanel({
         <ConversationFollowup key={conversation.id} conversation={conversation.id} />
         {agenda && (
           <ChatAgenda
+            key={conversation.id}
+            noticeOrigin={conversation.archived ? undefined : "inbox"}
+            group={conversation.group}
             target={{ conversationId: conversation.id }}
             leadId={leadId}
             canLinkDeal={canCreateDeal}

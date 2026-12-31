@@ -24,6 +24,10 @@ import { budgetStatus, splitReply } from "@/lib/agent-controls";
 import { monthlySpend } from "./team-budget";
 import { attachment } from "./team-media";
 import { requestedMeeting } from "@/server/agenda/agent-booking";
+import { bookingLinkButtons } from "@/server/agenda/meeting-message";
+import { shareUrl } from "@/server/sales/shares";
+import { canUseModule } from "@/lib/auth/crm-access";
+import type { inlineConfirmation } from "@/server/agenda/meeting-dispatch";
 import { isBookingFollowup } from "@/server/agenda/booking-preference";
 import { reserveRequestedMeeting, prepare, confirm, acceptance, canRefreshBooking, type BookingContext, type Challenge } from "./team-confirm";
 import { stageGuidance } from "./stage-guidance";
@@ -427,7 +431,8 @@ async function pause(org: string, id: string, member: string | null, reason: Tea
     where organization_id=${org} and id=${id} and ai_enabled and handoff_at is null`;
   notify(org, id);
 }
-export async function valid(org: string, id: string) {
+type BookingAdvance = {from:string;to:string};
+export async function valid(org: string, id: string, bookingAdvance?:BookingAdvance) {
   const pg = getSql();
   const [r] =
     await pg`select * from agent_turn where organization_id=${org} and id=${id}`;
@@ -465,7 +470,12 @@ export async function valid(org: string, id: string) {
         r.result?.graphInputs,
       )
     : undefined;
-  if (a && !eligibleAgent(config, { ...c, text }, a.id, graphRun)) return null;
+  // Only an in-process receipt from this booking may finish the reply in its
+  // original stage. Pauses, revision, account and the exact new stage still apply.
+  const completedMove=bookingAdvance && bookingAdvance.to===c.stage &&
+    r.state==="sending" && r.result?.action==="booking" && r.result.executed;
+  if (a && !eligibleAgent(config, { ...c, text }, a.id, graphRun) &&
+      !(completedMove && eligibleAgent(config,{...c,text,stage:bookingAdvance.from},a.id,graphRun))) return null;
   const current = a ? restrictAgent(a, graphRun) : undefined;
   if (r.audit_sources) {
     if (!current) return null;
@@ -505,8 +515,9 @@ export async function valid(org: string, id: string) {
   }
   return { r, c, a: current };
 }
-export async function deliver(org: string, id: string, reply: string) {
-  const current = await valid(org, id);
+type BookingConfirmation = Awaited<ReturnType<typeof inlineConfirmation>>;
+export async function deliver(org: string, id: string, reply: string, notice?: BookingConfirmation, advance?:BookingAdvance) {
+  const current = await valid(org, id, advance);
   if (!current?.a || current.r.state !== "sending") throw Error("stale");
   const { r, a } = current;
   const input = {
@@ -525,12 +536,16 @@ export async function deliver(org: string, id: string, reply: string) {
   };
   let lastSent: string | undefined;
   const beforeSend = async () => {
-    const fresh = await valid(org, id);
+    await notice?.recheck();
+    const fresh = await valid(org, id, advance);
     if (!fresh?.a || fresh.r.state !== "sending" || fresh.c.contact !== current.c.contact)
       throw Error("stale");
   };
-  const menuReply = snapshot?.food ? await prepareMenuReply(org, input.conversationId, snapshot.food, reply) : null;
-  const storeReply=snapshot?.shop?.length ? await prepareAgentReply(org,input.conversationId,snapshot.shop,reply) : null;
+  const booking = r.result?.action === "booking";
+  const meetingButtons = notice?.message.buttons ?? (booking && r.result?.meetingShare ?
+    bookingLinkButtons(reply,shareUrl(r.result.meetingShare)) : undefined);
+  const menuReply = !booking && snapshot?.food ? await prepareMenuReply(org, input.conversationId, snapshot.food, reply) : null;
+  const storeReply=!booking && snapshot?.shop?.length ? await prepareAgentReply(org,input.conversationId,snapshot.shop,reply) : null;
   if (!menuReply && !storeReply && a.permissions.includes("voice") && a.policy?.voiceMode !== "off" && !r.result?.challenge && r.result?.action !== "booking")
     lastSent = (
       await replyWithConfiguredVoice({
@@ -562,7 +577,8 @@ export async function deliver(org: string, id: string, reply: string) {
       }
       lastSent = (
         await sendText({ ...input, text, aiGenerated: true, agentTrace: trace,
-          beforeSend: r.result?.actionIssue || r.result?.previousStage || r.result?.stageSuggested !== undefined
+          meetingButtons,
+          beforeSend: booking || r.result?.actionIssue || r.result?.previousStage || r.result?.stageSuggested !== undefined
             ? beforeSend : undefined,
         })
       )?.messageId;
@@ -640,6 +656,7 @@ export async function handleTeam(
     // autorização, confirmação, resumo ou caminho de uma publicação anterior.
     const recent = await pg`select id,agent,revision,audit_sources,
       result->'graphRun' graph_run,result->'challenge' challenge,
+      result->'meetingEmailRequest' email_request,
       extract(epoch from sent_at + interval '15 minutes') * 1000 as offer_until,
       case when result->'commercial'->>'resolution' is distinct from 'clarification' then result->>'summary' end summary,
       created_at > now() - interval '30 minutes' as fresh
@@ -670,12 +687,41 @@ export async function handleTeam(
           .join("\n")
           .slice(-4000);
     const { usage, onUsage } = meter();
-    const sendConfirmation = async (confirmation: string) => {
+    let reservation: {id:string;sequence?:number;advanced?:BookingAdvance} | undefined;
+    const booked = (id:string,sequence?:number,advanced?:BookingAdvance) => { reservation={id,sequence,advanced}; };
+    const sendConfirmation = async (confirmation: string, ask=false) => {
       // A reserva pode avançar o funil. Revalidar o atendimento na etapa atual.
       const after = await context(org, id);
       if (!after?.live || after.latest !== c.latest || after.channel !== c.channel) throw Error("stale");
-      await pg`update agent_turn set stage=${after.stage},state='sending',result=result||jsonb_build_object('reply',${confirmation}::text,'executed',true),updated_at=now() where organization_id=${org} and id=${turn} and state='thinking'`;
-      await deliver(org, turn, confirmation);
+      let notice:BookingConfirmation;
+      if (reservation) {
+        const {inlineConfirmation}=await import("@/server/agenda/meeting-dispatch");
+        notice=await inlineConfirmation(org,id,reservation.id,reservation.sequence,ask && (!reservation.advanced ||
+          team.agents.some(a=>a.enabled && a.id===previous && eligibleAgent(team,after,a.id))));
+        if(!notice) {
+          // Legacy appointments may not have an outbox. Never duplicate an owned message.
+          const [existing]=await pg`select notice_context from booking where organization_id=${org}
+            and id=${reservation.id} and conversation_id=${id}`;
+          if(!existing || existing.notice_context) {
+            await pg`update agent_turn set stage=${after.stage},state='approved',result=result||'{"executed":true}'::jsonb,
+              updated_at=now() where organization_id=${org} and id=${turn} and state='thinking'`;
+            outcome="done";
+            notify(org,id);
+            return;
+          }
+        }
+      }
+      const reply=notice?.message.text ?? confirmation;
+      const result={reply,executed:true,meetingEmailRequest:notice?.message.meetingEmailRequest};
+      try {
+        await pg`update agent_turn set stage=${after.stage},state='sending',result=result||${JSON.stringify(result)}::text::jsonb,updated_at=now() where organization_id=${org} and id=${turn} and state='thinking'`;
+        const advance=reservation?.advanced;
+        await deliver(org, turn, reply, notice,notice && advance?.from===c.stage ? advance : undefined);
+      } catch(error) {
+        await notice?.finish(error);
+        throw error;
+      }
+      await notice?.finish();
       outcome = "done";
     };
     const challenge: Challenge | undefined = prev?.challenge;
@@ -684,6 +730,39 @@ export async function handleTeam(
     const prior: BookingContext | undefined = challenge?.action === "booking" &&
         challenge.change?.kind !== "cancel" && prev?.offer_until && singleText
       ? { challenge, until: Number(prev.offer_until) } : undefined;
+    if (mode==="auto" && singleText && prev?.email_request && previous===prev.agent &&
+        Number(prev.offer_until)>Date.now() && z.email().max(254).safeParse(text.trim()).success) {
+      const agent=team.agents.find(x=>x.enabled && x.id===previous);
+      if (agent && restrictAgent(agent,prev.graph_run).permissions.includes("booking") &&
+          agent.policy?.automatic?.includes("booking")) {
+        const actor=await publisher(org,revision);
+        if(canUseModule(actor,"calendar",true) && canUseModule(actor,"contacts",true)) {
+          await pg`update agent_turn set agent=${agent.id},label=${agent.name},actor=${actor.userId},
+            reason='Convite solicitado por e-mail',result='{"action":"booking"}'::jsonb
+            where organization_id=${org} and id=${turn} and state='thinking'`;
+          if (!await authorize(agent.id,["booking"],false)) return;
+          if (!await valid(org,turn)) {
+            await pg`update agent_turn set state='cancelled' where organization_id=${org} and id=${turn}`;
+            return;
+          }
+          const {captureMeetingEmail}=await import("@/server/agenda/meeting-email-capture");
+          const {id:booking,sequence}=prev.email_request;
+          const saved=await captureMeetingEmail({org,thread:id,contact:c.contact,previous:prev.id,
+            inbound:c.latest,email:text.trim(),booking,sequence});
+          if(!saved) {
+            await pg`update agent_turn set state='manual',reason='Confira o cadastro e o convite da reunião'
+              where organization_id=${org} and id=${turn}`;
+            notify(org,id);
+            return;
+          }
+          const {inviteByEmail}=await import("@/server/agenda/meeting-dispatch");
+          const receipt=await inviteByEmail(org,booking,sequence);
+          await sendConfirmation(receipt.acceptedEmail ? "Enviei o convite para "+receipt.acceptedEmail+"." :
+            "Sua reunião está agendada. Ainda não consegui confirmar o envio do convite por e-mail.");
+          return;
+        }
+      }
+    }
     if (
       challenge &&
       !unavailable &&
@@ -727,13 +806,13 @@ export async function handleTeam(
       if (prior && prior.until <= Date.now()) return await refresh(prior, "expired");
       let confirmation;
       try {
-        confirmation = await confirm(actor, id, c.latest, prev!.id, challenge, text);
+        confirmation = await confirm(actor, id, c.latest, prev!.id, challenge, text, booked);
       } catch (error) {
         if (prior && canRefreshBooking(error)) return await refresh(prior, "changed");
         throw error;
       }
       if (confirmation) {
-        await sendConfirmation(confirmation);
+        await sendConfirmation(confirmation,canUseModule(actor,"contacts",true));
         return;
       }
       outcome = "done";
@@ -908,9 +987,9 @@ export async function handleTeam(
               !prior?.challenge.share && (!prior || prior.until > Date.now()) &&
               !d.graphRun?.direct && requestedMeeting(text)) {
             const confirmation = await reserveRequestedMeeting(actor, id, a, text,
-              async () => !!(await valid(org, turn)));
+              async () => !!(await valid(org, turn)),booked);
             if (confirmation) {
-              await sendConfirmation(confirmation);
+              await sendConfirmation(confirmation,canUseModule(actor,"contacts",true));
               notify(org, id);
               return;
             }

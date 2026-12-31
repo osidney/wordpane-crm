@@ -1,7 +1,8 @@
 "use client";
 
 import hours from "./hours.module.css";
-import Link from "next/link";
+import { MeetingNoticesCard } from "./meeting-notices";
+import type { MeetingNotices, MeetingNoticeOptions } from "@/lib/meeting-notices";
 import {Plus,X} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 type WeeklyHours = Partial<Record<DayKey, Interval[]>>;
 
 type Settings = {
+  meetingNotices?: Partial<MeetingNotices>;
   googleVisibility: GoogleVisibility;
   reminderMinutes?: number[];
   weeklyHours: WeeklyHours;
@@ -58,6 +60,8 @@ const DAYS: { key: DayKey; label: string }[] = [
 const DEFAULT_INTERVAL: Interval = { start: "09:00", end: "18:00" };
 
 export function AgendaClient() {
+  const [noticeOptions, setNoticeOptions] = useState<MeetingNoticeOptions | null>(null);
+  const [noticeChanges, setNoticeChanges] = useState<Partial<MeetingNotices>>();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [savedVisibility, setSavedVisibility] = useState<GoogleVisibility>("busy");
   const [slots, setSlots] = useState<{ label: string }[] | null>(null);
@@ -68,14 +72,15 @@ export function AgendaClient() {
   useEffect(() => {
     void (async () => {
       const [cfg, avail] = await Promise.all([
-        fetch("/api/calendar/settings").catch(() => null),
+        fetch("/api/calendar/settings?include=notices").catch(() => null),
         fetch("/api/calendar/availability").catch(() => null),
       ]);
       if (cfg?.ok) {
-        const data = (await cfg.json()) as { settings: Settings };
+        const data = (await cfg.json()) as { settings: Settings; noticeOptions?: MeetingNoticeOptions };
+        setNoticeOptions(data.noticeOptions ?? null);
         setSettings(data.settings);
         setSavedVisibility(data.settings.googleVisibility);
-      }
+      } else setError("Não foi possível carregar as configurações da Agenda. Atualize a página para tentar novamente.");
       if (avail?.ok) {
         const data = (await avail.json()) as { slots: { label: string }[] };
         setSlots(data.slots.slice(0, 5));
@@ -151,6 +156,7 @@ export function AgendaClient() {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
+        meetingNotices: noticeChanges,
         reminderMinutes: settings.reminderMinutes ?? [],
         weeklyHours: settings.weeklyHours,
         slotMinutes: settings.slotMinutes,
@@ -175,12 +181,14 @@ export function AgendaClient() {
     }
     const data = (await res.json()) as { settings: Settings };
     setSettings(data.settings);
+    setNoticeChanges(undefined);
     setSavedVisibility(data.settings.googleVisibility);
     setSaved(true);
     void refreshPreview();
   }
 
-  if (!settings) return <p className="text-sm text-text-3">Carregando…</p>;
+  if (!settings) return error ? <p role="alert" className="text-sm text-danger-text">{error}</p>
+    : <p className="text-sm text-text-3">Carregando…</p>;
 
   return (
     <div className={hours.layout}>
@@ -317,29 +325,6 @@ export function AgendaClient() {
         </CardContent>
       </Card>
 
-      <Card id="lembretes" tabIndex={-1} aria-labelledby="titulo-lembretes"
-        className="scroll-mt-6 target:ring-2 target:ring-brand-text/40">
-        <CardHeader>
-          <CardTitle id="titulo-lembretes">Lembretes para clientes</CardTitle>
-          <CardDescription>
-            Escolha com quanto tempo de antecedência avisar o cliente e clique em Salvar.
-            O lembrete vai para a conversa ou o e-mail vinculado à reunião, inclusive nas reservas feitas pela IA.
-            O cliente pode confirmar a presença ou cancelar.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          {[[15,"15 minutos"],[30,"30 minutos"],[60,"1 hora"],[1440,"1 dia"],[2880,"2 dias"]].map(([n,label])=><label key={n} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={settings.reminderMinutes?.includes(Number(n)) ?? false}
-              onChange={e=>patch({reminderMinutes:e.target.checked?[...(settings.reminderMinutes??[]),Number(n)]:(settings.reminderMinutes??[]).filter(v=>v!==n)})}/>{label}</label>)}
-          <p className="w-full border-t pt-3 text-xs leading-5 text-text-2">
-            Para receber avisos neste dispositivo, ative “Reuniões próximas” e permita as notificações em{" "}
-            <Link href="/perfil" target="_blank" rel="noopener"
-              className="font-semibold text-brand-text underline underline-offset-2">
-              Meu perfil → Notificações ↗
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Link da reunião</CardTitle>
@@ -433,12 +418,22 @@ export function AgendaClient() {
         </Card>
       )}
 
+      {noticeOptions && settings.meetingNotices && (
+        <MeetingNoticesCard notices={settings.meetingNotices} options={noticeOptions}
+          minutes={settings.reminderMinutes ?? []}
+          onChange={next => {
+            setNoticeChanges(current => ({ ...current, ...next }));
+            patch({ meetingNotices: { ...settings.meetingNotices, ...next } });
+          }}
+          onMinutes={reminderMinutes => patch({ reminderMinutes })} />
+      )}
+
       <div className="flex items-center gap-3">
         <Button onClick={save} disabled={saving}>
           {saving ? "Salvando…" : "Salvar"}
         </Button>
-        {saved && <span className="text-sm text-brand-text">Salvo</span>}
-        {error && <span className="text-sm text-destructive">{error}</span>}
+        {saved && <span role="status" className="text-sm text-brand-text">Salvo</span>}
+        {error && <span role="alert" className="text-sm text-danger-text">{error}</span>}
       </div>
 
       {/* Las credenciales se guardan por su cuenta, no con el botón de arriba:

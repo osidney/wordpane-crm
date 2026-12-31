@@ -5,6 +5,9 @@ import type { CalendarSettings } from "./settings";
 const limits = z.object({
   bookingStage: z.string().max(160).optional(),
   hostName: z.string().max(200).optional(),
+  hostMemberId: z.string().max(160).optional(),
+  bookingCancel: z.boolean().optional(),
+  bookingReschedule: z.boolean().optional(),
   bookingNotice: z.int().min(0).max(72).optional(),
   bookingDays: z.int().min(1).max(60).optional(),
 });

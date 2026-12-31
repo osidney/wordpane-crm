@@ -4,7 +4,7 @@ export const topicLabels = {
   inbox: "Mensagens diretas",
   leads: "Novos leads no funil",
   tasks: "Lembretes de tarefas",
-  calendar: "Reuniões próximas",
+  calendar: "Reuniões e lembretes",
   sla: "SLA vencido",
 };
 export const topicModule = {

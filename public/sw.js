@@ -74,7 +74,7 @@ self.addEventListener("push", (event) => {
   }
   const notices = {
     tasks: ["Lembrete de tarefa", "/tarefas"],
-    calendar: ["Reunião próxima", "/agenda"],
+    calendar: ["Atualização na Agenda", "/agenda"],
     leads: ["Novo lead no funil", "/pipeline"],
     sla: ["Prazo de atendimento vencido", "/inbox?vista=esperando"],
   };

@@ -48,12 +48,14 @@ export function acceptance(challenge: Challenge, text: string, now = new Date())
 async function bookingLimits(actor: SessionContext, agent: Agent) {
   const org = actor.organizationId;
   const policy = agent.policy;
-  const limits: BookingLimits = { bookingNotice: policy?.bookingNotice, bookingDays: policy?.bookingDays };
+  const limits: BookingLimits = { bookingNotice: policy?.bookingNotice, bookingDays: policy?.bookingDays,
+    bookingCancel: !!policy?.bookingCancel, bookingReschedule: !!policy?.bookingReschedule };
   if (policy?.bookingHost) {
     const [host] = await getSql()`select u.name from member m join "user" u on u.id=m.user_id
       where m.organization_id=${org} and m.id=${policy.bookingHost}`;
     if (!host) return null;
     limits.hostName = String(host.name).slice(0, 200);
+    limits.hostMemberId = policy.bookingHost;
   }
   if (policy?.bookingStage && agent.permissions.includes("stage") && policy.automatic?.includes("stage")
       && policy.destinations?.includes(policy.bookingStage) && canUseModule(actor,"pipeline",true)) {
@@ -65,6 +67,7 @@ async function bookingLimits(actor: SessionContext, agent: Agent) {
 export async function reserveRequestedMeeting(
   actor: SessionContext, thread: string, agent: Agent, text: string,
   stillCurrent: () => Promise<boolean>,
+  booked?: (id:string, sequence:number, advanced?:{from:string;to:string}) => void,
 ) {
   if (!requestedMeeting(text) || !agent.permissions.includes("booking") ||
       !agent.policy?.automatic?.includes("booking") || !agendaEnabled() ||
@@ -83,8 +86,10 @@ export async function reserveRequestedMeeting(
     // The service checks availability again and enforces the unique slot.
     const result = await createSessionBooking({
       organizationId, conversationId: thread, startUtc, source: "ai",
+      noticeOrigin: booked ? "agent" : undefined,
       requireOffer: false, limits, notes: null,
     });
+    if (result.booking) booked?.(result.booking.id, result.booking.noticeSequence,result.advanced);
     return "Reunião confirmada no CRM para " + result.label + " (" + settings.timezone + ")" +
       (result.meetingLink ? "\nLink da reunião: " + result.meetingLink :
         result.linkPending ? "\nO link da reunião ainda está pendente." : "");
@@ -192,7 +197,8 @@ export async function prepare(
         and s.kind='booking' and s.expires_at>now()`;
       if (active?.booked) return {
         challenge: undefined,
-        reply: "Já existe uma reserva vinculada a este convite. Confira os detalhes em " + shareUrl(previous.share),
+        meetingShare: settings.meetingNotices?.buttons === false ? undefined : previous.share,
+        reply: "Já existe uma reserva vinculada a este convite. Confira os detalhes: " + shareUrl(previous.share),
       };
       if (active) share = previous.share;
     }
@@ -235,6 +241,7 @@ export async function prepare(
     if (share && mode !== "text") lines.push((share === previous?.share ? "Consulte o mesmo convite: " :
       "Escolha pela agenda (link válido por 24 horas): ") + shareUrl(share));
     return {
+      meetingShare: settings.meetingNotices?.buttons === false ? undefined : share,
       challenge: { action, code, slots: slots.map(x => x.startUtc), timezone, share, limits, change,
         earlier, filter: selection.filter, seen: selection.seen },
       reply: lines.join("\n"),
@@ -253,6 +260,7 @@ export async function confirm(
   previous: string,
   challenge: Challenge,
   text: string,
+  booked?: (id:string, sequence?:number, advanced?:{from:string;to:string}) => void,
 ) {
   const value = acceptance(challenge, text);
   if (!value) throw Error("confirmation");
@@ -277,13 +285,16 @@ export async function confirm(
   ) {
     const expected = challenge.change && { conversationId: thread, start: challenge.change.start };
     if (challenge.change?.kind === "cancel") {
-      await cancelBooking({ organizationId: org, bookingId: challenge.change.id, expected });
+      await cancelBooking({ organizationId: org, bookingId: challenge.change.id, expected, inlineConfirmation:!!booked });
+      booked?.(challenge.change.id);
       return "O agendamento foi cancelado no CRM.";
     }
     const result = challenge.change ? await rescheduleBooking({
       organizationId: org, bookingId: challenge.change.id, startUtc: value, expected, limits: challenge.limits,
+      inlineConfirmation:!!booked,
     }) : await createSessionBooking({
       bookingId: challenge.share ? "shared-" + challenge.share : undefined,
+      noticeOrigin: booked ? "agent" : challenge.share ? "shared" : undefined,
       limits: challenge.limits,
       organizationId: org,
       conversationId: thread,
@@ -292,8 +303,8 @@ export async function confirm(
       source: "ai",
       requireOffer: true,
     });
-    // O gatilho booked_share_message já enfileira a confirmação com o link.
-    if (!result || (challenge.share && result.meetingLink)) return;
+    if (!result || (!booked && challenge.share)) return;
+    if (result.booking) booked?.(result.booking.id, result.booking.noticeSequence,result.advanced);
     return (challenge.change ? "Reunião reagendada" : "Reunião confirmada") + " no CRM para " + result.label +
       (result.meetingLink ? "\nLink da reunião: " + result.meetingLink : result.linkPending ? "\nO link da reunião ainda está pendente." : "");
   }

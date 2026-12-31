@@ -49,6 +49,7 @@ export default async function InboxPage() {
   const instagramComments = !!session && channels.includes("instagram") && await showInstagramAutomations(session);
   const showCommunity = session?.role==="owner" && canUseModule(session,"inbox",true) && canUseModule(session,"marketing",true) && !needsConversationFilter(session) && await marketingEnabled(session.organizationId);
   const inbox = <InboxClient
+    showMeeting={agendaEnabled() && !!session && canUseModule(session, "calendar") && canUseModule(session, "inbox")}
     canBill={!!session && asaasEnabled() && canUseModule(session, "finance")}
     canViewProposals={!!session && canUseModule(session, "proposals")}
     canSendProposal={!!session && canConfigure(session.role) && canUseModule(session, "proposals", true)}

@@ -147,7 +147,8 @@ async function deliver(
     | { type: Reminder; eventKey: string; check: Check; since?: Date },
 ) {
   const config = pushConfig();
-  if (!config) return;
+  if (!config) return 0;
+  let accepted = 0;
   const sql = getSql();
   const conversation = event.type === "inbox" ? event.conversationId : null;
   const since =
@@ -203,6 +204,7 @@ async function deliver(
               TTL: 300,
               timeout: 8000,
             });
+            accepted++;
           } catch (error) {
             const code = (error as { statusCode?: number }).statusCode;
             if (code !== 404 && code !== 410) {
@@ -219,4 +221,5 @@ async function deliver(
       }),
     );
   }
+  return accepted;
 }

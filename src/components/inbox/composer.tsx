@@ -462,6 +462,7 @@ export function Composer({
    */
   const agendaAction = (renderTrigger?: (open: () => void) => ReactNode) => agenda && (
     <ChatAgenda key={`agenda-${conversation.id}`} group={conversation.group}
+      noticeOrigin={conversation.archived ? undefined : "inbox"}
       whatsapp={conversation.channel === "whatsapp"} allowAudio={conversation.channel === "whatsapp" && conversation.composer.media}
       uazapi={conversation.composer.uazapi} target={{conversationId:conversation.id}}
       contactId={conversation.contact.id} name={conversation.contact.name} onSent={onSent}

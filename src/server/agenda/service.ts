@@ -72,6 +72,7 @@ export class BookingError extends Error {
 type BookingRow = typeof schema.booking.$inferSelect;
 
 export type BookingResult = {
+  advanced?: {from:string;to:string};
   booking: BookingRow;
   meetingLink: string | null;
   linkPending: boolean;
@@ -82,6 +83,7 @@ export type BookingResult = {
 const FRESH_ALTERNATIVES = 3;
 
 export async function createSessionBooking(input: {
+  noticeOrigin?: "agenda" | "inbox" | "agent" | "shared";
   organizationId: string;
   startUtc: string;
   source: "manual" | "ai";
@@ -202,6 +204,7 @@ export async function createSessionBooking(input: {
   if (input.leadId != null && deal?.id !== input.leadId)
     throw new BookingError("not_found", "Negociação indisponível para este contato.");
 
+  const origin = input.noticeOrigin;
   let booking: BookingRow;
   try {
     const inserted = await db
@@ -224,6 +227,7 @@ export async function createSessionBooking(input: {
         hostName: input.hostName ?? input.limits?.hostName,
         creatorUserId: input.creatorUserId,
         customerReminders: input.customerReminders ?? true,
+        noticeContext: origin && !isTest ? { origin, limits:input.limits } : null,
         reminderEmail: input.reminderEmail,
         notes: input.notes ?? null,
       })
@@ -256,14 +260,16 @@ export async function createSessionBooking(input: {
 
   // Efectos secundarios: ninguno puede revertir la cita.
   const delivered = await deliverMeeting(booking, settings, contactName);
-  if (deal && !isTest) await advanceLeadStage(
+  const attendanceStage = settings.meetingNotices?.confirmedStage || settings.meetingNotices?.attendedStage;
+  const advanced = deal && !isTest && (!attendanceStage || input.limits?.bookingStage) ? await advanceLeadStage(
     input.organizationId,
     deal,
     input.source === "ai" ? "bot" : "dueno",
     input.limits?.bookingStage
   ).catch((err) => {
     console.warn(`[agenda] avance de etapa falló: ${err}`);
-  });
+    return undefined;
+  }) : undefined;
 
   publish(input.organizationId, {
     type: "booking.updated",
@@ -272,6 +278,7 @@ export async function createSessionBooking(input: {
 
   return {
     booking: delivered,
+    ...(advanced && {advanced}),
     meetingLink: delivered.meetingLink,
     linkPending: delivered.linkPending,
     label: labelInTz(slot.startUtc, settings.timezone),
@@ -315,15 +322,16 @@ export async function createBlock(input: {
   }
 }
 
-type ExpectedBooking = { conversationId: string; start: string };
+type ExpectedBooking = { conversationId: string | null; start: string };
 function sameBooking(id: string, expected?: ExpectedBooking) {
   const b = schema.booking;
   return expected ? and(eq(b.id,id),eq(b.status,"agendada"),eq(b.kind,"session"),
-    eq(b.conversationId,expected.conversationId),eq(b.isTest,false),
+    expected.conversationId === null ? isNull(b.conversationId) : eq(b.conversationId,expected.conversationId),eq(b.isTest,false),
     eq(b.scheduledAt,new Date(expected.start)),gte(b.scheduledAt,new Date())) : eq(b.id,id);
 }
 
 export async function rescheduleBooking(input: {
+  inlineConfirmation?: boolean;
   expected?: ExpectedBooking;
   limits?: BookingLimits;
   organizationId: string;
@@ -356,8 +364,8 @@ export async function rescheduleBooking(input: {
   try {
     const updated = await db
       .update(schema.booking)
-      .set({ scheduledAt: new Date(slot.startUtc), attendance:null, updatedAt: new Date() })
-      .where(sameBooking(booking.id, input.expected))
+      .set({ scheduledAt: new Date(slot.startUtc), attendance:null, updatedAt: new Date(), noticeInline: !!input.inlineConfirmation })
+      .where(scoped(schema.booking.organizationId,input.organizationId,sameBooking(booking.id, input.expected)))
       .returning();
     if (!updated.length) throw new BookingError("invalid", "O agendamento mudou.");
     next = updated[0]!;
@@ -464,6 +472,7 @@ export async function rescheduleForConversation(input: {
 
 /** Idempotente: cancelar una cita ya cancelada no falla ni cambia nada. */
 export async function cancelBooking(input: {
+  inlineConfirmation?: boolean;
   expected?: ExpectedBooking;
   organizationId: string;
   bookingId: string;
@@ -474,8 +483,8 @@ export async function cancelBooking(input: {
 
   const changed = await db
     .update(schema.booking)
-    .set({ status: "cancelada", updatedAt: new Date(), calendarDeleteDue: !booking.isTest && booking.externalRef ? new Date(Date.now()+120_000) : null })
-    .where(sameBooking(booking.id, input.expected)).returning({ id: schema.booking.id });
+    .set({ status: "cancelada", noticeInline: !!input.inlineConfirmation, updatedAt: new Date(), calendarDeleteDue: !booking.isTest && booking.externalRef ? new Date(Date.now()+120_000) : null })
+    .where(scoped(schema.booking.organizationId,input.organizationId,sameBooking(booking.id, input.expected))).returning({ id: schema.booking.id });
   if (!changed.length) throw new BookingError("invalid", "O agendamento mudou.");
 
   const settings = await getSettings(input.organizationId);
@@ -494,16 +503,35 @@ export async function markBookingStatus(input: {
   organizationId: string;
   bookingId: string;
   status: "realizada" | "no_show";
+  scheduledAtUtc?: string;
 }): Promise<void> {
   const db = getDb();
   const booking = await getOwnBooking(input.organizationId, input.bookingId);
+  const now = new Date();
+  if (booking.kind !== "session" || booking.status !== "agendada" || booking.attendance === "cancelled") {
+    throw new BookingError("invalid", "Somente reuniões agendadas podem receber um desfecho.");
+  }
+  if (input.scheduledAtUtc && Date.parse(input.scheduledAtUtc) !== booking.scheduledAt.getTime()) {
+    throw new BookingError("invalid", "A reunião foi reagendada. Atualize a agenda antes de continuar.");
+  }
+  if (booking.scheduledAt > now) {
+    throw new BookingError("invalid", "Registre o desfecho a partir do horário da reunião.");
+  }
   try {
-    await db
+    // Um reagendamento, cancelamento ou desfecho concorrente invalida a ação.
+    const [updated] = await db
       .update(schema.booking)
-      .set({ status: input.status, updatedAt: new Date() })
-      .where(eq(schema.booking.id, booking.id));
+      .set({ status: input.status, updatedAt: now })
+      .where(scoped(
+        schema.booking.organizationId, input.organizationId,
+        eq(schema.booking.id, booking.id),
+        eq(schema.booking.kind, "session"),
+        eq(schema.booking.status, "agendada"),
+        eq(schema.booking.scheduledAt, booking.scheduledAt),
+      ))
+      .returning({ id: schema.booking.id });
+    if (!updated) throw new BookingError("invalid", "A reunião mudou. Atualize a agenda antes de continuar.");
   } catch (err) {
-    // Reactivar a `realizada` un instante que otra cita ya ocupa.
     if (isUniqueViolation(err)) {
       throw new BookingError("slot_taken", "Esse horário já está ocupado");
     }
@@ -584,7 +612,7 @@ async function deliverMeeting(
             notes: [booking.hostName && `Com: ${booking.hostName}`, booking.notes].filter(Boolean).join("\n") || undefined,
           });
 
-    return await persistDelivery(booking.id, {
+    return await persistDelivery(booking, {
       externalRef: meeting.externalId ?? booking.externalRef,
       meetingLink: meeting.joinUrl,
       // Un conector que promete enlace por cita y no lo trajo todavía deja la
@@ -604,7 +632,7 @@ async function deliverMeeting(
     // La cita ya existe y se queda: el enlace es lo único que falta. Se
     // conserva la referencia externa si ya la había, para que el reintento
     // sepa que no debe crear otra reunión.
-    return await persistDelivery(booking.id, {
+    return await persistDelivery(booking, {
       externalRef: booking.externalRef,
       meetingLink: null,
       linkPending: true,
@@ -613,7 +641,7 @@ async function deliverMeeting(
 }
 
 async function persistDelivery(
-  bookingId: string,
+  booking: BookingRow,
   values: {
     externalRef: string | null;
     meetingLink: string | null;
@@ -623,8 +651,9 @@ async function persistDelivery(
   const db = getDb();
   const rows = await db
     .update(schema.booking)
-    .set({ ...values, updatedAt: new Date() })
-    .where(eq(schema.booking.id, bookingId))
+    .set({ ...values, updatedAt: new Date(), noticeReady: true,
+      noticeInline: !booking.noticeReady && booking.noticeContext?.origin === "agent" })
+    .where(scoped(schema.booking.organizationId, booking.organizationId, eq(schema.booking.id, booking.id)))
     .returning();
   return rows[0]!;
 }
@@ -746,7 +775,7 @@ async function advanceLeadStage(
   lead: { id: string; stageId: string },
   source: "bot" | "dueno",
   destination?: string
-): Promise<void> {
+): Promise<BookingResult["advanced"]> {
   const db = getDb();
   const stages = await db
     .select({
@@ -764,7 +793,7 @@ async function advanceLeadStage(
   const nextOpen = stages.find((s, i) => i > currentIdx && (!destination || s.id === destination) && s.funnelId===stages[currentIdx]?.funnelId && s.kind === "open");
   if (!nextOpen) return; // ya está en la última etapa abierta (o en un ancla)
 
-  await moveLeadToStage({
+  const moved = await moveLeadToStage({
     organizationId,
     leadId: lead.id,
     expectedStageId: lead.stageId,
@@ -772,6 +801,7 @@ async function advanceLeadStage(
     source,
     extra: { lastActivityAt: new Date() },
   });
+  if (moved.ok && moved.changed) return {from:lead.stageId,to:nextOpen.id};
 }
 
 /** Citas que ocupan agenda de verdad. */

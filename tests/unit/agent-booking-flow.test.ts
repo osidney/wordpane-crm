@@ -74,7 +74,8 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     await post(slots[2]!);
     expect(provider.create).toHaveBeenCalledTimes(1);
     expect(await pg`select id from booking where organization_id=${org}`).toHaveLength(1);
-    expect(await pg`select id from scheduled_chat where organization_id=${org}`).toHaveLength(1);
+    expect(await pg`select id from scheduled_chat where organization_id=${org}`).toHaveLength(0);
+    expect(await pg`select 1 from meeting_notice where organization_id=${org} and channel='chat' and status='pending'`).toHaveLength(1);
     const alreadyBooked = await prepare(actor,id,"booking",agent,"Mais opções?", {
       challenge: followup!.challenge!, until: Date.now() + 900000,
     });

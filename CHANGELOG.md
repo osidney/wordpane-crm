@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 6.12.3
+
+- **Agenda → Confirmações e lembretes** reúne os canais de confirmação, o convite de calendário, a mensagem adicional, os horários de lembrete, os avisos da equipe e as etapas de presença e comparecimento do funil.
+- Reservas feitas pela IA ou por link usam a conversa e o endereço do contato. O envio por e-mail depende de SMTP ativo. O cliente vê uma indicação com endereço mascarado somente após o servidor aceitar o convite. Sem e-mail, a IA pode pedir o endereço se a empresa ativar essa opção.
+- O WhatsApp pela Uazapi pode usar botões de horário, entrada, presença, reagendamento e cancelamento conforme as permissões. A reserva manual oferece confirmação automática opcional. O histórico separa os canais e indica falhas sem reenviar em caso de resultado incerto.
+- Agenda, Caixa de entrada, Meu Dia e Resultados distinguem confirmação de presença, comparecimento e falta.
+- **Atualização** — aplique a migração 0264 antes de iniciar a versão. Mantenha `AGENDA=on` e confira a URL pública do CRM, o SMTP e as preferências da empresa. A atualização não dispara confirmações retroativas. Os intervalos de lembrete existentes são preservados.
+
 ## 6.12.2
 
 - O agente considera dias úteis, fim de semana, datas, turnos e horários antes de limitar as sugestões. É possível pedir outras opções ou escolher pelo dia e pela hora, como em “Pode ser sábado às 10”.

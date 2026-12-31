@@ -1,4 +1,9 @@
-import { getDb, schema } from "@/lib/db";
+import { sql } from "drizzle-orm";
+import { getDb, getSql, schema } from "@/lib/db";
+import {
+  DEFAULT_MEETING_NOTICES, isLaterStage, meetingNoticesPatchSchema, normalizeMeetingNotices,
+  type MeetingNotices, type NoticeStage,
+} from "@/lib/meeting-notices";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import {
@@ -34,6 +39,7 @@ export const DEFAULT_WEEKLY_HOURS: WeeklyHours = {
 };
 
 export type CalendarSettings = {
+  meetingNotices?: MeetingNotices;
   googleVisibility?: GoogleVisibility;
   reminderMinutes?: number[];
   weeklyHours: WeeklyHours;
@@ -50,6 +56,7 @@ export type CalendarSettings = {
 
 /** Lo que ve una instancia recién encendida: útil sin configurar nada. */
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
+  meetingNotices: DEFAULT_MEETING_NOTICES,
   googleVisibility: "busy",
   reminderMinutes: [],
   weeklyHours: DEFAULT_WEEKLY_HOURS,
@@ -84,6 +91,7 @@ export async function getSettings(
   if (!row) return DEFAULT_CALENDAR_SETTINGS;
 
   return {
+    meetingNotices: normalizeMeetingNotices(row.meetingNotices),
     googleVisibility: row.googleVisibility === "public" || row.googleVisibility === "hidden" ? row.googleVisibility : "busy",
     reminderMinutes: row.reminderMinutes ?? [],
     weeklyHours: normalizeWeeklyHours(row.weeklyHours as WeeklyHours),
@@ -106,6 +114,28 @@ export class CalendarSettingsError extends Error {
   }
 }
 
+export function listNoticeStages(org: string) {
+  return getSql()<NoticeStage[]>`
+    select s.id, s.name, s.position, s.funnel_id as "funnelId", f.name as "funnelName"
+    from pipeline_stage s
+    join sales_funnel f on f.organization_id=s.organization_id and f.id=s.funnel_id
+    where s.organization_id=${org} and s.kind='open'
+    order by f.is_default desc, f.name, f.id, s.position, s.id`;
+}
+
+async function validateNoticeStages(org: string, notices: MeetingNotices) {
+  if (!notices.confirmedStage && !notices.attendedStage) return;
+  const stages = await listNoticeStages(org);
+  const confirmed = stages.find(s => s.id === notices.confirmedStage);
+  const attended = stages.find(s => s.id === notices.attendedStage);
+  if ((notices.confirmedStage && !confirmed) || (notices.attendedStage && !attended)) {
+    throw new CalendarSettingsError("Escolha uma etapa aberta de um dos seus funis.");
+  }
+  if (attended && !isLaterStage(attended, confirmed)) {
+    throw new CalendarSettingsError("Escolha para o comparecimento uma etapa posterior à confirmação no mesmo funil.");
+  }
+}
+
 /**
  * Lo que llega de fuera, antes de normalizar: el horario y el conector vienen
  * sueltos porque su validación vive AQUÍ. Si el tipo estricto se exigiera en la
@@ -113,8 +143,9 @@ export class CalendarSettingsError extends Error {
  * comprobación que no ocurre.
  */
 export type CalendarSettingsInput = Partial<
-  Omit<CalendarSettings, "weeklyHours" | "connector">
+  Omit<CalendarSettings, "weeklyHours" | "connector" | "meetingNotices">
 > & {
+  meetingNotices?: Partial<MeetingNotices>;
   weeklyHours?: unknown;
   connector?: string;
 };
@@ -124,6 +155,15 @@ export async function upsertSettings(
   input: CalendarSettingsInput
 ): Promise<CalendarSettings> {
   const current = await getSettings(organizationId);
+  const patch = meetingNoticesPatchSchema.safeParse(input.meetingNotices ?? {});
+  if (!patch.success) throw new CalendarSettingsError("Revise as configurações de confirmação e lembretes.");
+  const meetingNotices = normalizeMeetingNotices({ ...current.meetingNotices, ...patch.data });
+  if (patch.data.confirmedStage !== undefined || patch.data.attendedStage !== undefined) {
+    await validateNoticeStages(organizationId, meetingNotices);
+    // The two stages are validated together. Persist the same pair even for a one-field patch.
+    patch.data.confirmedStage = meetingNotices.confirmedStage;
+    patch.data.attendedStage = meetingNotices.attendedStage;
+  }
 
   const timezone = input.timezone ?? current.timezone;
   // Una zona desconocida rompería el motor entero: se rechaza al guardar.
@@ -137,6 +177,7 @@ export async function upsertSettings(
   }
 
   const next: CalendarSettings = {
+    meetingNotices,
     googleVisibility: input.googleVisibility ?? current.googleVisibility ?? "busy",
     reminderMinutes: input.reminderMinutes ?? current.reminderMinutes ?? [],
     weeklyHours: normalizeWeeklyHours(
@@ -171,6 +212,7 @@ export async function upsertSettings(
 
   const db = getDb();
   const values = {
+    meetingNotices,
     googleVisibility: next.googleVisibility,
     reminderMinutes: next.reminderMinutes,
     weeklyHours: next.weeklyHours,
@@ -191,7 +233,16 @@ export async function upsertSettings(
     })
     .onConflictDoUpdate({
       target: schema.calendarSettings.organizationId,
-      set: { ...values, googleVisibility: input.googleVisibility, updatedAt: new Date() },
+      set: {
+        ...values,
+        googleVisibility: input.googleVisibility,
+        reminderMinutes: input.reminderMinutes,
+        // Preserve preferences omitted by older clients or by permission-limited administrators.
+        meetingNotices: input.meetingNotices
+          ? sql`${schema.calendarSettings.meetingNotices} || ${JSON.stringify(patch.data)}::text::jsonb`
+          : undefined,
+        updatedAt: new Date(),
+      },
     });
 
   return next;

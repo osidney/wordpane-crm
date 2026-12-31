@@ -1,6 +1,7 @@
 import type { SessionContext } from "@/lib/auth/session";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { bookingScope } from "@/server/access/scope";
-import { ne, asc, desc, eq, gte, lt } from "drizzle-orm";
+import { and, ne, asc, desc, eq, gte, lt } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { DateRange } from "@/lib/time/calendar";
@@ -14,6 +15,8 @@ export type BookingListItem = {
   id: string;
   kind: "session" | "block";
   status: "agendada" | "realizada" | "no_show" | "cancelada";
+  confirmed?: boolean;
+  readOnly?: boolean;
   source: "manual" | "ai";
   scheduledAtUtc: string;
   durationMinutes: number;
@@ -63,7 +66,7 @@ function baseQuery() {
       contactName: schema.contact.name,
     })
     .from(schema.booking)
-    .leftJoin(schema.contact, eq(schema.booking.contactId, schema.contact.id));
+    .leftJoin(schema.contact, and(eq(schema.booking.contactId, schema.contact.id), eq(schema.booking.organizationId, schema.contact.organizationId)));
 }
 
 /** Las últimas 200 citas: el listado de siempre, para quien no pide rango. */
@@ -77,7 +80,7 @@ export async function listBookings(
     .where(scoped(schema.booking.organizationId, organizationId, bookingScope(viewer)))
     .orderBy(desc(schema.booking.scheduledAt))
     .limit(LIST_LIMIT);
-  return rows.map((r) => toListItem(r, resolved.timezone));
+  return rows.map((r) => toListItem(r, resolved.timezone, viewer));
 }
 
 /**
@@ -120,18 +123,20 @@ export async function listBookingsInRange(
       start.getTime()
   );
   return {
-    bookings: inRange.map((r) => toListItem(r, tz)),
+    bookings: inRange.map((r) => toListItem(r, tz, viewer)),
     truncated: rows.length === RANGE_LIMIT,
   };
 }
 
-function toListItem(r: Row, timezone: string): BookingListItem {
+function toListItem(r: Row, timezone: string, viewer?: SessionContext): BookingListItem {
   const scheduledAtUtc = r.booking.scheduledAt.toISOString();
   const parts = partsInTz(scheduledAtUtc, timezone);
   return {
     id: r.booking.id,
     kind: r.booking.kind,
     status: r.booking.status,
+    confirmed: r.booking.attendance === "confirmed",
+    readOnly: !!viewer && !canUseModule(viewer, "calendar", true),
     source: r.booking.source,
     scheduledAtUtc,
     durationMinutes: r.booking.durationMinutes,

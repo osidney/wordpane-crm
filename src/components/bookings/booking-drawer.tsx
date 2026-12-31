@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { bookingTitle, bookingTone, canRetrySync, statusLabel, type Booking } from "./booking-look";
+import { MeetingHistoryPanel } from "./meeting-history";
 
 /**
  * 215 — La cita, abierta, sin salir del calendario. Tiene TODO lo que tenía la
@@ -165,7 +166,7 @@ export function BookingDrawer({
               {canRetrySync(b) && <Badge variant="warning">Sem link</Badge>}
             </div>
 
-            {active && endMs < nowMs && isSession && (
+            {active && !b.readOnly && endMs < nowMs && isSession && (
               <p className="rounded-sm bg-warning-tint px-3 py-2 text-xs text-warning-text">
                 O horário já passou. Marque o agendamento como realizado ou registre a ausência.
               </p>
@@ -210,7 +211,8 @@ export function BookingDrawer({
           {/* El proveedor falló al crear la reunión. La cita existe; lo único
               que falta es el enlace, y se reintenta desde aquí — sin esto, un
               hipo del proveedor sería una pérdida silenciosa. */}
-          {canRetrySync(b) && (
+          {isSession && <section className="border-b p-4"><MeetingHistoryPanel id={b.id} key={b.id} /></section>}
+          {canRetrySync(b) && !b.readOnly && (
             <section className="border-b p-4">
               <div className="space-y-2 rounded-sm bg-subtle p-3">
                 <p className="text-sm text-text-2">
@@ -249,7 +251,7 @@ export function BookingDrawer({
           )}
         </div>
 
-        {active && (
+        {active && !b.readOnly && (
           <footer className="grid grid-cols-2 gap-2 p-4 [&>button:first-child]:col-span-2 [&>button:last-child]:col-span-2">
             <Button
               size="sm"
@@ -261,13 +263,13 @@ export function BookingDrawer({
             </Button>
             {/* Un bloqueo no se "realiza" ni tiene quien falte: solo se mueve
                 o se quita. */}
-            {isSession && (
+            {isSession && Date.parse(b.scheduledAtUtc) <= nowMs && (
               <>
                 <Button
                   size="sm"
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => void run({ action: "status", status: "realizada" })}
+                  onClick={() => void run({ action: "status", status: "realizada", scheduledAtUtc: b.scheduledAtUtc })}
                 >
                   Realizado
                 </Button>
@@ -275,7 +277,7 @@ export function BookingDrawer({
                   size="sm"
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => void run({ action: "status", status: "no_show" })}
+                  onClick={() => void run({ action: "status", status: "no_show", scheduledAtUtc: b.scheduledAtUtc })}
                 >
                   Não compareceu
                 </Button>

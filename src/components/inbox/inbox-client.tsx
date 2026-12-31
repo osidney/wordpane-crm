@@ -93,11 +93,12 @@ export function InboxClient({
   canSendProposal = false,
   wordpaneTickets = false,
   showBusinessRecords = false,
-  team, emailAccounts, agenda = false, canOperateInbox = false, instagramComments = false,
+  team, emailAccounts, agenda = false, showMeeting = false, canOperateInbox = false, instagramComments = false,
 }: {
   team: TeamDirectory;
   channels: readonly Channel[];
   emailAccounts: InboxAccount[]; agenda?: boolean;
+  showMeeting?: boolean;
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
   showCommunity?:boolean; canDelete?: boolean;
   canManageAccess?: boolean;
@@ -997,6 +998,7 @@ export function InboxClient({
                 if (drawer || !matchMedia(panelMedia).matches) togglePanel(false);
               } : undefined}
             /> : <ContactPanel
+              showMeeting={showMeeting && panelOpen && !shop.open}
               onDealContext={setDealContext}
               requestedDeal={contactParam === selected.contact.id && dealParam ? dealParam : dealContext?.conversation === selected.id ? dealContext.id : null}
               key={selected.id + ":" + (dealParam ?? "")}

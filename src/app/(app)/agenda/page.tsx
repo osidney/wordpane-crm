@@ -23,6 +23,7 @@ import { googleAgendaForRange } from "@/server/agenda/google-calendar";
 import { GoogleAgendaIcon, googleSource } from "./google-source";
 import { agendaModuleKinds } from "@/server/agenda/module-events";
 import { AgendaTimeline } from "./agenda-timeline";
+import { MeetingDetails } from "@/components/bookings/meeting-history";
 import { RefreshAgenda } from "./cancel";
 import r from "@/components/routine.module.css";
 import styles from "./agenda.module.css";
@@ -56,7 +57,7 @@ const views = {
   mes: { label: "Mês", icon: LayoutGrid },
   ano: { label: "Ano", icon: Layers },
 };
-type Params = Selection & { prazo?:string; vista?: string; data?: string; tipo?: string; lista?: string };
+type Params = Selection & { prazo?:string; vista?: string; data?: string; tipo?: string; lista?: string; reuniao?: string };
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<Params> }) {
   if (!agendaEnabled()) notFound();
@@ -156,6 +157,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   return <main className={styles.page}>
     <div className={styles.content} data-view={view}>
       <RefreshAgenda googleEnabled={google.status !== "off"} />
+      {typeof params.reuniao === "string" && params.reuniao && params.reuniao.length <= 128 && canUseModule(session, "calendar") &&
+        <MeetingDetails key={params.reuniao} id={params.reuniao} closeHref={href()} />}
       <PageHeader
         icon={CalendarDays}
         className={styles.hero}

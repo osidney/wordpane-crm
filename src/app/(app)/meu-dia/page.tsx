@@ -66,6 +66,7 @@ import { listConversations } from "@/server/inbox/queries";
 import { teamDirectory } from "@/server/team/directory";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { agendaEntries } from "@/server/agenda/events";
+import { meetingHref, meetingProgress } from "@/lib/meeting-progress";
 import { googleAgendaForRange } from "@/server/agenda/google-calendar";
 import { getSettings } from "@/server/agenda/settings";
 import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
@@ -264,6 +265,8 @@ export default async function MyDay({
     return Date.parse(esperaInicio(a) ?? "") - Date.parse(esperaInicio(b) ?? "");
   });
   const upcoming = meetings.filter((m) => m.canCancel && !m.isTest);
+  const pendingOutcome = upcoming.filter(m => (m.endsAt ?? Infinity) <= now.getTime()).length;
+  const pendingConfirm = upcoming.filter(m => (m.instant ?? 0) > now.getTime() && !m.confirmed).length;
   const planning: PlannedItem[] = [];
   const attention = [...commercial.alerts];
   const waitingDetails = new Map<string, { subtitle: string; duration: string }>();
@@ -385,18 +388,24 @@ export default async function MyDay({
   }
   attention.sort((a, b) => a.priority - b.priority ||
     (a.priority === 1 ? b.at - a.at : a.at - b.at) || a.title.localeCompare(b.title, "pt-BR"));
-  for (const m of upcoming)
+  for (const m of upcoming) {
+    const agendaHref = meetingHref(m.id, m.day);
+    const status = meetingProgress({
+      status: "agendada", confirmed: !!m.confirmed, start: m.instant ?? Infinity, end: m.endsAt ?? Infinity,
+    }, now.getTime());
     planning.push({
       id: m.id,
       kind: meetingKind,
       title: m.name,
-      detail: m.description,
+      detail: [status, m.description].filter(Boolean).join(" · "),
+      meeting: { status, agendaHref },
       day: m.day,
       time: m.time,
-      href: m.conversation && canUseModule(s, "inbox")
+      href: m.conversation && canUseModule(s, "inbox") && (m.instant ?? 0) > now.getTime()
         ? "/inbox?conversation=" + encodeURIComponent(m.conversation)
-        : "/agenda?vista=dia&data=" + m.day,
+        : agendaHref,
     });
+  }
   const billRows = bills.map(row => ({
     ...row,
     overdue: financeState(row.paymentStatus, row.due, today) === "overdue",
@@ -440,7 +449,11 @@ export default async function MyDay({
       value:waiting.length,icon:MessagesSquare,caption:longWait+" há 15 min ou mais",
       points:distribution(delays,now.getTime()-86400000,now.getTime()+1),chart:"Inícios das esperas atuais nas últimas 24 horas"}] : []),
     ...(agenda ? [{id:"reunioes",label:teamView ? "Reuniões da equipe" : horizon ? "Reuniões do período" : "Reuniões de hoje",
-      value:upcoming.length,icon:Video,caption:nextMeeting ? "Próxima "+(nextMeeting.day===today?"às "+nextMeeting.time:dayLabel(nextMeeting.day)) : "Sem próximas reuniões",
+      value:upcoming.length,icon:Video,caption:[
+        nextMeeting ? "Próxima "+(nextMeeting.day===today?"às "+nextMeeting.time:dayLabel(nextMeeting.day)) : "Sem próximas reuniões",
+        pendingConfirm ? pendingConfirm + " sem confirmação" : null,
+        pendingOutcome ? pendingOutcome + " sem desfecho" : null,
+      ].filter(Boolean).join(" · "),
       points:scheduledPoints(planning.filter(item=>item.kind===meetingKind)),chart:"Horários das reuniões no período"}] : []),
     ...(sales ? [{id:"vendas",label:"Vendas no mês",value:sales.total,icon:ChartNoAxesCombined,
       caption:sales.wonWithAmount===sales.won ? sales.won+(sales.won===1?" venda ganha":" vendas ganhas") : sales.wonWithAmount+" de "+sales.won+" com valor em "+sales.currency,

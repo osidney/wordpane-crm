@@ -19,6 +19,7 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("status"),
     status: z.enum(["realizada", "no_show"]),
+    scheduledAtUtc: z.iso.datetime().optional(),
   }),
   z.object({ action: z.literal("retry_link") }),
 ]);
@@ -55,6 +56,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
           organizationId: session.organizationId,
           bookingId: id,
           status: body.data.status,
+          scheduledAtUtc: body.data.scheduledAtUtc,
         });
         return Response.json({ ok: true });
       }

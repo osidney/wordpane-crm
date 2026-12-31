@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { CalendarCheck, ChartColumn, CircleDollarSign, ListChecks } from "lucide-react";
 import type { AgendaResultsDto, FinanceResultsDto, TasksResultsDto } from "@/server/analytics/results-operations";
 import { financeStates } from "@/lib/finance-ledger";
+import { meetingHref } from "@/lib/meeting-progress";
 import { BarChart } from "./bar-chart";
 import { Rate, ReportPanel, Section } from "./section";
 
@@ -25,7 +26,7 @@ const dashboardLink = "text-sm font-medium text-brand-text underline underline-o
 const colors = ["bg-brand", "bg-info", "bg-danger", "bg-warning", "bg-muted-foreground"] as const;
 
 function Metrics({ metrics, format = fmtCount }: { metrics: Metric[]; format?: (value: number) => string }) {
-  return <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+  return <dl className={metrics.length === 6 ? "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" : "grid grid-cols-2 gap-3 lg:grid-cols-4"}>
     {metrics.map(({ label, current, previous }) => (
       <div key={label} className="rounded-xl border bg-subtle px-3 py-3">
         <dt className="text-xs font-semibold text-text-2">{label}</dt>
@@ -168,11 +169,15 @@ export function AgendaResults({ data, loading, error }: ReportProps<AgendaResult
     loading={loading} error={error} hasData={data !== undefined} empty={data === null} emptyText="Sem acesso aos dados da Agenda."
     right={<Link className={dashboardLink} href="/agenda?tipo=meet">Abrir Agenda</Link>}>
     {data && <div className="space-y-4">
-      <Metrics metrics={[...agendaGroups.filter(({ key }) => key !== "upcoming").map(({ key, label }) => ({ label, current: data.current[key], previous: data.previous[key] }))]} />
+      <Metrics metrics={[
+        { label: "Agendadas", current: data.current.upcoming, previous: data.previous.upcoming },
+        { label: "Confirmadas", current: data.current.confirmed, previous: data.previous.confirmed },
+        ...agendaGroups.filter(({ key }) => key !== "upcoming").map(({ key, label }) => ({ label, current: data.current[key], previous: data.previous[key] })),
+      ]} />
       <div className="grid gap-2 rounded-xl border bg-subtle p-3 text-sm md:grid-cols-3">
         <p>Comparecimento · <Rate rate={data.attendance} unit="reuniões com desfecho" /></p>
         <p>Registro do desfecho · <Rate rate={data.recordedOutcome} unit="reuniões elegíveis" /></p>
-        <p>{fmtCount(data.current.confirmed)} confirmações de presença</p>
+        <p>Confirmações de presença podem incluir reuniões que já tiveram desfecho.</p>
       </div>
       <ReportPanel title="Reuniões ao longo do período" icon={ChartColumn}>
         <Series points={data.series} groups={[...agendaGroups]} tableTitle="Agenda por período" />
@@ -188,7 +193,7 @@ export function AgendaResults({ data, loading, error }: ReportProps<AgendaResult
             fmtDate(row.date), row.host || "—",
             (agendaGroups.find((group) => group.key === row.kind)?.label ?? "—") + (row.confirmed ? " · presença confirmada" : ""),
             row.source === "ai" ? "IA" : "Equipe e outros",
-            <Link key="meeting" className={dashboardLink} href={"/agenda?vista=dia&tipo=meet&data=" + row.date}>Ver reuniões do dia</Link>,
+            <Link key="meeting" className={dashboardLink} href={meetingHref(row.id, row.date)} prefetch={false}>Ver reunião</Link>,
           ] }))} />
       </ReportPanel>
     </div>}

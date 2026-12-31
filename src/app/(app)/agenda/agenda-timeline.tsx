@@ -1,4 +1,5 @@
 import { RecordChips } from "@/components/record-labels";
+import { MeetingDetails } from "@/components/bookings/meeting-history";
 import {extraTypes} from "./extra-types";
 import {displayAgendaTime,failed,late as overdue,human} from "@/lib/agenda-unified";
 import { googleSource } from "./google-source";
@@ -76,7 +77,8 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
         {e.leadId && <Link href={"/pipeline?oferta="+encodeURIComponent(e.leadId)}>Abrir negociação</Link>}
         {e.conversation && <Link href={"/inbox?conversation="+encodeURIComponent(e.conversation)}>Abrir conversa</Link>}
         {e.link && /^https?:\/\//i.test(e.link) && <a target="_blank" rel="noreferrer" href={e.link}>{e.kind==="charge"?"Abrir cobrança":"Entrar na reunião"}</a>}
-        {e.kind==="meet" && e.canCancel && <CancelMeeting id={e.id} title={e.name}/>}
+        {e.kind==="meet" && <MeetingDetails id={e.id}/>}
+        {e.kind==="meet" && e.canCancel && !e.readOnly && <CancelMeeting id={e.id} title={e.name}/>}
         {e.kind==="message" && e.canCancel && <CancelSend id={e.id}/>}
     </div>
   </li>;

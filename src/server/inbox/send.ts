@@ -581,6 +581,8 @@ export async function sendText(input: ExpectedRecipient & {
   uazapiHistoryText?: string;
   groupMentions?: GroupMention[];
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
+  /** Apenas a rota Uazapi aceita estes botões. Outros canais recebem o texto completo. */
+  meetingButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
   automated?: boolean;
   signatureUserId?: string;
@@ -598,6 +600,9 @@ export async function sendText(input: ExpectedRecipient & {
   if (input.voiceReplyKey && input.aiGenerated && (!target.conversation.aiEnabled || target.conversation.handoffAt))
     throw new VoiceReplyPaused("A IA está pausada nesta conversa.");
   assertExpectedRecipient(target, input);
+  if (target.uazapi && input.meetingButtons) {
+    input = {...input, uazapiButtons: input.meetingButtons, uazapiHistoryText: input.meetingButtons.text};
+  }
   const { credentials } = target;
   const canal = target.conversation.channel;
   let manualText = input.text;
@@ -680,11 +685,19 @@ export async function sendText(input: ExpectedRecipient & {
     if (!textFits(canal, mentionPayload.text)) throw new SendError("text_too_long", textLimitMessage(canal));
   }
 
-  const enviarPorUazapi = () => {
+  const enviarPorUazapi = async () => {
     const replyid = rawUazId(cita?.message.waMessageId);
     if (input.uazapiButtons) {
       const { path, body } = interactivePayload(target.recipient, input.uazapiButtons);
-      return callUaz(target, path, { ...body, replyid });
+      try {
+        return await callUaz(target, path, { ...body, replyid });
+      } catch (error) {
+        // Uma recusa inequívoca permite o texto alternativo. Nunca repetir após timeout.
+        if (!input.meetingButtons || !(error instanceof SendError && error.buttonRejected)) throw error;
+        await input.beforeSend?.();
+        if (input.aiGenerated) await checkSupervisor(input.organizationId,input.conversationId);
+        input = {...input, uazapiButtons: undefined, uazapiHistoryText: undefined};
+      }
     }
     return callUaz(target, "/send/text", { ...mentionPayload, replyid });
   };
