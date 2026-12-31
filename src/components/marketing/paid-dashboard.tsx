@@ -129,7 +129,9 @@ export function Targets({ data, setup, scope }: Props) {
               return (
                 <div key={id}>
                   <p>{title}</p>
-                  {g[id] ? (
+                  {g[id] && !data.campaigns.length ? (
+                    <strong>Meta de {format(g[id])}</strong>
+                  ) : g[id] ? (
                     <>
                       <strong>
                         {format(n)} de {format(g[id])}
@@ -497,11 +499,13 @@ export function ReportPreview({
   data,
   brand,
   reports,
+  emptyState,
   ask,
 }: {
   data: MarketingReport;
   brand: string;
   reports: ReactNode;
+  emptyState: ReactNode;
   ask: () => void;
 }) {
   const m = data.totals,
@@ -510,30 +514,34 @@ export function ReportPreview({
     <div className={s.two}>
       <section className={s.card}>
         <Head title="Prévia de desempenho" icon={Files} />
-        <div className={u.cover}>
-          <b>{brand}</b>
-          <div>
-            {date(data.start)} – {date(data.end)}
-          </div>
-          <h2>Resultados de mídia paga</h2>
-          {money(m.revenue)} em receita atribuída · {m.sales} vendas · ROAS{" "}
-          {m.spend ? num(m.revenue / m.spend, 2) + "x" : "—"}
-        </div>
-        <h3>Resumo executivo</h3>
-        <p>
-          Com {money(m.spend)} investidos, as campanhas registraram{" "}
-          {num(m.clicks)} cliques e {num(m.leads)} leads atribuídos.{" "}
-          {m.leads
-            ? "A taxa de qualificação foi de " + pct(m.qualified, m.leads) + "."
-            : ""}
-        </p>
-        <div>
-          <Button variant="outline" onClick={ask}>
-            <Sparkles size={15} />
-            Analisar com IA
-          </Button>
-        </div>
-        <Chart data={data} />
+        {emptyState ?? (
+          <>
+            <div className={u.cover}>
+              <b>{brand}</b>
+              <div>
+                {date(data.start)} – {date(data.end)}
+              </div>
+              <h2>Resultados de mídia paga</h2>
+              {money(m.revenue)} em receita atribuída · {m.sales} vendas · ROAS{" "}
+              {m.spend ? num(m.revenue / m.spend, 2) + "x" : "—"}
+            </div>
+            <h3>Resumo executivo</h3>
+            <p>
+              Com {money(m.spend)} investidos, as campanhas registraram{" "}
+              {num(m.clicks)} cliques e {num(m.leads)} leads atribuídos.{" "}
+              {m.leads
+                ? "A taxa de qualificação foi de " + pct(m.qualified, m.leads) + "."
+                : ""}
+            </p>
+            <div>
+              <Button variant="outline" onClick={ask}>
+                <Sparkles size={15} />
+                Analisar com IA
+              </Button>
+            </div>
+            <Chart data={data} />
+          </>
+        )}
       </section>
       <div className={s.stack}>
         <section className={s.card}>

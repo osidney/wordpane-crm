@@ -317,6 +317,28 @@ function Workspace(props: Props) {
     .slice(0, 5);
   const topCost = Math.max(1, ...costs.map((c) => c.spend / c.sales));
   const highlights = [...new Set([...data.alerts, ...data.recommendations])];
+  const selectionFailed = accounts.some(
+    (a) => a.error && a.currency === data.currency &&
+      (!provider || a.provider === provider) && (!account || a.id === account),
+  );
+  const emptyState =
+    (tab === "overview" || tab === "reports") &&
+    accounts.length > 0 &&
+    data.campaigns.length === 0 ? (
+      <div className={s.note}>
+        <h3>Sem dados de anúncios para esta seleção</h3>
+        <p>
+          {selectionFailed
+            ? "Há falhas na sincronização. Confira as contas conectadas."
+            : "Altere o período ou confira as contas de anúncios em " + data.currency + "."}
+        </p>
+        <div>
+          <Button size="sm" variant="outline" onClick={() => go("accounts")}>
+            <Cable size={16} /> Ver contas
+          </Button>
+        </div>
+      </div>
+    ) : null;
   return (
     <div className={s.page} ref={page}>
       <div className={s.content} aria-busy={pending}>
@@ -504,7 +526,7 @@ function Workspace(props: Props) {
                 </div>
               </div>
             ) : (
-              accounts.some((a) => a.error) && (
+              !emptyState && accounts.some((a) => a.error) && (
                 <div className={s.between}>
                   <p className={s.row}>
                     <CircleAlert size={16} />
@@ -557,6 +579,7 @@ function Workspace(props: Props) {
             brand={props.brandName || "Marketing"}
             data={data}
             reports={reports}
+            emptyState={emptyState}
             ask={() =>
               prompt(
                 "Resuma a evolução de mídia paga, retorno e pontos de atenção para o cliente.",
@@ -594,36 +617,42 @@ function Workspace(props: Props) {
         )}
         {tab === "overview" && (
           <>
-            {accounts.length > 0 && (
+            {emptyState ?? (
               <>
-                <Kpis data={data} />
-                <div className={s.two}>
-                  <Chart data={data} />
-                  <Channels data={data} />
-                </div>
+                {accounts.length > 0 && (
+                  <>
+                    <Kpis data={data} />
+                    <div className={s.two}>
+                      <Chart data={data} />
+                      <Channels data={data} />
+                    </div>
+                  </>
+                )}
+                <Agent
+                  title="Visão da equipe de marketing"
+                  text={
+                    analysis?.summary.slice(0, 210) ||
+                    highlights[0] ||
+                    "Confira as contas para iniciar a análise."
+                  }
+                  action="Ver análise"
+                  onClick={() => go("ai")}
+                />
+                <Campaigns
+                  data={data}
+                  open={(c) => go("campaigns", c)}
+                  all={() => go("campaigns")}
+                />
               </>
             )}
-            <Agent
-              title="Visão da equipe de marketing"
-              text={
-                analysis?.summary.slice(0, 210) ||
-                highlights[0] ||
-                "Confira as contas para iniciar a análise."
-              }
-              action="Ver análise"
-              onClick={() => go("ai")}
-            />
-            <Campaigns
-              data={data}
-              open={(c) => go("campaigns", c)}
-              all={() => go("campaigns")}
-            />
             <Targets {...paid} />
-            <small>
-              Variação em relação ao período anterior. ROAS é a receita
-              atribuída por unidade investida. As vendas consideram o estado
-              atual dos leads criados no período.
-            </small>
+            {!emptyState && (
+              <small>
+                Variação em relação ao período anterior. ROAS é a receita
+                atribuída por unidade investida. As vendas consideram o estado
+                atual dos leads criados no período.
+              </small>
+            )}
           </>
         )}
         {tab === "campaigns" &&

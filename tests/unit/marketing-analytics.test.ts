@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { vi } from "vitest";
 import {
   buildReport,
@@ -16,6 +18,7 @@ import { nativeSubmission } from "@/server/forms/studio";
 import { readSubmission } from "@/server/forms/payload";
 import { saveFormSubmission } from "@/server/forms/intake";
 import type { Design } from "@/lib/form-studio";
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("@/lib/auth/session",()=>({getSessionOrNull:async()=>({organizationId:"org",role:"owner",userId:"u"})}));
 vi.mock("@/lib/db", async () => ({
   schema: await import("@/lib/db/schema"),
@@ -134,6 +137,31 @@ const lead: Deal = {
 function report(ds: Deal[], rows = [row]) {
   return buildReport(rows, ds, row.day, "2026-11-03", "BRL");
 }
+it("distingue filtro vazio de investimento zero na visão geral e na prévia de Marketing", async () => {
+  const { Marketing } = await import("@/components/marketing");
+  function render(section: string, rows: MediaRow[]) {
+    return renderToStaticMarkup(createElement(Marketing, {
+      accounts: [{
+        provider: "meta", name: "Conta", id: "1", currency: "BRL",
+        timezone: "America/Sao_Paulo", syncedAt: null, error: null,
+      }],
+      owner: true, reports: "Histórico preservado", days: 7, section,
+      data: report([], rows),
+    }));
+  }
+  for (const section of ["overview", "reports"]) {
+    for (const rows of [[], [{ ...row, day: "2026-10-31" }]]) {
+      const html = render(section, rows);
+      expect(html.match(/Sem dados de anúncios/g)).toHaveLength(1);
+      expect(html).toContain("Ver contas");
+      expect(html).not.toMatch(/R\$\s*0|Resumo executivo/);
+      if (section === "reports") expect(html).toContain("Histórico preservado");
+    }
+    const zero = render(section, [{ ...row, spend: 0, clicks: 0, impressions: 0 }]);
+    expect(zero).not.toContain("Sem dados de anúncios");
+    expect(zero).toMatch(/R\$\s*0/);
+  }
+});
 it("mede coortes e períodos anteriores sem contar várias vezes o mesmo contato", () => {
   const previous = "2026-10-31";
   const r = report(

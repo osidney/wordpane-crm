@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 6.13.1
+
+- O Meu Dia deixa de exibir o resumo de anúncios de ontem. O proprietário vê uma única pendência em Prioridades se houver falha de sincronização, atraso confirmado superior a 24 horas ou proteção de campanha que exige revisão. O atalho leva à seção correspondente de Marketing.
+- A visão geral e a prévia do relatório de Marketing diferenciam ausência de dados de campanhas com investimento zero.
+- Para atualizar a partir da versão 6.13.0, substitua apenas o aplicativo. Sem nova migração nem mudança de permissões.
+
 ## 6.13.0
 
 - Novo módulo opcional Banco Inter Empresas. Crie uma cobrança avulsa de boleto com Pix a partir de um contato ou da opção Nova cobrança no Financeiro. O Asaas permanece disponível. As cobranças do Inter também aparecem nos registros do cliente na Caixa de entrada, conforme as permissões.

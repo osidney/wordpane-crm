@@ -324,10 +324,9 @@ try {
       "Período, IA local, PDF, isolamento, compartilhamento e revogação OK",
     );
     await go("/meu-dia");
-    await page
-      .getByText(/Marketing de ontem/)
-      .first()
-      .waitFor();
+    await page.locator("#atencao").waitFor();
+    assert.equal(await page.getByText(/Marketing de ontem/).count(), 0);
+    assert.equal(await page.locator('#atencao a[href^="/marketing?"]').count(), 0);
     await go("/contacts?contato=" + key);
     await page
       .getByText("Origem · Google Ads", { exact: true })

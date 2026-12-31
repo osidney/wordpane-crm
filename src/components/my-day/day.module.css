@@ -153,6 +153,33 @@
 .head button:hover, a.stamp:hover { text-decoration: underline; }
 .rows { padding-inline: 1.25rem; }
 .rows li + li, .allRows li + li { border-top: 1px solid var(--border); }
+.marketingPriority { container-type: inline-size; }
+.marketingPriority .row {
+  --tone: var(--warning-text);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .375rem .625rem;
+}
+.marketingPriority .row .ico { display: inline-grid; }
+.marketingPriority .reason {
+  background: var(--warning-tint);
+  color: var(--warning-text);
+}
+.priorityAction {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  font-size: .75rem;
+  font-weight: 620;
+  color: var(--accent-text);
+}
+.marketingPriority .row:is(:hover, :focus-visible) .priorityAction { text-decoration: underline; }
+@container (max-width: 21rem) {
+  .marketingPriority .row { grid-template-columns: auto minmax(0, 1fr); }
+  .marketingPriority .row .ico { align-self: start; }
+  .priorityAction { grid-column: 2; }
+}
 .row, .planned { gap: .8125rem; }
 .row { flex: 1; padding: .94rem 0; }
 .row:is(:hover,:focus-visible) .copy b,

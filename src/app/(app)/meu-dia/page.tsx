@@ -12,7 +12,7 @@ import {Headset as PortalIcon} from "lucide-react";
 import {extraLabels} from "@/server/agenda/unified-types";
 import { DayShortcuts } from "@/components/my-day/shortcuts";
 import {CommunityDay} from "@/components/marketing/community-day";
-import { MarketingDay } from "@/components/marketing-day";
+import { marketingPriority } from "@/server/my-day/marketing";
 import {MissionDay} from "@/components/agent/mission-day";
 import {ManagementDay} from "@/components/management/day";
 import { slaLabels, slaStatus } from "@/lib/sla";
@@ -36,6 +36,7 @@ import {
   CircleDollarSign,
   FileText,
   ListChecks,
+  Megaphone,
   MessagesSquare,
 
 } from "lucide-react";
@@ -161,7 +162,7 @@ export default async function MyDay({
   const start = zonedWallClockToUtc(firstDay, "00:00", timezone)!;
   const historyStart = zonedWallClockToUtc(addDaysISO(today, -29), "00:00", timezone)!;
   const monthStart = zonedWallClockToUtc(today.slice(0,7)+"-01","00:00",timezone)!;
-  const [sales, actions, meetings, bills, commercial, returns, commercialReviewRows,recoveryRows,recoveryPaid,birthdays,academy] = await Promise.all([
+  const [sales, actions, meetings, bills, commercial, returns, commercialReviewRows,recoveryRows,recoveryPaid,birthdays,academy,marketing] = await Promise.all([
     !horizon && legacyResultsAccess(s,"sales") ? Promise.all([
       getBranding(org), desenlacesDelPeriodo(org,monthStart,end,[]),
     ]).then(([{currency},outcomes]) => {
@@ -242,6 +243,7 @@ export default async function MyDay({
     recoveryPaymentNotices(s,team.current,teamView),
     canUseModule(s,"contacts") ? birthdaysToday(s,timezone) : [],
     canUseModule(s,"gym") && await gymEnabled(org) ? gymAttention(org,timezone,billing) : [],
+    !horizon && s.role === "owner" ? marketingPriority(s) : null,
   ]);
   const prospectTasks =
     canUseModule(s, "prospecting") ? await sql`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
@@ -269,6 +271,13 @@ export default async function MyDay({
   const pendingConfirm = upcoming.filter(m => (m.instant ?? 0) > now.getTime() && !m.confirmed).length;
   const planning: PlannedItem[] = [];
   const attention = [...commercial.alerts];
+  if (marketing) {
+    // Falhas de atendimento com horário conhecido vêm primeiro no mesmo grupo.
+    attention.push({
+      id: "marketing", title: marketing.title, detail: marketing.label,
+      href: marketing.href, priority: 1, at: 0,
+    });
+  }
   const waitingDetails = new Map<string, { subtitle: string; duration: string }>();
   const chatById = new Map(waiting.map(chat => [chat.id, chat]));
   const plannedProspects = new Set<string>();
@@ -564,13 +573,27 @@ export default async function MyDay({
           </InboxPhotos>}
         </div>
         {!horizon && <CourseDeadlines session={s}/>}
-        {!horizon && s.role==="owner" && <><MarketingDay org={org}/><CommunityDay/></>}
+        {!horizon && s.role==="owner" && <CommunityDay/>}
         {!horizon && s.role==="owner" && canUseModule(s,"agent") && <MissionDay org={org} member={team.current}/>}
         {!horizon && <ManagementDay org={org} owner={s.role==="owner"} member={team.current} personal={showTasks} />}
         <aside className={styles.tracking} aria-label="Acompanhamento">
           {!!portalPending.length&&<Section icon={PortalIcon} title="Pendências do portal" limit={3} rows={portalPending.map(r=>({id:r.id,title:r.title,detail:[r.name,r.serviceName].filter(Boolean).join(" · ")+" · "+(r.assigneeId?"Em atendimento":"Sem responsável"),href:portalHref(r.id)}))}/>}
           <DayList id="atencao" title="Prioridades" icon={<Target size={19}/>} notice={s.role === "owner" && <Link className={styles.more} href="/inteligencia?area=radar"><Sparkles size={16}/>Ver radar de oportunidades</Link>} empty="Nenhuma pendência urgente no momento.">
             {attention.map((row, index) => {
+              if (row.id === "marketing" && marketing) {
+                return (
+                  <li key={row.id} className={styles.marketingPriority}>
+                    <Link href={row.href} className={styles.row}>
+                      <span className={styles.ico}><Megaphone size={18} aria-hidden /></span>
+                      <span className={styles.copy}>
+                        <span className={styles.reason}>{row.detail}</span>
+                        <b>{row.title}</b>
+                      </span>
+                      <span className={styles.priorityAction}>{marketing.action}<ArrowRight size={15} aria-hidden /></span>
+                    </Link>
+                  </li>
+                );
+              }
               const wait = waitingDetails.get(row.id);
               return (
                 <li key={row.id}>
