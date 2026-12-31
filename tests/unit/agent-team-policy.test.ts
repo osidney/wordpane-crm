@@ -17,7 +17,7 @@ vi.mock("@/lib/db", () => ({ getSql: () => products }));
 vi.mock("@/server/ai/authorized-billing", () => ({
   authorizedBilling: billing,
 }));
-vi.mock("@/server/agenda/flag", () => ({ agendaEnabled: () => true }));
+vi.mock("@/server/agenda/module-active", () => ({ calendarModuleActive: async () => true }));
 vi.mock("@/server/agenda/settings", () => ({
   getSettings: async () => ({ timezone: "America/Sao_Paulo" }),
 }));
@@ -79,6 +79,7 @@ const team = configSchema.parse({
   links: [],
 });
 const agent = team.agents[0]!;
+const scheduler: typeof agent = { ...agent, permissions: [...agent.permissions, "booking"] };
 beforeEach(() => {
   vi.clearAllMocks();
 });
@@ -133,17 +134,22 @@ it("não emite cobrança ao apresentar a oferta e respeita o limite autorizado",
   }
   expect(billing.mock.calls.every((c) => c[1].action === "status")).toBe(true);
 });
+it("recusa o convite se o agente não recebeu permissão para agendar", async () => {
+  expect(await prepare(owner, "thread", "booking", agent, "Me envie o link da agenda")).toBeNull();
+  expect(slots).not.toHaveBeenCalled();
+  expect(reserve).not.toHaveBeenCalled();
+});
 it("oferece somente horários disponíveis para a conversa", async () => {
   slots
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([
       { label: "Terça, 15h", startUtc: "2026-12-15T18:00:00Z" },
     ]);
-  expect(await prepare(owner, "thread", "booking", agent)).toMatchObject({
+  expect(await prepare(owner, "thread", "booking", scheduler)).toMatchObject({
     challenge: undefined,
     reply: expect.stringContaining("Não encontrei horários livres"),
   });
-  expect((await prepare(owner, "thread", "booking", agent))?.reply).toContain(
+  expect((await prepare(owner, "thread", "booking", scheduler))?.reply).toContain(
     "Terça, 15h",
   );
   expect(reserve).toHaveBeenCalledOnce();
@@ -151,7 +157,7 @@ it("oferece somente horários disponíveis para a conversa", async () => {
 it("não volta a oferecer sábado se não há nenhuma vaga em dia útil", async () => {
   const available = { startUtc: "2027-01-02T13:00:00Z", label: "sáb 2 jan, 10:00" };
   slots.mockResolvedValueOnce([available]);
-  const result = await prepare(owner, "thread", "booking", agent, "Durante a semana não tem horário?");
+  const result = await prepare(owner, "thread", "booking", scheduler, "Durante a semana não tem horário?");
   expect(result?.reply).toContain("Não encontrei horários livres nesse período");
   expect(result?.reply).not.toContain(available.label);
   expect(result?.challenge?.slots).toEqual([]);
