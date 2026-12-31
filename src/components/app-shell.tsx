@@ -55,7 +55,7 @@ export function AppShell({
   manualMenu,
   menuFavorites,
   menuOrder = [],
-  academy=false, marketing=false, commerce=false, fiscal=false, proposals=false,
+  academy=false, marketing=false, commerce=false, inter=false, fiscal=false, proposals=false,
   tasks=false,
   followup=false,
   instagramAutomations=false,
@@ -84,7 +84,7 @@ export function AppShell({
   manualMenu?: boolean;
   menuFavorites?: string[];
   menuOrder?: string[];
-  academy?:boolean; marketing?:boolean; commerce?:boolean; fiscal?:boolean; proposals?:boolean;
+  academy?:boolean; marketing?:boolean; commerce?:boolean; inter?:boolean; fiscal?:boolean; proposals?:boolean;
   tasks?:boolean;
   followup?:boolean;
   instagramAutomations?:boolean;
@@ -160,7 +160,7 @@ export function AppShell({
         manualMenu={manualMenu}
         menuFavorites={menuFavorites}
         menuOrder={menuOrder}
-        academy={academy} marketing={marketing} commerce={commerce} fiscal={fiscal} proposals={proposals}
+        academy={academy} marketing={marketing} commerce={commerce} inter={inter} fiscal={fiscal} proposals={proposals}
         tasks={tasks}
         followup={followup}
         instagramAutomations={instagramAutomations}
@@ -212,7 +212,7 @@ export function AppShell({
         <BandaSinConexion />
         <PwaUpdate />
         {/* 055 — Ctrl+K y «?» desde cualquier pantalla. */}
-        <AtajosGlobales access={access} role={role} modules={{ ...Object.fromEntries(verticals.map(id => [id, true])), agenda, forms, campaigns, gym, mailbox, proposals, prospecting, recurring, tasks }} />
+        <AtajosGlobales access={access} role={role} modules={{ ...Object.fromEntries(verticals.map(id => [id, true])), agenda, forms, campaigns, gym, mailbox, proposals, prospecting, recurring, inter, tasks }} />
 
         {/* La Bandeja trae sus propias tarjetas (lista, hilo, panel); el resto
             de las pantallas vive en una sola. */}

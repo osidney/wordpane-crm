@@ -1043,10 +1043,11 @@ export function ContactPanel({
                 onDraft={onInvoiceDraft}
               />
             </div>
-            {showBusinessRecords && (
+            {showBusinessRecords && tab === "Integrações" && (
               <BusinessRecordPanel
-                key={conversation.id}
+                key={conversation.id + ":" + contactId}
                 conversationId={conversation.id}
+                contactId={contactId}
                 refreshKey={refreshKey}
               />
             )}

@@ -9,6 +9,7 @@ import { mailboxEnabled } from "@/server/mailbox/access";
 import { readMenuOrder } from "@/server/menu-order";
 import { academyEnabled } from "@/server/academy/access";
 import { marketingEnabled } from "@/server/marketing/access";
+import { interEnabled } from "@/server/inter/flag";
 import { commerceAdmin,commerceEnabled,fiscalEnabled } from "@/server/commerce-access";
 import { proposalsEnabled } from "@/server/proposals/access";
 import { showInstagramAutomations } from "@/server/instagram/automation-store";
@@ -90,6 +91,7 @@ export default async function AppLayout({
       academy={canUseModule(session,"settings",true) && !needsConversationFilter(session) && await academyEnabled(session.organizationId)}
       marketing={session.role==="owner" && await marketingEnabled(session.organizationId)}
       commerce={commerceAdmin(session) && await commerceEnabled(session.organizationId)}
+      inter={canUseModule(session,"finance") && await interEnabled(session.organizationId)}
       fiscal={commerceAdmin(session) && await fiscalEnabled(session.organizationId)}
       proposals={await proposalsEnabled(session.organizationId)}
       verticals={await enabledVerticals(session.organizationId)}

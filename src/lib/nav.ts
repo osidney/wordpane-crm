@@ -1,4 +1,4 @@
-import { GraduationCap, Package, ScrollText, FileCheck, Wheat, Utensils, Scale,
+import { Landmark, GraduationCap, Package, ScrollText, FileCheck, Wheat, Utensils, Scale,
   BriefcaseBusiness, Scissors, PawPrint, Stethoscope, WandSparkles, ListTodo, Radar, Megaphone, CalendarDays, Dumbbell,
   FileSignature, PanelsTopLeft,
   ReceiptText,
@@ -50,7 +50,7 @@ export const SETTINGS_ITEM: NavItem = {
   icon: Settings,
 };
 
-type AppNavModule = "academy" | "intelligence" | "marketing" | "commerce" | "fiscal" | VerticalId | "gym" | "tasks" | "followup" | "instagramAutomations" | "agenda" | "mailbox" | "prospecting" | "proposals" | "forms" | "emailMarketing" | "campaigns" | "recurring";
+type AppNavModule = "academy" | "intelligence" | "marketing" | "commerce" | "inter" | "fiscal" | VerticalId | "gym" | "tasks" | "followup" | "instagramAutomations" | "agenda" | "mailbox" | "prospecting" | "proposals" | "forms" | "emailMarketing" | "campaigns" | "recurring";
 type AppNavOptions = Partial<Record<AppNavModule, boolean>> & { role?: string | null; delegated?: boolean };
 type DefaultNavItem = NavItem & { module?: AppNavModule; configureOnly?: boolean; canDelegate?: boolean };
 
@@ -80,6 +80,7 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
   ],
   [
     { href: "/recorrencias", label: "Financeiro", icon: ReceiptText, module: "recurring", configureOnly: true, canDelegate: true },
+    { href: "/banco-inter", label: "Banco Inter", icon: Landmark, module: "inter", configureOnly: true, canDelegate: true },
     {href:"/notas-fiscais",label:"Notas fiscais",icon:FileCheck,module:"fiscal",configureOnly:true},
     { href: "/results", label: "Resultados", icon: ChartColumn },
     { href: "/cursos", label:"Cursos e treinamentos", icon: GraduationCap, module:"academy", configureOnly:true },

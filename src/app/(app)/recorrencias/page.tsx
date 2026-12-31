@@ -3,6 +3,7 @@ import { getSessionOrNull } from "@/lib/auth/session";
 import { canUseModule, hasPermission } from "@/lib/auth/crm-access";
 import { commerceAdmin, fiscalEnabled } from "@/server/commerce-access";
 import { asaasEnabled } from "@/server/asaas/access";
+import { interEnabled } from "@/server/inter/flag";
 import { financeStates } from "@/lib/finance-ledger";
 import { chargeOrigins } from "@/lib/finance-overview";
 import { RecurringDashboard } from "@/components/asaas/recurring-dashboard";
@@ -37,6 +38,7 @@ export default async function Page({
         : "inicio";
   return (
     <RecurringDashboard
+      inter={await interEnabled(s.organizationId)}
       canWrite={canWrite}
       canCancel={hasPermission(s, "cancelBilling")}
       fiscal={reminders && (await fiscalEnabled(s.organizationId))}

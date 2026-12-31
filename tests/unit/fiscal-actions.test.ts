@@ -146,4 +146,23 @@ describe("Ações de NFS-e", () => {
     expect(mocks.receivedCharges).not.toHaveBeenCalled();
     expect(mocks.draft).not.toHaveBeenCalled();
   });
+  it("resolve a cobrança do Inter no servidor e não emite ao vincular", async () => {
+    const charge = "inter:" + id;
+    const fields = { action: "charge", charge, contact: "outro", amount: "1", description: "adulterada", competence: "2026-01-10" };
+    mocks.receivedCharges.mockResolvedValueOnce([]);
+    await manage(form(fields));
+    expect(mocks.draft).not.toHaveBeenCalled();
+    expect(mocks.redirect).toHaveBeenLastCalledWith(expect.stringContaining("&inter=" + id));
+    mocks.receivedCharges.mockResolvedValueOnce([{
+      paymentId: charge, contactId: "original", amount: 12300, description: "Consultoria", provider: "nacional",
+    }]);
+    mocks.draft.mockResolvedValueOnce({ id });
+    await manage(form(fields));
+    expect(mocks.receivedCharges).toHaveBeenLastCalledWith("a", "sandbox", charge);
+    expect(mocks.draft).toHaveBeenCalledWith("a", expect.objectContaining({
+      paymentId: charge, contactId: "original", amount: 12300, description: "Consultoria", competence: "2026-01-10",
+    }), expect.anything(), "u");
+    expect(mocks.redirect).toHaveBeenLastCalledWith("/notas-fiscais?ok=rascunho&nota=" + id);
+    expect(mocks.operate).not.toHaveBeenCalled();
+  });
 });

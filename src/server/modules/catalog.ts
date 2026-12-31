@@ -12,6 +12,7 @@ export const catalog = {
   ...verticalCatalog,
   marketing: { name: "Inteligência de Marketing", description: "Crie e agende publicações em Redes sociais. Compare anúncios, tráfego, leads e vendas com IA." },
   commerce: { name: "Serviços e contratos", description: "Publique planos no portal, recolha aceites e acompanhe vigência, implantação e renovação." },
+  inter: { name: "Banco Inter Empresas", description: "Emita boleto com Pix, compartilhe a fatura e prepare a NFS-e nacional após o pagamento." },
   fiscal: { name: "Notas fiscais de serviço", description: "Emita e acompanhe NFS-e pelo Emissor Nacional com certificado A1, pelo Asaas ou pelo Notaas." },
   sla: { name: "SLA e Tempo de Resposta", description: "Defina prazos, acompanhe conversas aguardando e meça a agilidade no atendimento." },
   followup: {name:"Follow-up", description:"Organize retornos de atendimento e cadências por etapa do funil."},
@@ -68,7 +69,7 @@ export function availableModules() {
     shop_orders:true,
     mailbox:true,
     email_marketing: true,
-    marketing:true, commerce:true, fiscal:true, proposals:true,
+    marketing:true, commerce:true, inter:true, fiscal:true, proposals:true,
     tasks:true,
     prospecting:true,
     campaigns:true,
@@ -106,6 +107,7 @@ export async function modulesFor(org: string) {
  exists(select 1 from clientfence_connection where organization_id=${org} and enabled) portal_on,
  (select count(*)::int from form_hook where organization_id=${org} and draft is null) hooks,
  (select count(*)::int from form_hook where organization_id=${org} and draft is not null) native_forms,
+ (select environment from inter_connection where organization_id=${org} and active limit 1) inter_env,
  (select environment from asaas_connection where organization_id=${org} and active limit 1) billing,
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active) accounts,
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active and connected) connected`;
@@ -117,7 +119,7 @@ export async function modulesFor(org: string) {
     shop_orders:false,
     mailbox:false,
     email_marketing: false,
-    marketing:false, commerce:false, fiscal:false, proposals:false,
+    marketing:false, commerce:false, inter:false, fiscal:false, proposals:false,
     tasks:false,
     prospecting:false,
     campaigns:false,
@@ -163,6 +165,7 @@ export async function modulesFor(org: string) {
       row.native_forms > 0 ? row.native_forms + " formulário(s) · " + row.hooks + " webhook(s)" : row.hooks === 1
         ? "1 webhook cadastrado"
         : row.hooks + " webhooks cadastrados",
+    inter: row.inter_env === "production" ? "Conta em produção" : row.inter_env === "sandbox" ? "Conta de teste" : "Boleto com Pix e baixa automática",
     asaas:
       row.billing === "production"
         ? "Conta em produção"

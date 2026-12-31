@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BriefcaseBusiness, CalendarClock, ChevronRight } from "lucide-react";
+import { BriefcaseBusiness, CalendarClock, ChevronRight, Landmark } from "lucide-react";
 import { businessIcons as icons } from "@/components/ui/business-icons";
 import { RecordStatus } from "@/components/ui/record-status";
 import {
   businessDate,
   conversationBusinesses,
-  type BusinessConversationGroup,
+  type InboxRecordGroup,
   type BusinessConversationRecord,
 } from "@/lib/business-conversation";
 
@@ -47,13 +47,15 @@ function RecordLink({
 
 export function BusinessRecordPanel({
   conversationId,
+  contactId,
   refreshKey,
 }: {
   conversationId: string;
+  contactId: string;
   refreshKey: number;
 }) {
   const [response, setResponse] = useState<{
-    groups: BusinessConversationGroup[];
+    groups: InboxRecordGroup[];
     timezone: string;
     contactId?: string;
     source: string;
@@ -87,7 +89,11 @@ export function BusinessRecordPanel({
         Não foi possível consultar os registros de negócios.
       </p>
     );
-  if (response?.source !== conversationId || !response.groups.length)
+  if (
+    response?.source !== conversationId ||
+    !response.groups.length ||
+    (response.contactId && response.contactId !== contactId)
+  )
     return null;
   return (
     <section aria-label="Registros do cliente" className="space-y-3">
@@ -96,7 +102,7 @@ export function BusinessRecordPanel({
           <BriefcaseBusiness size={16} aria-hidden />
         </span>
         Registros do cliente
-        {response.contactId && (
+        {response.contactId && response.groups.some(group => group.module !== "inter") && (
           <Link
             href={
               "/negocios?guia=clientes&contato=" +
@@ -110,7 +116,7 @@ export function BusinessRecordPanel({
         )}
       </h4>
       {response.groups.map(({ module, records }) => {
-        const Icon = icons[module];
+        const Icon = module === "inter" ? Landmark : icons[module];
         return (
           <div
             key={module}
@@ -118,7 +124,7 @@ export function BusinessRecordPanel({
           >
             <h5 className="flex items-center gap-2 text-sm font-medium">
               <Icon size={15} className="text-brand-text" aria-hidden />
-              {conversationBusinesses[module].name}
+              {module === "inter" ? "Banco Inter Empresas" : conversationBusinesses[module].name}
             </h5>
             {records.slice(0, 2).map((record) => (
               <RecordLink

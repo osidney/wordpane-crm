@@ -17,3 +17,14 @@ O teste abre o histórico e a configuração em duas larguras, verifica o modo d
 5. Repita a navegação em tema escuro e em 320 px. Com um perfil sem autorização financeira, confirme que o endereço direto não mostra as notas.
 
 Essa verificação não autoriza documentos, não testa um certificado real e não substitui a homologação no Emissor Nacional.
+
+## Banco Inter e NFS-e
+
+Com Docker disponível e a imagem local `postgres:16-alpine`, execute
+`FISCAL_TEST_POSTGRES=1 pnpm exec vitest run tests/unit/fiscal-postgres.test.ts tests/unit/fiscal-workspace.test.ts tests/unit/fiscal-actions.test.ts`.
+O banco descartável usa cobranças fictícias e um emissor simulado.
+
+- Em **Notas fiscais → Nova nota**, só aceite a cobrança paga da mesma empresa e do mesmo ambiente do Emissor Nacional. Uma cobrança simulada no CRM não pode ser usada.
+- Pelo detalhe do pagamento, abra **Preparar NFS-e**. Confira o tomador, o valor e a descrição, informe a data da prestação e clique em **Criar para revisão**.
+- Uma segunda abertura deve levar à nota existente. A ficha de faturamento deve corresponder ao documento do pagador na criação e na emissão. A baixa do Inter não deve transmitir a nota sem confirmação.
+- No detalhe da NFS-e, verifique o retorno pela opção **Ver no Banco Inter**. O vínculo não deve aparecer como ação se o módulo for desativado.

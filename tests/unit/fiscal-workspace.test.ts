@@ -84,6 +84,24 @@ describe("Financeiro · notas de serviço", () => {
     expect(html).toContain("Aplicar configuração atual");
     expect(html).not.toContain("Solicitar emissão");
   });
+  it("prepara somente a baixa selecionada do Inter e mantém a competência editável", async () => {
+    const data = { ...scope, local: false, inter: id, config: { ...config, provider: "nacional" as const } };
+    const charge = { id: "inter:" + id, provider: "nacional", interReference: "INT001", amount: 10500, name: "Teste", description: "Suporte" };
+    received.mockResolvedValueOnce([charge]);
+    const html = renderToStaticMarkup(await NewInvoice(data));
+    expect(received).toHaveBeenCalledWith(scope.org, scope.env, charge.id);
+    expect(html).toContain("Banco Inter · Cobrança paga");
+    expect(html).toContain("INT001");
+    expect(html).toContain("105,00");
+    expect(html).toContain("Suporte");
+    expect(html).toContain("Data de competência");
+    expect(html).toContain("Criar para revisão");
+    expect(html).not.toMatch(/Solicitar emissão|name="amount"|name="contact"/);
+    received.mockResolvedValueOnce([]);
+    expect(renderToStaticMarkup(await NewInvoice(data))).toContain("Cobrança indisponível");
+    received.mockResolvedValueOnce([charge]);
+    expect(renderToStaticMarkup(await NewInvoice({ ...data, config }))).toContain("requer o Emissor Nacional");
+  });
 
   it("exige confirmação e justificativa antes de cancelar uma nota emitida", async () => {
     sql.mockResolvedValueOnce([{ ...invoice, state: "issued", remote_id: "ref", number: "42" }]);
@@ -130,6 +148,13 @@ describe("NFS-e Nacional · orientação e segurança da tela", () => {
     const admin = setup(false, false, certificate);
     expect(admin).toContain("Somente o proprietário");
     expect(admin).not.toMatch(/<form|11222333000181|removeCertificate/);
+  });
+  it("permite voltar à cobrança somente enquanto o módulo do Inter estiver ativo", async () => {
+    const detail = { ...nationalInvoice, payment_ref: "inter:" + id };
+    sql.mockResolvedValueOnce([{ ...detail, inter_enabled: true }]).mockResolvedValueOnce([detail]);
+    const render = async () => renderToStaticMarkup(await InvoiceDetails({ ...scope, id, local: false }));
+    expect(await render()).toContain("/banco-inter?cobranca=" + id);
+    expect(await render()).not.toContain("/banco-inter");
   });
 
   it("libera a produção apenas com A1 válido e homologado e confirma a remoção", () => {

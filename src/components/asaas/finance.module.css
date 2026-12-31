@@ -728,3 +728,25 @@
     max-width: 100%;
   }
 }
+
+.provider {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: .65rem;
+  margin-bottom: 1rem;
+}
+.provider > * {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  padding: .85rem;
+  font-size: .9rem;
+}
+.provider small { display: block; color: var(--text-2) }
+.provider > span, .provider a:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.provider a svg:last-child { margin-left: auto }

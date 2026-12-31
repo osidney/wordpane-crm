@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { syncInter } from "@/server/inter/sync";
 import { syncFiscal } from "@/server/fiscal/service";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { todayInBrazil } from "@/server/asaas/types";
@@ -68,11 +69,11 @@ export function startCommerce() {
     running = true;
     try {
       const enabled =
-        await getSql()`select organization_id,module from settings_module where module in ('commerce','fiscal')`;
+        await getSql()`select organization_id,module from settings_module where module in ('commerce','fiscal','inter')`;
       for (const m of enabled) {
         for (const run of m.module === "commerce"
           ? [jobs, prepararRenovacoes, syncOrders]
-          : [syncFiscal]) {
+          : m.module === "inter" ? [syncInter] : [syncFiscal]) {
           try {
             await run(m.organization_id);
           } catch {

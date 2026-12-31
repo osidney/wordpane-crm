@@ -5,6 +5,7 @@ import { readProfile } from "@/server/asaas/profile";
 import { type Config, config, FiscalError } from "./provider";
 import { type Signer, openA1, testIdentity } from "./a1";
 import { audit, lockModule } from "./national-settings";
+import { lockInterPayment } from "./inter";
 import {
   issueSefin,
   querySefin,
@@ -28,6 +29,7 @@ type FileRow = {
   document_tag: string;
 };
 type Note = FileRow & {
+  payment_ref: string;
   config: Config;
   contact_id: string;
   amount: number;
@@ -209,16 +211,20 @@ async function claim(
     let input: SefinDps;
     if (profile) {
       let substituteKey: string | undefined;
+      let paymentRef = row.payment_ref;
       if (row.replaces_id) {
         const [old] =
-          await tx`select remote_id from fiscal_invoice where organization_id=${org} and id=${row.replaces_id}
+          await tx<Pick<Note, "payment_ref" | "remote_id">[]>`select payment_ref,remote_id from fiscal_invoice where organization_id=${org} and id=${row.replaces_id}
           and contact_id=${row.contact_id} and provider='nacional' and environment=${c.environment} and state='issued' for update`;
         if (!old?.remote_id)
           throw new FiscalError(
             "A nota original não está disponível para substituição.",
           );
         substituteKey = old.remote_id;
+        paymentRef = old.payment_ref;
       }
+      if (paymentRef.startsWith("inter:"))
+        await lockInterPayment(tx, org, paymentRef, c.environment, row.contact_id, row.amount, profile.cpfCnpj);
       // The validation preview never advances the counter. Claim and reservation commit together.
       const [seq] =
         await tx`select next_number::text as n from fiscal_dps_counter where organization_id=${org}

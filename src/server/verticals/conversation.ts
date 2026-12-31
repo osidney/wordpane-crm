@@ -3,6 +3,8 @@ import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 import { conversationBusinesses, type BusinessConversationGroup, type BusinessConversationRecord, type ConversationBusiness } from "@/lib/business-conversation";
 import { getSql } from "@/lib/db";
+import type { InterChargeState } from "@/lib/inter";
+import { interEnabled, interLocal } from "@/server/inter/flag";
 import { legalEvents, legalHref, legalStages, legalStageTones } from "@/lib/legal";
 import { foodKinds, foodStates } from "@/lib/food";
 import { nativeVisibility } from "@/server/access/scope";
@@ -23,6 +25,48 @@ export async function availableBusinessModules(actor:SessionContext) {
 export async function conversationBusinessModules(actor:SessionContext) {
   return (await availableBusinessModules(actor)).filter(module=>
     !["agro","barber","clinic","food"].includes(module) || canUseModule(actor,"contacts"));
+}
+
+function interAccess(actor: SessionContext) {
+  return canUseModule(actor, "inbox") && canUseModule(actor, "contacts") && canUseModule(actor, "finance");
+}
+
+export async function hasConversationRecords(actor: SessionContext) {
+  if (!canUseModule(actor, "inbox")) return false;
+  if ((await conversationBusinessModules(actor)).length) return true;
+  return interAccess(actor) && interEnabled(actor.organizationId);
+}
+
+const chargeStatuses: Record<InterChargeState, string> = {
+  issuing: "Em emissão", open: "Em aberto", paid: "Recebida", expired: "Expirada",
+  cancelled: "Cancelada", review: "Em análise", failed: "Falhou",
+};
+
+// O endpoint resolve o contato autorizado pela conversa. Repita o vínculo na leitura
+// para não retornar uma cobrança se o atendimento mudou de contato durante a consulta.
+export async function conversationInterRecords(
+  actor: SessionContext, conversation: string, contact: string,
+): Promise<BusinessConversationRecord[]> {
+  if (!interAccess(actor) || !(await interEnabled(actor.organizationId))) return [];
+  const local = interLocal();
+  const rows = await getSql()<{id:string;reference:string;state:InterChargeState;due:string}[]>`
+    select b.id, b.reference, b.state, b.due_date::text as due
+    from inter_charge b
+    join conversation c on c.organization_id=b.organization_id and c.contact_id=b.contact_id
+    join contact t on t.organization_id=b.organization_id and t.id=b.contact_id
+    where b.organization_id=${actor.organizationId} and b.contact_id=${contact}
+      and c.id=${conversation} and not c.is_test and t.archived_at is null
+      and b.simulated=${local} and b.environment=${local ? "sandbox" : "production"}
+    order by b.created_at desc,b.id limit 5`;
+  return rows.map(row => ({
+    id: row.id,
+    title: "Cobrança " + row.reference,
+    detail: local ? "Demonstração" : "",
+    status: chargeStatuses[row.state],
+    tone: row.state === "paid" ? "active" : ["review","failed","expired"].includes(row.state) ? "attention" : "neutral",
+    date: { label: "Vencimento", value: row.due, dayOnly: true },
+    href: "/banco-inter?cobranca=" + encodeURIComponent(row.id),
+  }));
 }
 
 function destination(module:ConversationBusiness, query:Record<string,string>) {

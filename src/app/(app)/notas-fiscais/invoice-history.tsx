@@ -44,6 +44,7 @@ export async function InvoiceHistory({ org, env, provider, q, status, page, arch
           count(*) filter(where state in ('error','unknown')) as errors
         from fiscal_invoice where organization_id=${org} and environment=${env}`,
     pg`select f.id, f.title, f.number, f.state, f.amount, f.provider, c.name,
+          f.payment_ref like 'inter:%' as is_inter,
           to_char(f.created_at at time zone 'America/Sao_Paulo','DD/MM/YYYY') as dated,
           count(*) over() as matching
         from fiscal_invoice f
@@ -180,7 +181,7 @@ export async function InvoiceHistory({ org, env, provider, q, status, page, arch
                   </span>
                   <span className={styles.identity}>
                     <strong>{r.name}</strong>
-                    <small>{r.title}</small>
+                    <small>{r.is_inter && "Banco Inter · "}{r.title}</small>
                   </span>
                 </span>
                 <span className={styles.document}>

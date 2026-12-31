@@ -15,6 +15,7 @@ type SetupProps = {
   fields: readonly string[];
   local: boolean;
   preparing: boolean;
+  inter?: string;
 };
 
 const options = [
@@ -23,9 +24,9 @@ const options = [
   { value: "notaas", label: "Notaas", detail: "Chave do projeto", icon: FileCheck2 },
 ] as const;
 
-export function FiscalSetup({ config, owner = false, fields, local, preparing, company }: SetupProps) {
-  const [provider, setProvider] = useState(config?.provider ?? (owner ? "nacional" : "asaas"));
-  const locked = !owner && config?.provider === "nacional";
+export function FiscalSetup({ config, owner = false, fields, local, preparing, company, inter }: SetupProps) {
+  const [provider, setProvider] = useState(inter ? "nacional" : config?.provider ?? (owner ? "nacional" : "asaas"));
+  const locked = !owner && (!!inter || config?.provider === "nacional");
   const certificate = !local && owner ? config?.certificate : null;
   return (
     <div className={styles.stack}>
@@ -33,7 +34,9 @@ export function FiscalSetup({ config, owner = false, fields, local, preparing, c
         <Settings2 aria-hidden size={21} />
         <div>
           <h2>Configuração fiscal</h2>
-          <p>{preparing
+          <p>{inter
+            ? "Configure o Emissor Nacional para preparar a nota da cobrança do Banco Inter."
+            : preparing
             ? "Configure o emissor para continuar a criação da primeira nota."
             : "Parâmetros para as próximas notas de serviço."}</p>
         </div>
@@ -44,7 +47,7 @@ export function FiscalSetup({ config, owner = false, fields, local, preparing, c
           <button
             key={value}
             type="button"
-            disabled={locked || (value === "nacional" && !owner)}
+            disabled={locked || (value === "nacional" && !owner) || (!!inter && value !== "nacional")}
             aria-pressed={value === provider}
             onClick={() => setProvider(value)}
           >
@@ -63,6 +66,7 @@ export function FiscalSetup({ config, owner = false, fields, local, preparing, c
           certificate={certificate}
           local={local}
           preparing={preparing}
+          inter={inter}
         />
       ) : (
         <ExternalSettings key={provider} provider={provider} config={config} fields={fields} local={local} preparing={preparing} />

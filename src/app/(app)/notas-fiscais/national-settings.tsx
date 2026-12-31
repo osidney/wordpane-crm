@@ -18,6 +18,7 @@ type Props = {
   company?: { cnpj: string; name: string };
   local: boolean;
   preparing: boolean;
+  inter?: string;
 };
 
 const simplify = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
@@ -65,7 +66,7 @@ function Save({ preparing }: { preparing: boolean }) {
   );
 }
 
-export function NationalSettings({ config, certificate, company, local, preparing }: Props) {
+export function NationalSettings({ config, certificate, company, local, preparing, inter }: Props) {
   const national = config?.national;
   const [regime, setRegime] = useState(national?.regime ?? "");
   const [cnpj, setCnpj] = useState(national?.cnpj ?? certificate?.cnpj ?? company?.cnpj ?? "");
@@ -83,6 +84,7 @@ export function NationalSettings({ config, certificate, company, local, preparin
       <input type="hidden" name="action" value="config" />
       <input type="hidden" name="provider" value="nacional" />
       {preparing && <input type="hidden" name="prepare" value="nova" />}
+      {inter && <input type="hidden" name="inter" value={inter} />}
       <div className={styles.stack} onChange={(e) => {
         if (e.target instanceof HTMLInputElement && ["service", "nextNumber"].includes(e.target.name)) return;
         setChanged(true);

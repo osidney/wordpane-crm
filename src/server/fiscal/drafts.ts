@@ -12,7 +12,7 @@ export async function reviseDraft(
   return getSql().begin(async (tx) => {
     await lockModule(tx, org);
     const [row] =
-      await tx`select contract_id,state,environment,config,provider,remote_id,replaces_id from fiscal_invoice
+      await tx`select contract_id,state,environment,config,provider,remote_id,replaces_id,payment_ref,amount from fiscal_invoice
       where organization_id=${org} and id=${id} for update`;
     if (!row) throw new FiscalError("Nota indisponível.");
     const national = row.provider === "nacional";
@@ -60,6 +60,8 @@ export async function reviseDraft(
       c.code === row.config.code &&
       c.national?.municipality === row.config.national?.municipality
     ) {
+      if (row.payment_ref.startsWith("inter:") && replacement.amount !== row.amount)
+        throw new FiscalError("O valor da nota deve corresponder ao pagamento do Banco Inter.");
       const [draft] =
         await tx`insert into fiscal_invoice(organization_id,contact_id,contract_id,payment_ref,amount,title,config,provider,environment,
          competence,replaces_id,replacement_reason)

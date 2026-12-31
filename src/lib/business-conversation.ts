@@ -18,6 +18,12 @@ export type BusinessConversationGroup = {
   records: BusinessConversationRecord[];
 };
 
+// O Financeiro aparece apenas na conversa, fora do catálogo das verticais e dos agentes.
+export type InboxRecordGroup = BusinessConversationGroup | {
+  module: "inter";
+  records: BusinessConversationRecord[];
+};
+
 export function businessDate(record:BusinessConversationRecord,timezone:string) {
   let day: string | undefined;
   if(record.date) {

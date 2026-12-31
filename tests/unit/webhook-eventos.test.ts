@@ -196,6 +196,12 @@ describe("guardarraíl: ninguna ruta de webhook procesa por su cuenta", () => {
       expect(src, f).not.toMatch(/\bafter\(/);
       if (f.includes("/webhooks/asaas/")) {
         expect(src, f).toContain("return asaasWebhook(");
+      } else if (f.includes("/webhooks/inter/")) {
+        expect(src, f).toContain("await enqueueWebhook(");
+        const sync = readFileSync(join(process.cwd(), "src/server/inter/sync.ts"), "utf8");
+        expect(sync).not.toMatch(/\bafter\(/);
+        expect(sync).toContain("await sql`update inter_charge set next_check=now()");
+        expect(sync).toContain("await getInterCharge(access, row.provider_id)");
       } else if (f.includes("/webhooks/forms/") || f.includes("/webhooks/paid-leads/")) {
         expect(src, f).toContain(f.includes("/webhooks/paid-leads/") ? "await receive(event.request, hook, event.source)" : "receive(req");
         const receive = readFileSync(join(process.cwd(),"src/server/forms/receive.ts"),"utf8");

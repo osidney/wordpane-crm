@@ -53,7 +53,7 @@ const categories = [
   {
     label: "Financeiro",
     icon: Wallet,
-    paths: ["/recorrencias", "/notas-fiscais"],
+    paths: ["/recorrencias", "/banco-inter", "/notas-fiscais"],
   },
   {
     label: "Negócios",

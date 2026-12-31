@@ -31,6 +31,9 @@ export async function manage(form: FormData) {
   let query = "ok=salvo";
   const action = field("action");
   const preparing = field("prepare") === "nova";
+  const inter = z.uuid().safeParse(action === "charge" && field("charge").startsWith("inter:")
+    ? field("charge").slice("inter:".length)
+    : action === "config" && preparing ? field("inter") : "");
   let invoiceId = "";
   try {
     if (
@@ -221,6 +224,8 @@ export async function manage(form: FormData) {
     if (action === "manual" || action === "charge") query += "&acao=nova";
   }
   if (invoiceId) query += "&nota=" + invoiceId;
+  if (inter.success && !invoiceId) query += "&inter=" + inter.data;
   revalidatePath("/notas-fiscais");
+  if (inter.success || invoiceId) revalidatePath("/banco-inter");
   redirect("/notas-fiscais?" + query);
 }

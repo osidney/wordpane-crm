@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 6.13.0
+
+- Novo módulo opcional Banco Inter Empresas. Crie uma cobrança avulsa de boleto com Pix a partir de um contato ou da opção Nova cobrança no Financeiro. O Asaas permanece disponível. As cobranças do Inter também aparecem nos registros do cliente na Caixa de entrada, conforme as permissões.
+- Acompanhe a emissão, compartilhe a fatura por link no WhatsApp ou e-mail e consulte o boleto em PDF. As notificações do banco antecipam a conferência na API. O CRM não aceita uma baixa baseada apenas no conteúdo recebido no webhook.
+- Após uma baixa em produção, prepare a NFS-e pelo Emissor Nacional. O CRM confere o pagador e o valor antes de autorizar o envio. A revisão da nota continua obrigatória.
+- Aplique a migração 0265 antes de iniciar a aplicação. Ative o módulo em Configurações → Módulos, valide primeiro em homologação e use o certificado do Inter separado do A1 do emissor. A instalação não configura contas nem envia cobranças.
+
 ## 6.12.9
 
 - Em Resultados, o gráfico Evolução das vendas mantém a linha do zero, as datas e a legenda dentro do cartão em telas grandes e pequenas. O ajuste preserva os valores e a comparação com o período anterior.

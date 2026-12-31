@@ -8,6 +8,8 @@ import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { commerceEnabled, fiscalEnabled } from "@/server/commerce-access";
 import { asaasEnabled, credentials } from "@/server/asaas/access";
 import { readProfile, checkContact } from "@/server/asaas/profile";
+import { interEnabled } from "@/server/inter/flag";
+import { lockInterPayment } from "./inter";
 import {
   config,
   type Config,
@@ -146,6 +148,7 @@ type Paid = Omit<Input, "environment"> & {
   id: string;
   name: string;
   due: string;
+  interReference?: string | null;
 };
 // The selector and server action share the same tenant, payment and status checks.
 // Recheck under the current environment before issuing a previously saved draft.
@@ -156,11 +159,14 @@ export async function receivedCharges(
   currentId: string | null = null,
 ) {
   const sql = getSql();
-  const enabled = await commerceEnabled(org);
+  const [enabled, inter] = await Promise.all([
+    commerceEnabled(org),
+    interEnabled(org),
+  ]);
   return sql<Paid[]>`
  with eligible as (
  select 'charge:'||a.id id,c.id as "contactId",c.name,a.description,a.amount_cents amount,a.provider_id as "asaasId",a.id as "paymentId",
- null::text as "contractId",null::text as "serviceCode",null::text as provider,a.due_date::text due
+ null::text as "contractId",null::text as "serviceCode",null::text as provider,a.due_date::text due,null::text as "interReference"
  from asaas_charge a
  join conversation v on v.organization_id=a.organization_id and v.id=a.conversation_id
  join contact c on c.organization_id=v.organization_id and c.id=v.contact_id and c.archived_at is null
@@ -170,7 +176,7 @@ export async function receivedCharges(
  union all
  select 'contract:'||b.payment_id,c.id,c.name,
  concat(case when o.part='setup' then 'Implantação · ' end,coalesce(nullif(t.snapshot->>'fiscalDescription',''),t.snapshot->>'name')),
- b.amount,b.payment_id,b.payment_id,t.id,t.snapshot->>'fiscalCode',t.snapshot->>'fiscalProvider',b.due::text
+ b.amount,b.payment_id,b.payment_id,t.id,t.snapshot->>'fiscalCode',t.snapshot->>'fiscalProvider',b.due::text,null
  from commerce_bill b
  join commerce_order o on o.organization_id=b.organization_id and o.id=b.order_id and o.environment=b.environment
  join commerce_contract t on t.organization_id=o.organization_id and t.id=o.contract_id
@@ -178,6 +184,13 @@ export async function receivedCharges(
  where ${enabled} and b.organization_id=${org} and b.environment=${environment}
  and o.state='ready' and b.status in ('RECEIVED','CONFIRMED','RECEIVED_IN_CASH')
  and t.state in ('accepted','active','ended') and b.amount=o.amount
+ ${inter ? sql`union all
+ select 'inter:'||i.id, c.id, coalesce(nullif(c.name,''),i.payer_name),i.description,
+ i.amount_cents,null,'inter:'||i.id,null,null,'nacional',i.due_date::text,i.reference
+ from inter_charge i
+ join contact c on c.organization_id=i.organization_id and c.id=i.contact_id and c.archived_at is null
+ where i.organization_id=${org} and i.environment=${environment}
+ and i.state='paid' and i.paid_at is not null and not i.simulated and i.provider_id is not null` : sql``}
  )
  select * from eligible e where (${selection}::text is null or e.id=${selection})
  and not exists(select 1 from fiscal_invoice f where f.organization_id=${org} and f.environment=${environment}
@@ -185,6 +198,7 @@ export async function receivedCharges(
  order by e.due desc,e.name,e.id`;
 }
 export async function paidInvoice(org: string, input: Input) {
+  if (input.paymentId.startsWith("inter:")) return;
   if (!(await fiscalEnabled(org))) return;
   const c = await settings(org);
   if (!c || input.environment !== c.environment || c.manualOnly) return;
@@ -225,6 +239,10 @@ export async function draft(
   )
     throw new FiscalError("Revise o serviço, ambiente e valor.");
   await checkContact(org, input.contactId);
+  const inter = input.paymentId.startsWith("inter:");
+  if (inter && (actor === "system" || c.provider !== "nacional" || input.asaasId || input.contractId))
+    throw new FiscalError("Prepare a cobrança do Inter para revisão no Emissor Nacional.");
+  const payer = inter ? await readProfile(org, input.contactId) : null;
   if (
     (c.provider === "nacional" || input.provider === "nacional") &&
     input.provider &&
@@ -259,6 +277,8 @@ export async function draft(
     );
   return getSql().begin(async (tx) => {
     if (competence) await lockModule(tx, org);
+    if (inter)
+      await lockInterPayment(tx, org, input.paymentId, c.environment, input.contactId, input.amount, payer?.cpfCnpj);
     const [row] = await tx<
       { id: string }[]
     >`insert into fiscal_invoice(organization_id,contact_id,contract_id,payment_ref,asaas_id,amount,title,config,provider,environment,competence)

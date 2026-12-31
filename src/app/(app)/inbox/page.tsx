@@ -1,6 +1,6 @@
 import { showInstagramAutomations } from "@/server/instagram/automation-store";
 import { config as wordpaneClientAreaConfig } from "@/server/clientfence/service";
-import { conversationBusinessModules } from "@/server/verticals/conversation";
+import { hasConversationRecords } from "@/server/verticals/conversation";
 import { shopOrdersEnabled } from "@/server/shop-orders/service";
 import { feedbackSettings } from "@/server/feedback/service";
 import { verticalActive } from "@/server/verticals/access";
@@ -40,7 +40,7 @@ export default async function InboxPage() {
   const customerPortal = !!session && canUseModule(session, "inbox") && !needsConversationFilter(session) && await portalEnabled(session.organizationId);
   const legal = !!session && canUseModule(session,"legal",true) && canUseModule(session,"contacts") && await verticalActive(session.organizationId,"legal");
   const feedback = session && canUseModule(session,"inbox",true) ? Boolean(await feedbackSettings(session.organizationId)) : false;
-  const showBusinessRecords = !!session && canUseModule(session,"inbox") && (await conversationBusinessModules(session)).length>0;
+  const showBusinessRecords = !!session && await hasConversationRecords(session);
   const shopOrders = !!session && canUseModule(session,"inbox") && await shopOrdersEnabled(session.organizationId);
   const food = !!session && canUseModule(session, "inbox") && canUseModule(session, "food") &&
     await verticalActive(session.organizationId, "food");

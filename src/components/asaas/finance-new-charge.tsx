@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, ReceiptText, Search } from "lucide-react";
+import Link from "next/link";
+import { Landmark, ChevronRight, ReceiptText, Search } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button } from "@/components/ui/button";
 import type { BillingView } from "@/server/asaas/charges";
@@ -19,7 +20,7 @@ type Deal = {
   currency: string | null;
 };
 
-export function NewCharge({ onClose, onUpdated }: { onClose: () => void; onUpdated: () => void }) {
+export function NewCharge({ onClose, onUpdated, inter }: { inter?: boolean; onClose: () => void; onUpdated: () => void }) {
   const [query, setQuery] = useState("");
   const [deal, setDeal] = useState<Deal>();
   const [page, setPage] = useState<{ rows?: Deal[]; view?: BillingView; error?: string }>({});
@@ -57,11 +58,17 @@ export function NewCharge({ onClose, onUpdated }: { onClose: () => void; onUpdat
       description={
         deal
           ? [deal.name, deal.title || deal.service].filter(Boolean).join(" · ")
-          : "Escolha a negociação do cliente para preparar uma cobrança no WhatsApp."
+          : inter ? "Selecione o provedor e confira os dados antes de emitir." : "Escolha a negociação do cliente para preparar uma cobrança no WhatsApp."
       }
     >
       {!deal ? (
         <>
+          {inter && (
+            <div className={s.provider} aria-label="Provedor da cobrança" role="group">
+              <span aria-current="true"><ReceiptText size={18} aria-hidden /><span><b>Asaas</b><small>Por negociação</small></span></span>
+              <Link href="/banco-inter?nova=1"><Landmark size={18} aria-hidden /><span><b>Banco Inter</b><small>Boleto com Pix</small></span><ChevronRight size={16} aria-hidden /></Link>
+            </div>
+          )}
           <label className={s.lookup}>
             <Search size={16} aria-hidden />
             <input

@@ -41,7 +41,7 @@ function InvoiceTimeline({ items }: { items: AuditItem[] }) {
   );
 }
 
-export async function NewInvoice({ org, config, local }: FormScope & { config: Config }) {
+export async function NewInvoice({ org, config, local, inter }: FormScope & { config: Config; inter?: string }) {
   const env = config.environment;
   const today = todayInBrazil();
   const national = config.provider === "nacional";
@@ -53,8 +53,8 @@ export async function NewInvoice({ org, config, local }: FormScope & { config: C
     </label>
   );
   const [contacts, received] = await Promise.all([
-    getSql()`select id,name from contact where organization_id=${org} and archived_at is null order by name limit 1000`,
-    receivedCharges(org, env),
+    inter ? [] : getSql()`select id,name from contact where organization_id=${org} and archived_at is null order by name limit 1000`,
+    inter ? receivedCharges(org, env, "inter:" + inter) : receivedCharges(org, env),
   ]);
   const charges = received.filter((charge) => {
     if (national) return (!charge.provider || charge.provider === config.provider) && (!charge.serviceCode || charge.serviceCode === config.code);
@@ -66,19 +66,61 @@ export async function NewInvoice({ org, config, local }: FormScope & { config: C
       <input type="hidden" name="provider" value={config.provider} />
     </>
   );
+  const selected = inter ? charges.find((a) => a.id === "inter:" + inter) : undefined;
+  if (inter && (!national || !selected)) {
+    return (
+      <section className={styles.panel}>
+        <h2 className={styles.section}><ReceiptText size={18} aria-hidden /> Cobrança do Banco Inter</h2>
+        <div className={styles.body}>
+          <p role="status">{national
+            ? "Cobrança indisponível para esta nota. Confira a baixa, o contato e se os ambientes da cobrança e do emissor coincidem."
+            : "A cobrança do Inter requer o Emissor Nacional. O proprietário pode revisar a configuração fiscal."}</p>
+          <div className={styles.row}>
+            <Environment env={env} provider={config.provider} />
+            <Link className={styles.configure} href={"/notas-fiscais?acao=configurar&inter=" + inter}>
+              Configurar emissor <ArrowRight size={15} aria-hidden />
+            </Link>
+            <Link className={styles.configure} href="/banco-inter">Ver cobranças <ArrowRight size={15} aria-hidden /></Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <>
       <div className={styles.heading}>
         <FilePlus2 size={20} aria-hidden />
         <div>
           <h2>Nova nota de serviço</h2>
-          <p>{charges.length
+          <p>{selected
+            ? "Confira o pagamento do Banco Inter e informe a data da prestação do serviço."
+            : charges.length
             ? "Crie um rascunho avulso ou use uma cobrança já recebida."
             : "Informe o cliente e o serviço para criar um rascunho."}</p>
         </div>
       </div>
       <div className={styles.duo}>
-        <div className={styles.stack}>
+        {selected ? (
+          <section className={styles.panel}>
+            <h3 className={styles.section}><ReceiptText size={18} aria-hidden /> Banco Inter · Cobrança paga</h3>
+            <form action={manage} className={styles.body}>
+              {hidden}
+              <input type="hidden" name="action" value="charge" />
+              <input type="hidden" name="charge" value={selected.id} />
+              <dl className={styles.data}>
+                <div><dt>Referência</dt><dd>{selected.interReference}</dd></div>
+                <div><dt>Tomador</dt><dd>{selected.name}</dd></div>
+                <div><dt>Descrição</dt><dd>{selected.description}</dd></div>
+                <div><dt>Valor</dt><dd>{money(selected.amount)}</dd></div>
+              </dl>
+              {competence}
+              <small>O CPF ou CNPJ da ficha de faturamento deve coincidir com o do pagador.</small>
+              <div className={styles.actions}>
+                <Button><Check size={16} aria-hidden /> Criar para revisão</Button>
+              </div>
+            </form>
+          </section>
+        ) : <div className={styles.stack}>
           <section className={styles.panel}>
             <h3 className={styles.section}><ContactRound size={18} aria-hidden /> Cliente e serviço</h3>
             <form action={manage} className={styles.body}>
@@ -124,7 +166,7 @@ export async function NewInvoice({ org, config, local }: FormScope & { config: C
                     <option value="">Selecionar cobrança</option>
                     {charges.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.contractId ? "Contrato" : "Avulsa"} · {a.name} · {a.description} · {money(a.amount)} · {a.due.split("-").reverse().join("/")} · {a.asaasId}
+                        {a.interReference ? "Banco Inter" : a.contractId ? "Contrato" : "Avulsa"} · {a.name} · {a.description} · {money(a.amount)} · {a.due.split("-").reverse().join("/")} · {a.interReference ?? a.asaasId}
                       </option>
                     ))}
                   </select>
@@ -134,7 +176,7 @@ export async function NewInvoice({ org, config, local }: FormScope & { config: C
               </form>
             </section>
           )}
-        </div>
+        </div>}
         <section className={styles.panel}>
           <h3 className={styles.section}><ClipboardCheck size={18} aria-hidden /> Resumo</h3>
           <div className={styles.body}>
@@ -150,7 +192,7 @@ export async function NewInvoice({ org, config, local }: FormScope & { config: C
               : national && env === "sandbox" ? "A nota será criada para revisão. Confirme a emissão em homologação para testar o certificado, sem valor fiscal."
               : "A nota ficará em revisão até a confirmação da emissão."}</p>
             {received.length > charges.length && (
-              <small>Algumas cobranças estão vinculadas a contratos com outro emissor ou código de serviço. Confira a configuração fiscal desses contratos.</small>
+              <small>Algumas cobranças exigem outro emissor ou código de serviço. Confira a configuração fiscal.</small>
             )}
           </div>
         </section>
@@ -171,6 +213,7 @@ export async function InvoiceDetails({ org, env, id, local, blocked = false, arc
   const [r] = await getSql()`
     select f.id,f.title,f.number,f.amount,f.config,f.state,f.reason,f.provider,f.remote_id,f.contact_id,
       f.contract_id,f.payment_ref,f.pdf,f.xml,f.dps_id,f.replaces_id,f.replacement_reason,
+      exists(select 1 from settings_module m where m.organization_id=f.organization_id and m.module='inter') as inter_enabled,
       sub.id as replacement_id,sub.state as replacement_state,
       (select json_agg(entry) from (
         select a.id::text, a.action, a.state,
@@ -219,6 +262,15 @@ export async function InvoiceDetails({ org, env, id, local, blocked = false, arc
                 ) : r.name}
               </dd></div>
               <div><dt>Descrição</dt><dd>{r.title}</dd></div>
+              {r.payment_ref.startsWith("inter:") && (
+                <div><dt>Cobrança</dt><dd>
+                  {r.inter_enabled ? (
+                    <Link className={styles.inlineLink} href={"/banco-inter?cobranca=" + encodeURIComponent(r.payment_ref.slice(6))}>
+                      Ver no Banco Inter
+                    </Link>
+                  ) : "Banco Inter"}
+                </dd></div>
+              )}
               {r.competence && <div><dt>Competência</dt><dd>{r.competence}</dd></div>}
               <div><dt>Criação</dt><dd>{r.dated}</dd></div>
               <div><dt>Valor do serviço</dt><dd>{money(r.amount)}</dd></div>

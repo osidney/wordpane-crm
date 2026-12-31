@@ -6,6 +6,7 @@ import {
   Bell,
   Ellipsis,
   FileCheck2,
+  Landmark,
   LayoutDashboard,
   Link2,
   ReceiptText,
@@ -56,11 +57,12 @@ const tabs = {
 } as const;
 export type FinanceTab = keyof typeof tabs;
 export type DashboardTab = Exclude<FinanceTab, "notas"> | "vinculos";
-export type FinanceAccess = { fiscal: boolean; reminders: boolean; canWrite: boolean };
+export type FinanceAccess = { inter?: boolean; fiscal: boolean; reminders: boolean; canWrite: boolean };
 
 export function FinanceHeader({
   active,
   finance = true,
+  inter = false,
   fiscal,
   reminders,
   canWrite,
@@ -129,6 +131,9 @@ export function FinanceHeader({
                 </Button>
                 {open && (
                   <div className={styles.popover} onClick={() => setOpen(false)}>
+                    {inter && (
+                      <Link href="/banco-inter"><Landmark />Banco Inter Empresas</Link>
+                    )}
                     {finance && canWrite && (
                       <Link href="/recorrencias?aba=vinculos">
                         <Link2 />

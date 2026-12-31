@@ -14,7 +14,7 @@ import { availableModules, canManageModules, type ModuleId } from "@/server/modu
 export async function activateModule(id: ModuleId) {
   const s = await getSessionOrNull();
   if(id==="marketing" && s?.role!=="owner") notFound();
-  if ((id==="commerce"||id==="fiscal")&&(!s||!canUseModule(s,"finance",true))) notFound();
+  if ((id==="commerce"||id==="fiscal"||id==="inter")&&(!s||!canUseModule(s,"finance",true))) notFound();
   if (!s || !canManageModules(s) || !availableModules().includes(id))
     notFound();
   await getSql()`insert into settings_module(organization_id,module) values(${s.organizationId},${id}) on conflict do nothing`;
@@ -25,7 +25,7 @@ export async function activateModule(id: ModuleId) {
 }
 
 const removableModules = [
-  "academy", "marketing", "commerce", "fiscal", "sla", "instagram_automations", "zernio",
+  "academy", "marketing", "commerce", "fiscal", "inter", "sla", "instagram_automations", "zernio",
   "followup", "shop_orders", "feedback", "tasks", "proposals", "mailbox", "email_marketing",
   "customer_portal", "gym",
 ] as const satisfies readonly ModuleId[];
@@ -34,7 +34,7 @@ export async function deactivateModule(id: (typeof removableModules)[number] | V
   if (!isVerticalId(id) && !removableModules.includes(id)) notFound();
   const session = await getSessionOrNull();
   if (!session || !canManageModules(session)) notFound();
-  if((id==="commerce"||id==="fiscal")&&!canUseModule(session,"finance",true)) notFound();
+  if((id==="commerce"||id==="fiscal"||id==="inter")&&!canUseModule(session,"finance",true)) notFound();
   await getSql().begin(async tx => {
     if(id==="marketing"){
       if(session.role!=="owner")notFound();
@@ -44,6 +44,13 @@ export async function deactivateModule(id: (typeof removableModules)[number] | V
       await tx`update marketing_account set enabled=false where organization_id=${org}`;
       await tx`update marketing_report set share_digest=null,expires_at=null where organization_id=${org}`;
       await tx`delete from marketing_schedule where organization_id=${org}`;
+    }
+    if (id === "inter") {
+      const org = session.organizationId;
+      await tx`select 1 from settings_module where organization_id=${org} and module='inter' for update`;
+      const [pending] = await tx`select 1 from inter_charge where organization_id=${org}
+        and not simulated and state in ('open','issuing','review') limit 1`;
+      if (pending) redirect("/settings/modules/inter?pendentes=1");
     }
     if(id==="commerce") await tx`update commerce_rules set auto_from=null where organization_id=${session.organizationId}`;
     if(id==="fiscal") await tx`update fiscal_preferences set config=jsonb_set(config,'{automatic}','false'::jsonb) where organization_id=${session.organizationId}`;

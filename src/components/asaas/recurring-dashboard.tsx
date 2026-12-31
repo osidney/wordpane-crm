@@ -488,12 +488,13 @@ export function RecurringDashboard({
   canWrite = false,
   canCancel = false,
   fiscal = false,
+  inter = false,
   reminders = false,
   subscriptionId,
   ...props
 }: DashboardProps) {
   const tab = initialTab ?? (initialSubscriptions ? "assinaturas" : "inicio");
-  const access = { fiscal, reminders, canWrite };
+  const access = { fiscal, inter, reminders, canWrite };
   const section =
     tab === "assinaturas" ? (
       <Subscriptions
@@ -617,7 +618,7 @@ function Charges({ tab, ledgerFilters, initialDetail, ...access }: ChargeProps) 
             reload={reload}
           />
         ))}
-      {creating && <NewCharge onClose={() => setCreating(false)} onUpdated={reload} />}
+      {creating && <NewCharge inter={access.inter} onClose={() => setCreating(false)} onUpdated={reload} />}
     </>
   );
 }
@@ -668,6 +669,7 @@ function Subscriptions({
   canWrite,
   canCancel,
   fiscal,
+  inter,
   reminders,
   subscriptionId,
 }: FinanceAccess & { canCancel: boolean; subscriptionId?: string }) {
@@ -763,6 +765,7 @@ function Subscriptions({
     <>
       <FinanceHeader
         active="assinaturas"
+        inter={inter}
         fiscal={fiscal}
         reminders={reminders}
         canWrite={canWrite}

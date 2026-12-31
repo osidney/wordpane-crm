@@ -1,9 +1,9 @@
-import { GraduationCap, TrendingUp, Wheat, Star, Utensils, Scale, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, Dumbbell, Building2, Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, ShoppingBag, Webhook } from "lucide-react";
+import { Landmark, GraduationCap, TrendingUp, Wheat, Star, Utensils, Scale, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, Dumbbell, Building2, Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, ShoppingBag, Webhook } from "lucide-react";
 
 import { Instagram, MailPlus, RotateCcw, Timer } from "lucide-react";
 
 export const moduleIcons = {
-  academy: GraduationCap, marketing: TrendingUp, commerce: ShoppingBag, fiscal: ReceiptText,
+  academy: GraduationCap, marketing: TrendingUp, commerce: ShoppingBag, fiscal: ReceiptText, inter: Landmark,
   sla: Timer,
   followup: RotateCcw,
   feedback: Star,

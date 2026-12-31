@@ -100,7 +100,7 @@ export function AppNav({
   manualMenu,
   menuFavorites,
   menuOrder = [],
-  academy=false, marketing=false, commerce=false, fiscal=false, proposals=false,
+  academy=false, marketing=false, commerce=false, inter=false, fiscal=false, proposals=false,
   tasks=false,
   followup=false,
   instagramAutomations=false,
@@ -137,7 +137,7 @@ export function AppNav({
   manualMenu?: boolean;
   menuFavorites?: string[];
   menuOrder?: string[];
-  academy?:boolean; marketing?:boolean; commerce?:boolean; fiscal?:boolean; proposals?:boolean;
+  academy?:boolean; marketing?:boolean; commerce?:boolean; inter?:boolean; fiscal?:boolean; proposals?:boolean;
   tasks?:boolean;
   followup?:boolean;
   instagramAutomations?:boolean;
@@ -275,7 +275,7 @@ export function AppNav({
   // solo se pinta.
   const [editingMenu,setEditingMenu] = useState(false);
   const user = { role, access };
-  const defaults = appNavGroups({ intelligence: role==="owner", ...Object.fromEntries(verticals.map(id => [id, true])), mailbox, agenda, role, recurring, forms, campaigns, emailMarketing, gym, prospecting, tasks, followup, instagramAutomations, academy, marketing, commerce, fiscal, proposals, delegated: !!access?.policy })
+  const defaults = appNavGroups({ intelligence: role==="owner", ...Object.fromEntries(verticals.map(id => [id, true])), mailbox, agenda, role, recurring, forms, campaigns, emailMarketing, gym, prospecting, tasks, followup, instagramAutomations, academy, marketing, commerce, inter, fiscal, proposals, delegated: !!access?.policy })
     .map(group => ({ ...group, items: group.items.filter(item => {
       const section = pageModule(item.href);
       return !section || !access?.policy && !access?.confidential && !access?.connectionLimited || canUseModule(user, section);

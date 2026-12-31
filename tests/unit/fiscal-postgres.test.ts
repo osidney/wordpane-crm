@@ -24,6 +24,7 @@ import {
 import { reviseDraft } from "@/server/fiscal/drafts";
 import * as sefin from "@/server/fiscal/sefin";
 import { sealA1 } from "@/server/fiscal/a1";
+import { documentHash } from "@/server/inter/identity";
 let db: ReturnType<typeof postgres>;
 vi.mock("@/lib/db", () => ({ getSql: () => db }));
 vi.mock("@/lib/env", () => ({
@@ -107,6 +108,7 @@ it.runIf(process.env.FISCAL_TEST_POSTGRES === "1")(
         readFileSync("drizzle/0185_commerce_billing.sql", "utf8"),
       );
       await db.unsafe(readFileSync("drizzle/0263_nfse_nacional.sql", "utf8"));
+      await db.unsafe(readFileSync("drizzle/0265_inter_charges.sql", "utf8"));
       await db.unsafe(`insert into commerce_order(id,organization_id,contract_id,environment,part,recurring,amount,due,state)
       values('o','a','ct','production','service',true,9000,current_date,'ready');
       insert into commerce_bill(organization_id,environment,order_id,payment_id,amount,due,status) select 'a','production','o','pay_'||n,9000,current_date,'RECEIVED' from generate_series(1,3) n;
@@ -439,6 +441,59 @@ async function testNational() {
       await db`select state from fiscal_invoice where payment_ref='pay_prior'`
     )[0]?.state,
   ).toBe("review");
+  // Even with automatic contract issuance active, Inter requires human review.
+  const chargeId = randomUUID();
+  const paymentId = "inter:" + chargeId;
+  const doc = documentHash("a", "52998224725");
+  await db`insert into inter_charge
+    (id,organization_id,contact_id,environment,reference,provider_id,request_id,signature,payer_name,document_hash,payer,
+     description,amount_cents,due_date,state,paid_at,created_by)
+    values (${chargeId},'a','c','production','INT15','remote',gen_random_uuid(),'signed','Teste',${doc},'{}',
+    'Consultoria',10500,current_date,'open',null,'admin-id')`;
+  const eligible = (org = "a", env: "sandbox" | "production" = "production") =>
+    receivedCharges(org, env, paymentId);
+  await db`insert into settings_module values ('a','inter'),('b','inter')`;
+  expect(await eligible()).toEqual([]);
+  await db`update inter_charge set state='paid',paid_at=now() where id=${chargeId}`;
+  expect(await eligible("b")).toEqual([]);
+  expect(await eligible("a", "sandbox")).toEqual([]);
+  const [paid] = await eligible();
+  expect(paid).toMatchObject({
+    paymentId, contactId: "c", amount: 10500, provider: "nacional", asaasId: null, interReference: "INT15",
+  });
+  const requestInter = { ...paid!, environment: live.environment };
+  await paidInvoice("a", requestInter);
+  expect(issue).toHaveBeenCalledTimes(5);
+  const prepare = () => draft("a", requestInter, live, actor);
+  await expect(draft("a", { ...requestInter, amount: 10400 }, live, actor)).rejects.toThrow(/baixa/);
+  await expect(draft("a", { ...requestInter, environment: "sandbox" }, cfg, actor)).rejects.toThrow(/ambiente/);
+  await db`update inter_charge set document_hash='outro' where id=${chargeId}`;
+  await expect(prepare()).rejects.toThrow(/CPF ou CNPJ/);
+  await db`update inter_charge set document_hash=${doc} where id=${chargeId}`;
+  const concurrent = (await Promise.all([prepare(), prepare()])).filter(Boolean);
+  expect(concurrent).toHaveLength(1);
+  const invoiceId = concurrent[0]!.id;
+  expect(await eligible()).toEqual([]);
+  const send = () => operate("a", invoiceId, "issue", undefined, actor);
+  await expect(operate("a", invoiceId, "issue")).rejects.toThrow();
+  await db`delete from settings_module where organization_id='a' and module='inter'`;
+  await expect(send()).rejects.toThrow(/Banco Inter/);
+  await db`insert into settings_module values ('a','inter')`;
+  await db`update inter_charge set document_hash='outro' where id=${chargeId}`;
+  await expect(send()).rejects.toThrow(/CPF ou CNPJ/);
+  await db`update inter_charge set document_hash=${doc},state='review',paid_at=null where id=${chargeId}`;
+  await expect(send()).rejects.toThrow(/baixa/);
+  expect(issue).toHaveBeenCalledTimes(5);
+  await db`update inter_charge set state='paid',paid_at=now() where id=${chargeId}`;
+  issue.mockResolvedValueOnce(ok("5"));
+  await send();
+  await expect(send()).rejects.toThrow();
+  expect(issue).toHaveBeenCalledTimes(6);
+  expect((await db`select payment_ref,state,asaas_id from fiscal_invoice where id=${invoiceId}`)[0])
+    .toMatchObject({ payment_ref: paymentId, state: "issued", asaas_id: null });
+  await expect(reviseDraft("a", invoiceId, actor, "replace", {
+    ...change, amount: requestInter.amount + 1,
+  })).rejects.toThrow(/valor.*Banco Inter/);
   await removeCertificate("a", actor);
   expect(await settings("a")).toMatchObject({
     environment: "sandbox",

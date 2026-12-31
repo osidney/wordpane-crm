@@ -6,6 +6,8 @@ import { FinanceHeader } from "@/components/asaas/finance-header";
 import { buttonVariants } from "@/components/ui/button";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { getSessionOrNull } from "@/lib/auth/session";
+import { getSql } from "@/lib/db";
+import { interEnabled } from "@/server/inter/flag";
 import { normalizeLookupCode, validCnpj } from "@/lib/contact-lookup";
 import { readPreference } from "@/server/settings/center";
 import { asaasEnabled } from "@/server/asaas/access";
@@ -38,6 +40,7 @@ export default async function Page({
     p?: string;
     acao?: string;
     nota?: string;
+    inter?: string;
     environment?: string;
   }>;
 }) {
@@ -57,12 +60,23 @@ export default async function Page({
   if (q) current.set("q", q);
   if (status) current.set("status", status);
   if (page > 1) current.set("p", String(page));
-  const c = await settings(org);
+  const [c, hasInter] = await Promise.all([settings(org), interEnabled(org)]);
   const local = process.env.WORDPANE_LOCAL_SIMULATOR === "1";
   const note = z.uuid().safeParse(params.nota);
   if (params.nota && !note.success) notFound();
+  const interId = z.uuid().optional().safeParse(params.inter);
+  if (!interId.success) notFound();
+  const inter = interId.data;
+  if (inter) {
+    if (!hasInter) notFound();
+    const [linked] = await getSql()`
+      select id,environment from fiscal_invoice
+      where organization_id=${org} and payment_ref=${"inter:" + inter}
+        and provider='nacional' and (${!local} or environment='sandbox') limit 1`;
+    if (linked) redirect("/notas-fiscais?nota=" + linked.id + "&environment=" + linked.environment);
+  }
   const setup = params.acao === "configurar";
-  const create = params.acao === "nova";
+  const create = params.acao === "nova" || !!inter;
   const activeEnv = local ? "sandbox" : c?.environment ?? "sandbox";
   const env = !local && !setup && !create && (params.environment === "production" || params.environment === "sandbox")
     ? params.environment : activeEnv;
@@ -88,6 +102,7 @@ export default async function Page({
       <div className={styles.stack}>
         <FinanceHeader
           active="notas"
+          inter={hasInter}
           finance={finance}
           canWrite={canUseModule(viewer, "finance", true)}
           fiscal
@@ -105,7 +120,7 @@ export default async function Page({
                 <Plus size={16} aria-hidden /> Nova nota
               </Link>
             ) : (
-              <Link className={buttonVariants({ variant: "outline" })} href={back}>
+              <Link className={buttonVariants({ variant: "outline" })} href={inter ? "/banco-inter" : back}>
                 <ArrowLeft size={16} aria-hidden /> Voltar
               </Link>
             )
@@ -149,9 +164,10 @@ export default async function Page({
             local={local}
             fields={taxFields}
             preparing={create}
+            inter={inter}
           />
         ) : create && c ? (
-          <NewInvoice org={org} config={c} local={local} />
+          <NewInvoice org={org} config={c} local={local} inter={inter} />
         ) : note.success ? (
           <InvoiceDetails
             org={org} env={env} id={note.data} local={local} blocked={blocked} archived={archived}

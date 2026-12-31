@@ -1,0 +1,120 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: start center;
+  padding: clamp(0.75rem, 4vw, 3rem);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 0.92rem;
+}
+.invoice {
+  width: min(100%, 34rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  overflow: hidden;
+  box-shadow: var(--wp-panel-shadow);
+}
+.invoice aside {
+  text-align: center;
+  background: #fff1d5;
+  color: #814108;
+  font-size: 0.85rem;
+  font-weight: 650;
+  padding: 0.7rem;
+}
+.invoice header {
+  padding: 1.55rem;
+  background: linear-gradient(125deg, #0a332e, #056346);
+  color: white;
+}
+.invoice header div,
+.invoice h2,
+.invoice button,
+.invoice a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 650;
+}
+.invoice h1 {
+  font-weight: 550;
+  font-size: 1.08rem;
+  margin-top: 1.5rem;
+}
+.invoice header strong {
+  display: block;
+  font-size: clamp(1.65rem, 5vw, 2rem);
+  letter-spacing: -0.03em;
+}
+.invoice header p {
+  color: #e3fff3;
+}
+.invoice section {
+  padding: 1.2rem 1.45rem;
+  border-bottom: 1px solid var(--border);
+}
+.invoice h2 {
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+}
+.invoice h2 svg {
+  color: var(--accent);
+  width: 19px;
+  flex-shrink: 0;
+}
+.invoice p,
+.invoice footer {
+  color: var(--text-2);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+.invoice img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.5rem auto;
+}
+.code {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+.code input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.7rem;
+  border-radius: 0.6rem;
+  font: 0.86rem monospace;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+.invoice button,
+.invoice a {
+  border-radius: 0.65rem;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.55rem;
+  font-size: 0.88rem;
+}
+.invoice button {
+  background: #007939;
+  color: white;
+}
+.invoice a {
+  margin-top: 0.55rem;
+  border: 1px solid var(--border);
+}
+.invoice footer,
+.code span {
+  text-align: center;
+  font-size: 0.8rem;
+}
+.invoice footer {
+  padding: 1rem;
+}
+.code span:empty {
+  display: none;
+}

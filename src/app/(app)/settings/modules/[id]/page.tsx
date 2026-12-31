@@ -56,7 +56,7 @@ export default async function ModulePage({
   const suggested=info?{companyName:info.legal||info.trade,cnpj:info.document.replace(/[^A-Za-z0-9]/g,"").length===14?info.document:"",address:[info.address,info.city,info.state,info.zip].filter(Boolean).join(", "),email:info.email,phone:info.phone}:null
   if(id==="marketing" && s.role!=="owner") notFound();
   const selected = (await modulesFor(s.organizationId)).find((m) => m.id === id);
-  if (!selected) notFound();
+  if (!selected || (selected.id === "inter" && !commerceAdmin(s))) notFound();
   if (selected.id === "instagram_automations" && selected.active && canManageInstagramAutomations(s)) {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(await searchParams)) {
@@ -143,6 +143,21 @@ export default async function ModulePage({
               <Link href="/marketing?section=accounts" className={buttonVariants()}>Conectar contas de anúncios</Link>
               <p className="text-sm text-text-2">Desativar interrompe análises e sincronizações, revoga os links compartilhados e remove as credenciais locais. Os relatórios são preservados.</p>
               <form action={deactivateModule.bind(null,"marketing")}><Button variant="outline">Desativar módulo</Button></form>
+            </section>
+          ) : selected.id === "inter" ? (
+            <section className="space-y-4 rounded-2xl border bg-card p-5">
+              <h2 className="font-semibold">Cobranças da conta PJ</h2>
+              <p className="max-w-3xl text-sm text-text-2">Conecte a aplicação do Inter Empresas com as permissões de leitura e emissão de cobranças. O certificado bancário é separado do A1 usado no Emissor Nacional.</p>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/banco-inter?configurar=1" className={buttonVariants()}>Configurar conta</Link>
+                <Link href="/banco-inter" className={buttonVariants({variant:"outline"})}>Ver cobranças</Link>
+                <Link href="/settings/modules/fiscal" className={buttonVariants({variant:"outline"})}>Notas fiscais</Link>
+              </div>
+              <p className="max-w-3xl border-t pt-4 text-sm text-text-2">Desativar o módulo pausa a atualização de pagamentos e o acesso às faturas. Os boletos no banco continuam válidos e o histórico é preservado.</p>
+              {(await searchParams).pendentes === "1" && (
+                <p role="alert" className="text-sm font-medium text-danger">Há cobranças em emissão, em aberto ou em análise. Confira os ambientes de testes e produção antes de desativar.</p>
+              )}
+              <form action={deactivateModule.bind(null,"inter")}><Button variant="outline">Desativar módulo</Button></form>
             </section>
           ) : selected.id === "fiscal" ? (
             <section className="space-y-4 rounded-2xl border bg-card p-5">
