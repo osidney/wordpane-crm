@@ -90,6 +90,17 @@ describe("Outros horários na conversa do WhatsApp", () => {
     expect(shown).toEqual(new Set(slots.map(slot => slot.startUtc)));
   });
 
+  it("pergunta só o que falta quando a preferência já foi informada", async () => {
+    calendar(2);
+    const initial = await ask("Quais horários disponíveis?");
+    const check = async (text: string) => (await prepare(actor, "chat", "booking", agent, text,
+      { challenge: initial.challenge, until: Date.now() + 900_000 }))?.reply;
+    expect(await check("Prefiro sábado")).toContain("Qual horário");
+    expect(await check("Prefiro à tarde")).toContain("Qual dia");
+    expect(await check("Prefiro sábado de manhã")).toContain("Alguma dessas opções");
+    expect(await check("Pode ser sábado às 10:45?")).not.toContain("Tem preferência");
+  });
+
   it("ao esgotar as opções, mantém a escolha por dia e hora sem renovar o prazo original", async () => {
     const { saved } = calendar(1);
     const initial = await ask("Quero agendar uma reunião");

@@ -30,6 +30,17 @@ export type Challenge = {
 };
 export type BookingContext = { challenge: Challenge; until: number; refresh?: "expired" | "changed" };
 
+function preferenceQuestion(filter: BookingFilter, more: boolean) {
+  if (more) return "Se nenhuma opção servir, qual dia e horário funcionam melhor para você?";
+  if (filter.time && !filter.comparison) return "";
+  const day = filter.day || filter.dayOfMonth || filter.weekday != null;
+  const period = filter.period || filter.comparison;
+  if (day && period) return "Alguma dessas opções funciona para você?";
+  if (day) return "Qual horário seria melhor para você nesse dia?";
+  if (period) return "Qual dia você prefere nesse período?";
+  return "Tem preferência de dia ou período? Posso buscar outras opções.";
+}
+
 export function acceptance(challenge: Challenge, text: string, now = new Date()) {
   const value = text.trim().toUpperCase();
   if (challenge.action === "billing")
@@ -242,10 +253,8 @@ export async function prepare(
       const zone = timezone === "America/Sao_Paulo" ? "horário de Brasília" : timezone;
       lines.push(heading + " (" + zone + "):", ...slots.map((x,i) => (i+1) + ". " + x.label),
         "", "Para confirmar, envie o número desta lista ou o dia e a hora em até 15 minutos.");
-      if (!selection.filter.time || selection.filter.comparison || selection.more)
-        lines.push(selection.more
-          ? "Se nenhuma opção servir, qual dia e horário funcionam melhor para você?"
-          : "Tem preferência de dia ou período? Posso buscar outras opções.");
+      const question = preferenceQuestion(selection.filter, selection.more);
+      if (question) lines.push(question);
     } else if (mode !== "link") {
       lines.push(selection.exhausted ? "Por enquanto, esses são todos os horários livres na agenda." :
         selection.more ? "Não encontrei outras opções nesse período." : "Não encontrei horários livres nesse período.",
